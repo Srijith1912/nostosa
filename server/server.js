@@ -18,7 +18,8 @@ connectDB();
 // Middleware
 const allowedOrigins = [
   "http://localhost:5173",
-  "https://wanderwise-ai-psi.vercel.app",
+  "https://nostosa.vercel.app",
+  "https://wanderwise-ai-psi.vercel.app", // old address, kept until the custom domain is live
   process.env.CLIENT_URL,
 ].filter(Boolean);
 

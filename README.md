@@ -2,7 +2,7 @@
 
 An AI-powered travel planning web app where users generate personalized itineraries with a conversational AI assistant, save trips, explore curated destinations on an interactive map, and share travel posts through a social community feed with comments, follows, and bookmarks.
 
-🌍 **Live App:** https://wanderwise-ai-psi.vercel.app
+🌍 **Live App:** https://nostosa.vercel.app
 
 ---
 
@@ -86,8 +86,8 @@ An AI-powered travel planning web app where users generate personalized itinerar
 ### Installation
 
 ```bash
-git clone https://github.com/Srijith1912/wanderwise-ai.git
-cd wanderwise-ai
+git clone https://github.com/Srijith1912/nostosa.git
+cd nostosa
 
 # backend
 cd server && npm install
@@ -157,7 +157,7 @@ Render's free tier puts the backend to sleep after ~15 minutes without traffic, 
 ## Project Structure
 
 ```
-wanderwise-ai/
+nostosa/
 ├── .github/workflows/keep-alive.yml    # Scheduled ping so Render doesn't cold-start
 │
 ├── client/                             # React frontend (Vite)
