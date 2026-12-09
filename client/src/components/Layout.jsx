@@ -13,6 +13,7 @@ export default function Layout({ children, hideNav = false }) {
           </p>
           <div className="flex items-center gap-4">
             <Link to="/contact" className="hover:text-forest-700 transition">Contact</Link>
+            <Link to="/privacy" className="hover:text-forest-700 transition">Privacy</Link>
             <span className="text-ink-400">Built by Srijith Mulupuri</span>
           </div>
         </div>
