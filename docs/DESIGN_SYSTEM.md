@@ -6,7 +6,7 @@ https://claude.ai/artifact/LEuFRJ3gyZw41KwUL7hdXN. This document is the source o
 
 ## 1. Direction in one paragraph
 
-Night Departure is a **twilight** look, not a black one. The page ground is a deep indigo-slate. Surfaces are a step lighter, and every page has a few **colourful labels** (sky, teal, violet, coral, amber, lime, blossom) that pick out categories, days, tags and people. The landing hero is an **illustrated dusk scene**: a purple-to-peach sky, a setting sun, layered mountains, stars and a dotted flight path. It replaces the old flat or photo hero. Headings use **Space Grotesk**, body text uses **Inter**, and the wordmark is a lowercase `nostosa` beside a small compass mark. A single warm **amber** is the call-to-action colour. Everything else uses the label palette sparingly.
+Night Departure is a **twilight** look, not a black one. The page ground is a deep indigo-slate. Surfaces are a step lighter, and every page has a few **colourful labels** (sky, teal, violet, coral, amber, lime, blossom) that pick out categories, days, tags and people. The landing hero is a **real travel photo with a twilight tint**: the rotating hero photos under an indigo-to-peach wash, fading into the page at the bottom (§5.1). An **illustrated dusk scene** (purple-to-peach sky, setting sun, layered mountains, stars and a dotted flight path) carries the same mood in smaller decorative spots (§5.2). Headings use **Space Grotesk**, body text uses **Inter**, and the wordmark is a lowercase `nostosa` beside a small compass mark. A single warm **amber** is the call-to-action colour. Everything else uses the label palette sparingly.
 
 What it replaces: the July 2026 "warm editorial" theme (Fraunces serif, pine/ochre/blossom on ivory) and the emoji icons in chips and tabs.
 
@@ -147,9 +147,21 @@ Build these once in `client/src/components/ui/` and use them everywhere:
 | `AIPill` | Floating bottom-right: light pill, violet sparkle icon, "Refine with AI" (before generation: "Ask the AI"). It opens the existing `PlannerChat` popup. |
 | `Footer` | Wordmark, links (About · Contact · Privacy), "Made for wanderers." 1px `line` top border. |
 
-## 5. The dusk hero illustration
+## 5. Hero imagery
 
-Use this instead of a photo on Explore, and as a 150px banner on the Profile header. Put it in a `DuskScene.jsx` component (`aria-hidden`, absolutely positioned behind the content). The last path is filled with the page ground colour, so the scene melts into the page. In Daybreak, keep the scene and change only that last fill to `rgb(var(--bg))`.
+### 5.1 The Explore hero: photo with a twilight tint
+
+Decided Dec 11, 2026, after comparing it side by side with the illustrated hero: Explore keeps a **real photo** (the rotating `HERO_PHOTOS` from `utils/copy.js`, with the `HERO_FALLBACK` on error). Three layers make it fit Night Departure:
+
+1. **Twilight tint** over the photo: `bg-gradient-to-b from-[#211C45]/65 via-[#4A3A78]/25 to-[#C46E78]/20` (the dusk palette's indigo at the top, easing to a faint peach). Keep it light: the photo should keep its own colour, with only a dusky cast.
+2. **Fade into the page:** a 160px gradient at the bottom, `from-transparent to-bg`, so the photo melts into the ground colour in both themes.
+3. **The Public navbar** floats over the photo (white text). The section is `min-h-[100svh]` with top padding for the navbar, and anything sticky below it sticks at `top-0`, because the Public navbar scrolls away.
+
+The photo stays dark in both themes, so hero text is always white. The h1 keeps a small drop shadow, and the lead line gets `[text-shadow:0_1px_12px_rgba(0,0,0,0.55)]` so it stays legible over bright photos.
+
+### 5.2 The dusk illustration
+
+Not used on Explore. Use it as the 150px banner on the Profile header, the left panel of Login and Signup, and in empty states. It's built as the `DuskScene` component in `components/ui/DuskScene.jsx` (`aria-hidden`, absolutely positioned behind the content). The last path is filled with the page ground colour, `rgb(var(--bg))`, so the scene melts into the page in both themes.
 
 ```jsx
 <svg aria-hidden="true" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full">
@@ -175,7 +187,7 @@ Every page uses the App navbar (Explore uses the Public one), the 1280px contain
 
 ### 6.1 Explore (`/`, `ExplorePage.jsx`)
 
-1. **Hero** (min-height 760px): `DuskScene` behind. In the centre: an eyebrow pill ("Your AI travel co-pilot" with an amber dot, on a translucent `bg` backdrop), the display h1 (keep the rotating copy from `utils/copy.js`, shortened to ≤ 4 words so it fits on one line), a lead line, then the **search bar**: a 900px max-width, translucent `bg` (`.82`) panel with backdrop blur, 28px radius and three fields (Where = `DestinationInput`, Days, Budget) plus an amber "Plan trip" button with a search icon. Submitting deep-links to `/planner?…` exactly like today.
+1. **Hero** (fills the viewport, `min-h-[100svh]`): the tinted photo from §5.1 behind, with the Public navbar over it. In the centre: an eyebrow pill ("Your AI travel co-pilot" with an amber dot, on a translucent `bg` backdrop), the display h1 (keep the rotating copy from `utils/copy.js`, shortened to ≤ 4 words so it fits on one line), a lead line, then the **search bar**: a 900px max-width, translucent `bg` (`.82`) panel with backdrop blur, 28px radius and three fields (Where = `DestinationInput`, Days, Budget) plus an amber "Plan trip" button with a search icon. Submitting deep-links to `/planner?…` exactly like today.
 2. **Category chips** row directly under the hero: "All trips" selected, then coloured-dot filter chips. They map to the existing data (`vibe`: adventurous/peaceful/relaxed, `budget`: budget/mid/high). Either relabel the existing `CATEGORY_CHIPS` (Adventure → teal, Peaceful escape → violet, Relax & beachy → sky, Budget-friendly → amber, Mid-range → lime, Luxury → blossom), or add a `category` field to `server/data/destinations.js` to get the Beaches / Mountains / Cities / Food chips shown in the mockup. The continent select stays as a small secondary control on the right.
 3. **Trending destinations:** h2, subline, a "See all destinations →" link, then a 4-column grid of `DestinationCard`s (auto-fit, min 240px). Fed by `/api/explore/trending`.
 4. **Plan with AI** feature card: a `surface` card, 32px radius, 56px padding. Left: teal eyebrow, h2 "A whole trip, drafted before your coffee cools.", lead, 3 checklist rows with coloured icon tiles, and the amber "Try the planner" button. Right: a static sample itinerary card (Reykjavík · 4 days, day blocks with coloured left borders, two chat bubbles). It's a picture of the product, not live data.

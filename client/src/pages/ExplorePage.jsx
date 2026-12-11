@@ -136,9 +136,11 @@ export default function ExplorePage() {
   };
 
   return (
-    <Layout>
-      {/* Hero — fills the viewport below the navbar so featured destinations sit just past the fold */}
-      <section className="relative overflow-hidden min-h-[calc(100vh-4rem)] flex items-center">
+    <Layout navVariant="public">
+      {/* Hero — a rotating travel photo with a twilight tint (DESIGN_SYSTEM.md §5).
+          Fills the viewport; the transparent navbar floats over it, so featured
+          destinations sit just past the fold */}
+      <section className="relative overflow-hidden min-h-[100svh] flex items-center">
         <div className="absolute inset-0">
           <img
             src={heroImg}
@@ -151,10 +153,14 @@ export default function ExplorePage() {
               }
             }}
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-night/55 via-night/25 to-night/35" />
+          {/* Twilight tint: the dusk palette's indigo at the top easing to a
+              faint peach low down, so any photo picks up the app's colours */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#211C45]/65 via-[#4A3A78]/25 to-[#C46E78]/20" />
+          {/* Melt into the page ground (indigo in Night, paper in Daybreak) */}
+          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-bg" />
         </div>
 
-        <div className="relative w-full px-4 sm:px-8 lg:px-12 py-12">
+        <div className="relative w-full px-4 sm:px-8 lg:px-12 pt-[104px] pb-24">
           <div className="max-w-5xl mx-auto text-center text-white">
             <span className="inline-block px-3.5 py-1 rounded-full bg-white/15 backdrop-blur text-xs font-medium tracking-[0.18em] uppercase">
               Plan smarter · Wander further
@@ -162,7 +168,7 @@ export default function ExplorePage() {
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold mt-5 leading-[1.08] !text-white drop-shadow-sm">
               {hero.before}<em className="italic text-terracotta-200">{hero.accent}</em>{hero.after}
             </h1>
-            <p className="mt-5 text-white/85 text-lg max-w-2xl mx-auto">
+            <p className="mt-5 text-white/90 text-lg max-w-2xl mx-auto [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
               {heroSub}
             </p>
           </div>
@@ -227,7 +233,8 @@ export default function ExplorePage() {
       </section>
 
       {/* Filters bar */}
-      <section className="bg-cream-100 border-b border-cream-300 sticky top-16 z-20">
+      {/* top-0: the public navbar scrolls away with the hero, so nothing sits above this bar */}
+      <section className="bg-cream-100 border-b border-cream-300 sticky top-0 z-20">
         <div className="w-full px-4 sm:px-8 lg:px-12 py-4 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-display text-xl font-bold text-ink-900 mr-2">
