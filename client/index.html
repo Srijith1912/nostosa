@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -7,17 +7,18 @@
     <meta name="description" content="Nostosa AI — Plan smarter trips with AI-powered itineraries, curated destinations, and a global travel community." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Nostosa AI · Plan smarter trips</title>
   </head>
   <body>
-    <!-- Apply saved theme before the app paints to avoid a light/dark flash -->
+    <!-- Apply the saved theme before the app paints so it doesn't flash.
+         Night (.dark) is the default; only a saved "light" switches to Daybreak (.light). -->
     <script>
       (function () {
         try {
-          var t = localStorage.getItem("nostosa:theme");
-          if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
-            document.documentElement.classList.add("dark");
+          if (localStorage.getItem("nostosa:theme") === "light") {
+            document.documentElement.classList.remove("dark");
+            document.documentElement.classList.add("light");
           }
         } catch (e) {}
       })();

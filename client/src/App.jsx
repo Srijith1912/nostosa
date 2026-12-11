@@ -1,6 +1,6 @@
 // client/src/App.jsx
 
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import LoginPage from './pages/LoginPage';
@@ -14,6 +14,9 @@ import ExplorePage from './pages/ExplorePage';
 import SettingsPage from './pages/SettingsPage';
 import ContactPage from './pages/ContactPage';
 import PrivacyPage from './pages/PrivacyPage';
+
+// Dev-only style guide for the redesign (/ui). Vite drops it from production builds.
+const UiPreviewPage = import.meta.env.DEV ? lazy(() => import('./pages/UiPreviewPage')) : null;
 
 const ProtectedRoute = ({ children }) => {
   const { user, isLoadingAuth } = useAuth();
@@ -68,6 +71,9 @@ function App() {
           <Route path="/trips" element={<ProtectedRoute><SavedTripsPage /></ProtectedRoute>} />
           <Route path="/trips/:id" element={<ProtectedRoute><TripDetailPage /></ProtectedRoute>} />
 
+          {UiPreviewPage && (
+            <Route path="/ui" element={<Suspense fallback={null}><UiPreviewPage /></Suspense>} />
+          )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Router>

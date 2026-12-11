@@ -1,123 +1,131 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { LogOut, Menu, Moon, Settings, Sun, User, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import Avatar from "./Avatar";
+import Avatar from "./ui/Avatar";
+import Wordmark from "./ui/Wordmark";
+import useTheme from "./ui/useTheme";
 
-const Logo = () => (
-  <Link to="/" className="flex items-center gap-2.5 group">
-    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-forest-500 to-forest-700 flex items-center justify-center shadow-soft group-hover:scale-105 group-hover:rotate-3 transition">
-      <svg viewBox="0 0 24 24" className="w-5 h-5 text-white" fill="currentColor">
-        <path d="M21 7l-6 2-3-3-2 1 2 3-3 1-2-2-1 1 2 2-2 5 1 1 5-2 2 2 1-1-2-2 1-3 3 2 1-2-3-3 2-6z" />
-      </svg>
-    </span>
-    <span className="font-display italic font-medium text-[1.4rem] text-ink-900 tracking-tight leading-none">
-      Nostosa
-    </span>
-  </Link>
-);
+// Navbar (docs/DESIGN_SYSTEM.md §4).
+// variant="app":    solid page ground with a soft bottom border (most pages).
+// variant="public": transparent with white text, laid over the dusk hero
+//                   (Explore, auth pages). The page must start with a hero.
 
-const NavItem = ({ to, children }) => (
-  <NavLink
-    to={to}
-    className={({ isActive }) =>
-      `px-3 py-2 rounded-lg text-sm font-medium transition ${
-        isActive
-          ? "text-forest-700 bg-forest-50"
-          : "text-ink-700 hover:text-ink-900 hover:bg-cream-200"
-      }`
-    }
-  >
-    {children}
-  </NavLink>
-);
+const LINKS = [
+  { to: "/", label: "Explore", end: true },
+  { to: "/planner", label: "Plan a trip", auth: true },
+  { to: "/feed", label: "Community", auth: true },
+  { to: "/trips", label: "My trips", auth: true },
+];
 
-export default function Navbar() {
+// Signed-out visitors go through login and come back to where they were heading.
+const hrefFor = (link, user) =>
+  link.auth && !user ? `/login?next=${encodeURIComponent(link.to)}` : link.to;
+
+export default function Navbar({ variant = "app" }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [open, setOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
+  const isPublic = variant === "public";
+
+  // Menus remember the page they were opened on, so they close by themselves
+  // when the route changes (no effect needed).
+  const [menuPath, setMenuPath] = useState(null);
+  const [mobilePath, setMobilePath] = useState(null);
+  const menuOpen = menuPath === location.pathname;
+  const mobileOpen = mobilePath === location.pathname;
   const menuRef = useRef(null);
 
-  // Theme — the <html> class is set pre-paint by an inline script in index.html;
-  // this state just mirrors it for the icon and persists changes.
-  const [dark, setDark] = useState(() =>
-    typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
-  );
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("nostosa:theme", next ? "dark" : "light");
-    } catch {
-      /* storage unavailable — theme still applies for this session */
-    }
-  };
-
   useEffect(() => {
-    const handleClick = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) setOpen(false);
+    if (!menuOpen) return;
+    const onClick = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuPath(null);
     };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
-  useEffect(() => {
-    setMobileOpen(false);
-    setOpen(false);
-  }, [location.pathname]);
+    const onKey = (e) => {
+      if (e.key === "Escape") setMenuPath(null);
+    };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   const handleLogout = () => {
     logout();
-    setOpen(false);
+    setMenuPath(null);
     navigate("/");
   };
 
-  return (
-    <header className="sticky top-0 z-40 bg-cream-100/85 backdrop-blur border-b border-cream-300">
-      <div className="w-full px-4 sm:px-8 lg:px-12">
-        <div className="h-16 flex items-center justify-between gap-4">
-          <Logo />
+  const onOwnProfile = user && location.pathname === `/profile/${user.id}`;
 
-          {/* Desktop nav */}
-          <nav className="hidden md:flex items-center gap-1">
-            <NavItem to="/">Explore</NavItem>
-            <NavItem to="/planner">Plan a trip</NavItem>
-            {user && <NavItem to="/feed">Feed</NavItem>}
-            {user && <NavItem to="/trips">My trips</NavItem>}
+  // ---- styles per variant ----
+  const header = isPublic
+    ? "absolute inset-x-0 top-0 z-40 bg-transparent"
+    : "sticky top-0 z-40 bg-bg border-b border-line-soft";
+  const linkIdle = isPublic ? "text-white/85 hover:text-white" : "text-text-2 hover:text-text";
+  const linkActive = isPublic ? "text-white" : "text-text";
+  const iconBtn = isPublic
+    ? "text-white border-white/30 hover:bg-white/10"
+    : "text-text-2 border-line hover:bg-raised hover:text-text";
+
+  const navLinkClass = ({ isActive }) =>
+    `relative inline-flex items-center h-11 px-3 rounded-full text-[15px] font-medium transition ${
+      isActive
+        ? `${linkActive} after:absolute after:left-3 after:right-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-accent`
+        : linkIdle
+    }`;
+
+  return (
+    <header className={header}>
+      <div className="max-w-page mx-auto px-5 sm:px-8">
+        <div className="h-[72px] flex items-center justify-between gap-4">
+          <Wordmark tone={isPublic ? "white" : "auto"} />
+
+          {/* Desktop links */}
+          <nav aria-label="Main" className="hidden md:flex items-center gap-1">
+            {LINKS.map((l) =>
+              l.auth && !user ? (
+                // Points at /login, so it must never look "active" there.
+                <Link key={l.to} to={hrefFor(l, user)} className={navLinkClass({ isActive: false })}>
+                  {l.label}
+                </Link>
+              ) : (
+                <NavLink key={l.to} to={l.to} end={l.end} className={navLinkClass}>
+                  {l.label}
+                </NavLink>
+              ),
+            )}
           </nav>
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={toggleTheme}
-              title={dark ? "Switch to light mode" : "Switch to dark mode"}
-              aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-              className="p-2 rounded-full text-ink-600 hover:text-ink-900 hover:bg-cream-200 transition"
+              aria-label={theme === "light" ? "Switch to Night theme" : "Switch to Daybreak theme"}
+              title={theme === "light" ? "Night theme" : "Daybreak theme"}
+              className={`w-11 h-11 inline-flex items-center justify-center rounded-full border transition ${iconBtn}`}
             >
-              {dark ? (
-                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-                </svg>
-              )}
+              {theme === "light" ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
             </button>
 
             {!user ? (
               <>
                 <Link
                   to="/login"
-                  className="hidden sm:inline-flex text-sm font-medium text-ink-700 hover:text-ink-900 px-3 py-2 rounded-lg hover:bg-cream-200 transition"
+                  className={`hidden sm:inline-flex items-center h-11 px-4 rounded-full text-[15px] font-semibold transition ${linkIdle}`}
                 >
                   Log in
                 </Link>
                 <Link
                   to="/signup"
-                  className="text-sm font-semibold bg-forest-600 hover:bg-forest-700 text-white px-4 py-2 rounded-xl shadow-soft transition"
+                  className={`inline-flex items-center h-11 px-5 rounded-full text-[15px] font-bold transition ${
+                    isPublic
+                      ? "bg-[#F4EFE6] text-[#1A1F33] hover:bg-white"
+                      : "bg-accent text-accent-on hover:brightness-105"
+                  }`}
                 >
                   Sign up
                 </Link>
@@ -125,29 +133,41 @@ export default function Navbar() {
             ) : (
               <div className="relative" ref={menuRef}>
                 <button
-                  onClick={() => setOpen((v) => !v)}
-                  className="flex items-center gap-2 px-2 py-1.5 rounded-full border border-cream-300 hover:shadow-soft hover:border-ink-300 transition bg-white"
+                  type="button"
+                  onClick={() => setMenuPath(menuOpen ? null : location.pathname)}
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  aria-label="Account menu"
+                  className="w-11 h-11 inline-flex items-center justify-center rounded-full transition hover:opacity-90"
                 >
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 text-ink-600" fill="none" stroke="currentColor" strokeWidth="2">
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="18" x2="21" y2="18" />
-                  </svg>
-                  <Avatar name={user.name} src={user.profilePicture} size="xs" />
+                  <Avatar
+                    name={user.name}
+                    src={user.profilePicture}
+                    seed={user.id}
+                    size={30}
+                    ring={onOwnProfile ? "blossom" : false}
+                  />
                 </button>
-                {open && (
-                  <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-card border border-cream-300 py-2 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-cream-200">
-                      <p className="text-sm font-semibold text-ink-900 truncate">{user.name}</p>
-                      <p className="text-xs text-ink-500 truncate">{user.email}</p>
+                {menuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Account"
+                    className="absolute right-0 mt-2 w-64 py-2 bg-surface border border-line rounded-card shadow-float"
+                  >
+                    <div className="px-4 py-3 border-b border-line">
+                      <p className="text-sm font-semibold text-text truncate">{user.name}</p>
+                      <p className="text-[13px] text-text-muted truncate">{user.email}</p>
                     </div>
-                    <Link to={`/profile/${user.id}`} className="block px-4 py-2 text-sm text-ink-700 hover:bg-cream-100">My profile</Link>
-                    <Link to="/settings" className="block px-4 py-2 text-sm text-ink-700 hover:bg-cream-100">Settings</Link>
-                    <div className="border-t border-cream-200 my-1" />
+                    <MenuLink to={`/profile/${user.id}`} icon={User}>My profile</MenuLink>
+                    <MenuLink to="/settings" icon={Settings}>Settings</MenuLink>
+                    <div className="my-1 border-t border-line" />
                     <button
+                      type="button"
+                      role="menuitem"
                       onClick={handleLogout}
-                      className="w-full text-left px-4 py-2 text-sm text-coral-600 hover:bg-coral-50 font-medium"
+                      className="w-full flex items-center gap-3 px-4 h-11 text-sm font-semibold text-coral-soft light:text-coral-deep hover:bg-raised"
                     >
+                      <LogOut size={16} aria-hidden="true" />
                       Log out
                     </button>
                   </div>
@@ -156,40 +176,69 @@ export default function Navbar() {
             )}
 
             <button
-              onClick={() => setMobileOpen((v) => !v)}
-              className="md:hidden p-2 rounded-lg hover:bg-cream-200 transition"
-              aria-label="Open menu"
+              type="button"
+              onClick={() => setMobilePath(mobileOpen ? null : location.pathname)}
+              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-nav"
+              className={`md:hidden w-11 h-11 inline-flex items-center justify-center rounded-full border transition ${iconBtn}`}
             >
-              <svg viewBox="0 0 24 24" className="w-5 h-5 text-ink-700" fill="none" stroke="currentColor" strokeWidth="2">
-                {mobileOpen ? (
-                  <>
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                  </>
-                ) : (
-                  <>
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="18" x2="21" y2="18" />
-                  </>
-                )}
-              </svg>
+              {mobileOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
             </button>
           </div>
         </div>
 
         {mobileOpen && (
-          <div className="md:hidden pb-4 flex flex-col gap-1 border-t border-cream-200 pt-2">
-            <NavItem to="/">Explore</NavItem>
-            <NavItem to="/planner">Plan a trip</NavItem>
-            {user && <NavItem to="/feed">Feed</NavItem>}
-            {user && <NavItem to="/trips">My trips</NavItem>}
-            {user && <NavItem to={`/profile/${user.id}`}>My profile</NavItem>}
-            {user && <NavItem to="/settings">Settings</NavItem>}
-            {!user && <NavItem to="/login">Log in</NavItem>}
-          </div>
+          <nav
+            id="mobile-nav"
+            aria-label="Main"
+            className="md:hidden mb-4 p-2 flex flex-col bg-surface border border-line rounded-card shadow-float"
+          >
+            {LINKS.map((l) => (
+              <MobileLink key={l.to} to={hrefFor(l, user)} end={l.end} plain={l.auth && !user}>
+                {l.label}
+              </MobileLink>
+            ))}
+            {user ? (
+              <>
+                <MobileLink to={`/profile/${user.id}`}>My profile</MobileLink>
+                <MobileLink to="/settings">Settings</MobileLink>
+              </>
+            ) : (
+              <MobileLink to="/login">Log in</MobileLink>
+            )}
+          </nav>
         )}
       </div>
     </header>
+  );
+}
+
+function MenuLink({ to, icon, children }) {
+  const Icon = icon;
+  return (
+    <Link role="menuitem" to={to} className="flex items-center gap-3 px-4 h-11 text-sm text-text-2 hover:bg-raised hover:text-text">
+      <Icon size={16} aria-hidden="true" />
+      {children}
+    </Link>
+  );
+}
+
+function MobileLink({ to, end, plain = false, children }) {
+  const cls = ({ isActive }) =>
+    `flex items-center h-11 px-4 rounded-field text-[15px] font-medium transition ${
+      isActive ? "bg-raised text-text" : "text-text-2 hover:bg-raised hover:text-text"
+    }`;
+  if (plain) {
+    return (
+      <Link to={to} className={cls({ isActive: false })}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <NavLink to={to} end={end} className={cls}>
+      {children}
+    </NavLink>
   );
 }
