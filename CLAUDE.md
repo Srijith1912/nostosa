@@ -1,0 +1,65 @@
+# Nostosa: notes for Claude
+
+Nostosa is an AI travel planner with a light social layer: users generate day-by-day itineraries, refine them by chatting, save and edit trips with a map, weather and a packing list, and share posts with other travellers ("Voyagers").
+Live: https://nostosa.vercel.app · API: https://wanderwise-ai-backend.onrender.com (Render can't rename the URL; a custom domain will replace it).
+
+**Current work: Phase 2, the UI redesign.** Follow `docs/DESIGN_SYSTEM.md` ("Night Departure" v2) for every visual change. Rebuild one page at a time in the order that file gives.
+
+## Stack
+
+- **client/**: React 19, Vite, React Router 7, Tailwind CSS **v3** (v4 was tried and dropped), Axios, mapbox-gl 3 with **react-map-gl@7** (v8+ breaks under Vite; don't upgrade).
+- **server/**: Node 22, Express 5, Mongoose 9 (MongoDB Atlas), the OpenAI SDK (gpt-4o for generate/refine/trending, gpt-4o-mini for typo checks), JWT plus bcryptjs.
+- **Hosting**: client on Vercel (`client/vercel.json` SPA rewrite), server on Render free tier (cold starts of 30–60s are expected).
+- **Free data sources first**: Wikipedia, Wikidata and OpenStreetMap/Nominatim. Small paid APIs are fine when the benefit is clear.
+
+## Run it
+
+```bash
+cd server && npm install && npm run dev      # http://localhost:5000 (nodemon)
+cd client && npm install && npm run dev      # http://localhost:5173, proxies /api → :5000
+cd client && npm run lint && npm run build   # run both before calling client work done
+```
+
+Environment variables are documented in `client/.env.example` and `server/.env.example`. Optional integrations hide their UI when unset: Cloudinary, Google OAuth, OpenWeather and Pexels. Never commit `.env` files or keys, and never log secrets (an old `console.log` once printed the Mongo URI).
+
+## Layout
+
+```
+client/src/
+  pages/        ExplorePage (public landing at /), TripPlannerPage, TripDetailPage, SavedTripsPage,
+                FeedPage, UserProfilePage, SettingsPage, Login/Signup, Contact, Privacy
+  components/   Navbar, Layout, PostCard, MapView, PlannerChat, ItineraryEditor, PackingList,
+                WeatherStrip, DestinationInput, SmartImage, ImageUpload, Avatar, GoogleSignInButton
+  services/     one Axios module per API area (auth, trip, post, user, explore, geo, weather)
+  contexts/     AuthContext → useAuth()
+  utils/        copy.js (rotating headlines + HERO_PHOTOS), photo.js / wikiPhoto.js, passwordRules.js,
+                cloudinary.js, geocode.js
+  index.css     theme variables (R G B triplets) + component classes; tailwind.config.js maps them
+server/
+  server.js     Express app, CORS allowlist, mounts /api/* routes
+  routes/ controllers/ models/ (User, Trip, Post, TrendingCache, GeoCache) middleware/authMiddleware.js
+  data/destinations.js   20 curated Explore destinations (static, has vibe/budget/continent)
+```
+
+Routes: `/` Explore (public), `/login`, `/signup`, `/contact`, `/privacy` (public); `/planner`, `/feed`, `/profile/:userId`, `/settings`, `/trips`, `/trips/:id` (protected). `/explore` redirects to `/`, `/dashboard` redirects to your own profile.
+
+## Conventions and gotchas
+
+- **Auth:** use the `useAuth()` hook. The user id is `user.id`, not `user._id`. Protected routes wait for `isLoadingAuth`, which prevents a redirect flicker on refresh. Login and signup honour `?next=`.
+- **Ids:** compare Mongo ObjectIds with `.toString()`. In Express, put specific routes (`/saved/me`, `/me/feed`) **before** `/:id` routes.
+- **AI calls:** use `response_format: json_object` with a strict JSON shape in the prompt. Generation temperature is 0.45 and refine is 0.4. The generate prompt must return exactly N day objects, plus a `place` for each mappable activity (`""` when the activity isn't a real spot), an `imageQuery`, and a `packingList`. Refine returns `{ reply, updatedItinerary?, quickReplies[] }`. The per-activity cost estimates were removed on purpose; don't bring them back.
+- **Map pins:** the client sends places to `POST /api/geo/pins`. The server looks them up on Wikipedia first, then Nominatim (a global 1 req/s queue), with name and distance checks, cached in `GeoCache`. Leaving a pin off is better than placing it wrong.
+- **Photos:** `<SmartImage query=…>` tries Pexels (server proxy), then Wikipedia, then curated fallbacks. Don't use `source.unsplash.com`; it's dead.
+- **Likes and follows** are optimistic UI. Archived posts are visible only to their owner.
+- **Theming:** colours come from CSS variables through Tailwind keys, so one class on `<html>` re-themes everything. Photo heroes need explicit white headings (a base `h1–h4` colour rule once overrode `text-white`). Tailwind also generates `group-hover:` variants for custom `@layer` rules; watch for dark-on-dark bugs.
+- **localStorage keys** use the `nostosa:` prefix.
+- **Vocabulary:** followers are "Voyagers" and following is "Voyagers you follow". Itineraries are "trips".
+- **Accessibility:** use real buttons, links and labels, `aria-label` on icon-only buttons, touch targets of at least 44px, and 4.5:1 text contrast.
+- **No new heavy dependencies** without a reason. `lucide-react` is approved for icons in the redesign.
+
+## Working style
+
+- Keep changes scoped to the page or feature being asked for. Don't refactor unrelated files in the same pass.
+- Before saying something is done, run `npm run lint` and `npm run build` in `client/`, load the page in the browser in both themes, and check it at 375px wide.
+- Commit messages are short and imperative ("Redesign Explore hero"). Don't push or deploy unless asked; Vercel and Render auto-deploy from `main`.
+- This repo is **public**. Planning notes, drafts and test credentials live in the private `nostosa-workspace` repo; don't copy them here.

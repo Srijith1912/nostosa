@@ -1,0 +1,236 @@
+# Nostosa design system: "Night Departure" v2
+
+The approved direction for the Phase 2 UI redesign (Dec 2026). Use this file as the spec when you rebuild any page.
+The visual mockups live in a Claude Design canvas (page "Night Departure — all pages"):
+https://claude.ai/artifact/LEuFRJ3gyZw41KwUL7hdXN. This document is the source of truth for code. When the two disagree, follow this file and say so.
+
+## 1. Direction in one paragraph
+
+Night Departure is a **twilight** look, not a black one. The page ground is a deep indigo-slate. Surfaces are a step lighter, and every page has a few **colourful labels** (sky, teal, violet, coral, amber, lime, blossom) that pick out categories, days, tags and people. The landing hero is an **illustrated dusk scene**: a purple-to-peach sky, a setting sun, layered mountains, stars and a dotted flight path. It replaces the old flat or photo hero. Headings use **Space Grotesk**, body text uses **Inter**, and the wordmark is a lowercase `nostosa` beside a small compass mark. A single warm **amber** is the call-to-action colour. Everything else uses the label palette sparingly.
+
+What it replaces: the July 2026 "warm editorial" theme (Fraunces serif, pine/ochre/blossom on ivory) and the emoji icons in chips and tabs.
+
+## 2. Tokens
+
+### 2.1 Colour: themes
+
+Dark ("Night") is the default theme. Light ("Daybreak") keeps the existing sun/moon toggle working. Define both as CSS variables holding `R G B` triplets, the same pattern `index.css` already uses, so Tailwind's `/opacity` modifiers keep working.
+
+| Role | Token | Night (default) | Daybreak (light) | Use |
+| --- | --- | --- | --- | --- |
+| Page ground | `bg` | `#1A1F33` | `#F7F4EE` | `<body>`, page background |
+| Surface | `surface` | `#222842` | `#FFFFFF` | cards, form bands, rails |
+| Raised | `raised` | `#2A3150` | `#F0ECE4` | hovered rows, active nav item, chat bubbles |
+| Border | `line` | `#363E5E` | `#E2DDD3` | card borders, dividers, input borders |
+| Border (soft) | `line-soft` | `#2C3350` | `#ECE7DD` | header bottom border |
+| Text | `text` | `#F4EFE6` | `#1A1F33` | headings and body |
+| Text 2 | `text-2` | `#D5D7E3` | `#3A4058` | secondary body, nav links |
+| Muted | `muted` | `#B4B8CC` | `#555B73` | meta lines, captions, placeholders |
+| Accent (CTA) | `accent` | `#F4A85C` | `#F4A85C` | primary buttons, active underline, links |
+| On accent | `on-accent` | `#1B1406` | `#1B1406` | text on amber buttons |
+| Scrim | `scrim` | `rgba(26,31,51,.82)` | same | info panels over photos |
+
+Contrast has been checked: `muted` on `bg` and on `surface` is above 6:1 in Night, and `on-accent` on amber is about 8.6:1. Don't use `muted` for text below 13px.
+
+### 2.2 Colour: label palette
+
+Each label colour has three forms: a **solid** (pill backgrounds with dark text), a **tint** (the solid at 16–18% alpha, used as a background behind light text) and a **soft text** colour (for text on a tint in Night). In Daybreak, use the **deep** text value on the tint.
+
+| Name | Solid | Dark text on solid | Soft text (Night, on tint) | Deep text (Daybreak, on tint) |
+| --- | --- | --- | --- | --- |
+| sky | `#79B8F4` | `#0F1E33` | `#A3CDF7` | `#2468B0` |
+| teal | `#5CCAB8` | `#0E2A26` | `#8FDDD0` | `#1F7F72` |
+| violet | `#B39BF5` | `#1E1438` | `#C9B8FA` | `#6B4FC8` |
+| coral | `#F28B7A` | `#3A120B` | `#F7AA9D` | `#B4483A` |
+| amber | `#F4A85C` | `#1B1406` | `#F8C48F` | `#9A5A14` |
+| lime | `#BFDB7A` | `#1F2A0A` | `#D2E7A0` | `#5E7A1E` |
+| blossom | `#F08DBD` | `#3A0F24` | `#F5B0D2` | `#B0386F` |
+
+**Where the label colours go** (keep these fixed, so colours carry meaning):
+
+- **Categories / vibes:** beaches and islands → sky; mountains, hiking and nature → teal; cities, culture and history → violet; food and markets → coral; road trips and budget → amber; off the grid and adventure → lime; weekend escapes and romance → blossom.
+- **Itinerary days:** cycle `sky → teal → violet → coral → blossom → lime → amber` by day index. Use the same colour for the day pill, the day's map pins and the day filter chip.
+- **People:** likes, follow buttons and the user's own avatar ring use **blossom**. This carries over the July rule: pink is for people and passions, never for machinery.
+- **Avatars without a photo:** initials on a solid label colour picked by a stable hash of the user id. Use the dark text value from the table above.
+- **Destination tags in the feed:** a tint plus soft text, colour picked by hashing the destination name. Use the category colour instead when one is known.
+- **Interest chips** (planner and profile): a selected chip shows its label colour (tint, a solid 1px border and soft text). An unselected chip uses a `line` border and `text-2`.
+
+### 2.3 Typography
+
+Load the fonts in `client/index.html`, replacing the Fraunces link:
+`https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap`
+
+| Style | Font | Size / line-height | Weight | Notes |
+| --- | --- | --- | --- | --- |
+| Display (landing h1) | Space Grotesk | 88px / 1.0, tracking -0.03em | 700 | ~56px under 640px |
+| Page title (h1) | Space Grotesk | 40–44px / 1.1, tracking -0.02em | 700 | Planner, Feed, My trips |
+| Section (h2) | Space Grotesk | 36px / 1.15 | 600 | "Trending destinations" |
+| Card title (h3) | Space Grotesk | 19–24px / 1.25 | 600 | destination, day, trip titles |
+| Body | Inter | 16px / 1.5 | 400 | |
+| Lead | Inter | 18–20px / 1.5 | 400 | hero and page subtitles, max-width 44–46ch |
+| Meta / small | Inter | 13–14px / 1.5 | 400–600 | timestamps, countries |
+| Eyebrow | Inter | 13px, uppercase, tracking 0.12–0.14em | 600 | "Plan with AI", "Next up" |
+
+Tailwind: `fontFamily: { display: ['"Space Grotesk"', 'system-ui', 'sans-serif'], body: ['"Inter"', 'system-ui', 'sans-serif'] }`. The `display` key already exists, so remapping it in place converts every existing heading.
+
+### 2.4 Spacing, radius, elevation
+
+- **Spacing:** 8-pt scale (4, 8, 12, 16, 20, 24, 28, 32, 48, 56, 88, 96). Tailwind's default scale already matches.
+- **Container:** `max-w-[1280px] mx-auto px-8` (px-4 or px-5 on phones).
+- **Section rhythm:** 88–96px between landing sections. App pages use 28px gaps between blocks.
+- **Radius:** pills `rounded-full`; inputs and buttons inside forms 14px; cards 20px; large feature cards and hero panels 24–32px; thumbnails 10–12px.
+- **Elevation:** mostly borders, not shadows. Only floating elements (AI pill, popovers, the hero search bar) get `0 12px 32px rgba(0,0,0,.35)`.
+- **Touch targets:** at least 44×44px, including icon-only buttons (theme toggle, ⋮ menus, carousel arrows, save).
+
+### 2.5 Icons
+
+No emoji in UI chrome. Use one stroke icon set: add `lucide-react` (stroke 2, 16–20px). Category chips use a coloured 8px dot instead of an icon. Every icon-only button needs an `aria-label`.
+
+## 3. Tailwind and CSS setup
+
+Add semantic tokens next to the old scales. Migrate one page at a time, then delete the old `cream`, `forest`, `terracotta`, `ink` and `night` scales once nothing uses them.
+
+```js
+// tailwind.config.js (extend.colors)
+const v = (n) => `rgb(var(--${n}) / <alpha-value>)`;
+colors: {
+  bg: v('bg'), surface: v('surface'), raised: v('raised'),
+  line: { DEFAULT: v('line'), soft: v('line-soft') },
+  text: { DEFAULT: v('text'), 2: v('text-2'), muted: v('muted') },
+  accent: { DEFAULT: v('accent'), on: v('on-accent') },
+  sky: { DEFAULT: '#79B8F4', ink: '#0F1E33', soft: '#A3CDF7', deep: '#2468B0' },
+  teal: { DEFAULT: '#5CCAB8', ink: '#0E2A26', soft: '#8FDDD0', deep: '#1F7F72' },
+  violet: { DEFAULT: '#B39BF5', ink: '#1E1438', soft: '#C9B8FA', deep: '#6B4FC8' },
+  coral: { DEFAULT: '#F28B7A', ink: '#3A120B', soft: '#F7AA9D', deep: '#B4483A' },
+  amber: { DEFAULT: '#F4A85C', ink: '#1B1406', soft: '#F8C48F', deep: '#9A5A14' },
+  lime: { DEFAULT: '#BFDB7A', ink: '#1F2A0A', soft: '#D2E7A0', deep: '#5E7A1E' },
+  blossom: { DEFAULT: '#F08DBD', ink: '#3A0F24', soft: '#F5B0D2', deep: '#B0386F' },
+}
+```
+
+Note: `coral` and `blossom` already exist as numbered scales. Rename the old ones (for example `coral-old`) or fold their few uses into the new keys during the migration.
+
+```css
+/* index.css @layer base — Night is the default, Daybreak is the light theme */
+:root, .dark { color-scheme: dark;
+  --bg: 26 31 51; --surface: 34 40 66; --raised: 42 49 80;
+  --line: 54 62 94; --line-soft: 44 51 80;
+  --text: 244 239 230; --text-2: 213 215 227; --muted: 180 184 204;
+  --accent: 244 168 92; --on-accent: 27 20 6; }
+.light { color-scheme: light;
+  --bg: 247 244 238; --surface: 255 255 255; --raised: 240 236 228;
+  --line: 226 221 211; --line-soft: 236 231 221;
+  --text: 26 31 51; --text-2: 58 64 88; --muted: 85 91 115; }
+```
+
+Theme switching currently adds `.dark` to `<html>` and defaults to the system preference. Change the default to Night and toggle a `.light` class (`darkMode: ['class', '.dark']` can stay for any remaining `dark:` variants). Keep the pre-paint script in `index.html` so the theme doesn't flash. The storage key is already `nostosa:theme`; keep it.
+
+**Label chips in both themes:** in Night, tint plus `text-{color}-soft`. In Daybreak, tint plus `text-{color}-deep`. A small `<Chip color="teal">` component should hide this switch from callers.
+
+## 4. Components
+
+Build these once in `client/src/components/ui/` and use them everywhere:
+
+| Component | Spec |
+| --- | --- |
+| `Button` | Variants: **primary** (amber bg, `on-accent` text, 700 weight); **secondary** (transparent, 1px `line` border, `text`); **ghost** (no border, `text-2`); **light** (`#F4EFE6` bg with `bg`-coloured text; use on dark heroes and for selected pills). Sizes: md 44px, lg 52px. Use `rounded-full` standalone and 14px inside form bands. |
+| `Chip` | `filter` (pill, 10×18 padding; selected = light, unselected = `surface` + `line` border + coloured dot), `tag` (tint + soft text, 13px 600), `label` (solid colour + dark text, 12–13px 700, used on photos and day pills). |
+| `Card` | `surface` bg, 1px `line` border, 20px radius, overflow hidden. |
+| `Field` / `Input` | Label 13px 600 `text-2` above; input 52px tall, `bg` fill, `line` border, 14px radius, optional leading icon (destination uses a coral map pin). Placeholder `muted`. |
+| `Segmented` | 52px track (`bg` + `line` border, 4px padding). Selected segment is light, the rest are `text-2`. Used for "Travelling as". |
+| `Tabs` | Two styles: **underline** (planner views: active = `text` + 2px amber bottom border) and **pill** (profile, My trips, feed filters: active = light pill). Use `role="tablist"` and `aria-selected`. |
+| `Avatar` | Photo or initials on a hashed label colour. Sizes 30 / 40 / 44 / 120. The current user's avatar in the navbar gets a blossom ring on their own profile page. |
+| `Navbar` | **Public** (Explore, auth pages): transparent over the hero, white text, wordmark left, 4 links centre (Explore · Plan a trip · Community · My trips), "Log in" plus a white "Sign up" pill on the right. **App** (logged in): solid `bg` with a `line-soft` bottom border, same links (active link = `text` + 2px amber underline), then the theme toggle (44px circle) and the avatar link. No more than 4 primary links. Settings lives under the avatar or profile. |
+| `DestinationCard` | 3:4 photo (`SmartImage`), solid **label** chip top-left (category colour), and a bottom info panel inset 12px (scrim bg, 16px radius) holding the name (h3, white) and "Country · one-line hook". |
+| `PostCard` | Header: avatar 42, name, time, **tag** chip (destination), ⋮ menu (owner actions: edit, archive, delete). Then a 4:3 photo, the caption, and an actions row: Like (blossom tint when liked) · Comment · Save · Share (pushed right). Inline comment preview under a divider. |
+| `DayCard` | Coloured **label** day pill + h3 theme, then activity rows: time (52px column, muted) · 72×56 thumbnail · title 600 + one-line description (muted). Collapsed days are full-width buttons with a chevron. |
+| `AIPill` | Floating bottom-right: light pill, violet sparkle icon, "Refine with AI" (before generation: "Ask the AI"). It opens the existing `PlannerChat` popup. |
+| `Footer` | Wordmark, links (About · Contact · Privacy), "Made for wanderers." 1px `line` top border. |
+
+## 5. The dusk hero illustration
+
+Use this instead of a photo on Explore, and as a 150px banner on the Profile header. Put it in a `DuskScene.jsx` component (`aria-hidden`, absolutely positioned behind the content). The last path is filled with the page ground colour, so the scene melts into the page. In Daybreak, keep the scene and change only that last fill to `rgb(var(--bg))`.
+
+```jsx
+<svg aria-hidden="true" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stopColor="#211C45"/><stop offset=".45" stopColor="#4A3A78"/>
+    <stop offset=".72" stopColor="#C46E78"/><stop offset=".9" stopColor="#F2A86A"/></linearGradient></defs>
+  <rect width="1440" height="760" fill="url(#sky)"/>
+  {/* stars: ~10 circles r 1–1.6, fill #FFF6E6, opacity .8, scattered in the top 230px */}
+  <circle cx="1060" cy="560" r="96" fill="#FFD08A" opacity=".9"/>
+  <path d="M-20 300 C 300 140, 700 160, 1000 260 S 1380 330, 1470 250" fill="none" stroke="#FFE7C2" strokeWidth="2" strokeDasharray="2 10" strokeLinecap="round" opacity=".7"/>
+  <path d="M1000 252 l18 6 -18 6 4 -6z" fill="#FFE7C2"/>
+  <path d="M0 600 L180 470 L300 540 L460 410 L620 560 L760 470 L900 580 L1060 460 L1220 560 L1340 480 L1440 540 L1440 760 L0 760Z" fill="#6A4C86"/>
+  <path d="M0 650 L140 580 L320 640 L520 540 L700 640 L880 570 L1080 650 L1260 580 L1440 640 L1440 760 L0 760Z" fill="#3E3466"/>
+  <path d="M0 700 C 240 660, 480 720, 720 690 S 1200 660, 1440 700 L1440 760 L0 760Z" fill="#1A1F33"/>
+</svg>
+```
+
+Optional later touches: a slow drift on the stars, or the plane moving along the path. Respect `prefers-reduced-motion`.
+
+## 6. Pages
+
+Every page uses the App navbar (Explore uses the Public one), the 1280px container and the Footer on public pages. Every page must work at 375px wide: rails stack, chip rows wrap, and the hero search becomes a stacked card.
+
+### 6.1 Explore (`/`, `ExplorePage.jsx`)
+
+1. **Hero** (min-height 760px): `DuskScene` behind. In the centre: an eyebrow pill ("Your AI travel co-pilot" with an amber dot, on a translucent `bg` backdrop), the display h1 (keep the rotating copy from `utils/copy.js`, shortened to ≤ 4 words so it fits on one line), a lead line, then the **search bar**: a 900px max-width, translucent `bg` (`.82`) panel with backdrop blur, 28px radius and three fields (Where = `DestinationInput`, Days, Budget) plus an amber "Plan trip" button with a search icon. Submitting deep-links to `/planner?…` exactly like today.
+2. **Category chips** row directly under the hero: "All trips" selected, then coloured-dot filter chips. They map to the existing data (`vibe`: adventurous/peaceful/relaxed, `budget`: budget/mid/high). Either relabel the existing `CATEGORY_CHIPS` (Adventure → teal, Peaceful escape → violet, Relax & beachy → sky, Budget-friendly → amber, Mid-range → lime, Luxury → blossom), or add a `category` field to `server/data/destinations.js` to get the Beaches / Mountains / Cities / Food chips shown in the mockup. The continent select stays as a small secondary control on the right.
+3. **Trending destinations:** h2, subline, a "See all destinations →" link, then a 4-column grid of `DestinationCard`s (auto-fit, min 240px). Fed by `/api/explore/trending`.
+4. **Plan with AI** feature card: a `surface` card, 32px radius, 56px padding. Left: teal eyebrow, h2 "A whole trip, drafted before your coffee cools.", lead, 3 checklist rows with coloured icon tiles, and the amber "Try the planner" button. Right: a static sample itinerary card (Reykjavík · 4 days, day blocks with coloured left borders, two chat bubbles). It's a picture of the product, not live data.
+5. **Fresh from the community:** 3 recent public posts as compact cards (photo 16:10, avatar, name, "N days in X", caption clamped to 3 lines), and an "Open the feed →" link. A logged-out visitor clicking through goes to login with `?next=/feed`.
+6. Footer.
+
+### 6.2 Plan a trip (`/planner`, `TripPlannerPage.jsx`) and Trip detail (`/trips/:id`)
+
+- Page header: h1 "Plan a trip" and a subtitle.
+- **Form band** (Card, 24px padding). Row 1: Destination (coral pin icon, `DestinationInput`), Days, Start date, "Travelling as" segmented control (Solo / Couple / Friends / Family), and the amber "Generate trip" button with a sparkle icon. Row 2: Budget chips (Budget / Moderate / Luxury; the selected one is the amber tint) and Interest chips (multi-select, each in its own label colour when selected).
+- **Result:** two columns, main (flex-grow) and aside (340px).
+  - Main: an itinerary hero (destination photo plus a scrim panel with the h2 "5 days in Lisbon" and chips for dates, budget and style). Then underline Tabs (Itinerary · Timeline · Packing list), which reuse the existing Cards ↔ Timeline toggle and `PackingList`. Then `DayCard`s: Day 1–2 expanded, the rest collapsed.
+  - Aside: Save trip (primary) plus Share (secondary), the **Map card** (`MapView`, with the day-filter chips in day colours and the "x of y places pinned" caption), the **Weather** card (`WeatherStrip`, 5 tiles), and **Travel tips** (coloured bullets).
+- The did-you-mean panel, the discard-confirm modal and the date logic keep their behaviour. Only their styling changes to match the Card, Chip and Button specs.
+- `AIPill` fixed bottom-right opens `PlannerChat`. Restyle the chat popup: `surface` panel, user bubbles `raised`, AI bubbles amber tint, quick replies as filter chips, and "Itinerary updated" as a teal tag.
+- **Trip detail** reuses the same result layout with the trip's saved data. "Edit itinerary" swaps in `ItineraryEditor`, restyled with Field and Button.
+
+### 6.3 Community feed (`/feed`, `FeedPage.jsx`)
+
+Three columns (they stack on mobile; the side rails stay sticky on desktop):
+
+- **Left rail (≈230px):** a mini profile card (avatar 48, name, home city, trip and Voyager counts), then the feed nav as a vertical list with coloured dots: Latest (amber), Trending (coral), Voyagers you follow (blossom), Saved (sky). The ids `latest` / `trending` / `following` stay the same; only the icons change. Below it, a full-width amber "Plan a trip" button.
+- **Centre:** h1 "Stories from the road" (keep the rotating feed headline), subline, then the **composer** (avatar + pill input with the personalised prompt; Photo as a sky tint chip and Place as a coral tint chip, which open `ImageUpload` and the destination tag; amber "Post" button), then `PostCard`s.
+- **Right rail (≈280px):** "Trending this week" (rank tiles 1–4 in tint colours plus name and country), a **Travel tip of the day** card (violet-tinted surface `#2E2A55` with border `#463F7A`, amber eyebrow), and "Voyagers to follow" (avatar, name, one-line interest, blossom-outline Follow button). That last block is new: suggest users with overlapping `travelInterests` whom you don't already follow.
+- Keep the share-link scroll-and-highlight, the "end of the trail" footer, archive/edit/delete and likeable comments.
+
+### 6.4 Profile (`/profile/:userId`, `UserProfilePage.jsx`)
+
+- **Header card** (32px radius): a 150px `DuskScene` banner across the top. The avatar (120px, 6px `surface` ring) overlaps the banner by 56px. Next to it: the name (h1 34px), "home city · country", Edit profile (secondary pill) and a Settings icon button (own profile only; Follow / Following for others), the bio (max 60ch), then interest chips in label colours.
+- **Stats strip** under a divider: 4 equal cells (Trips amber · Posts sky · Voyagers blossom · Following teal), big numbers in Space Grotesk. The Voyagers and Following cells open the existing follower modals.
+- **Pill tabs:** Posts · Trips · Saved · Archived (lock icon, owner only).
+- **Posts tab:** a square-tile grid (auto-fit, min 260px) with a destination tag chip in the corner. The owner's own posts still open full `PostCard`s with the ⋮ menu.
+- **Recent trips** row: compact horizontal cards (88×72 thumbnail, title, "Month Year · style") and an "All trips →" link to `/trips`.
+
+### 6.5 My trips (`/trips`, `SavedTripsPage.jsx`)
+
+- Header: h1 "My trips", subline, and an amber "Plan a new trip" button with a plus icon.
+- Controls: pill tabs **Upcoming · Past · No dates yet · All** (computed from `startDate` / `endDate`; trips without dates go under "No dates yet"), plus a search field (client-side filter on title and destination).
+- **Next up** feature card (only when an upcoming trip exists): the photo on the left, and on the right an amber eyebrow "Next up · in N days", h2, chips (dates, budget, style), a packing progress bar (teal; read the packed count from the same `localStorage` key `PackingList` uses), 3 stat tiles (days planned, places pinned, weather), and Open trip / Edit itinerary buttons.
+- **All your trips** grid (auto-fit, min 280px): photo 16:10 with a solid **label** chip for the travel style (Solo teal · Couple sky · Friends violet · Family coral), title, "dates or No dates yet · budget", and a ⋮ menu (open, edit, delete). The last tile is a dashed "Plan another trip" card.
+- Empty state (no trips): a small `DuskScene` crop, "No trips yet", and the primary button.
+
+### 6.6 Other pages
+
+Login and Signup keep their split layout: the left half becomes a `DuskScene` panel, and the right half is a `surface` form using Field and Button. Settings, Contact and Privacy use the App navbar, a single 720px column and Card sections. 404s still redirect to `/`.
+
+## 7. Build order and done-checklist
+
+1. **Foundation:** fonts, tokens (section 3), theme default and toggle, `ui/` components, Navbar, Footer, `DuskScene`. Check: `vite build` and `npm run lint` are clean, and both themes render.
+2. Explore → 3. Planner and Trip detail → 4. Feed and PostCard → 5. Profile → 6. My trips → 7. Auth, Settings, Contact and Privacy → 8. Mobile audit at 375 / 768 / 1280px.
+
+For each page, it's done when:
+- no emoji or old palette classes remain on the page;
+- every interactive element is a real `<button>` / `<a>` / `<input>` with a label, and icon-only controls have an `aria-label`;
+- text contrast meets 4.5:1, with no `muted` text below 13px;
+- it works at 375px with no horizontal scroll;
+- existing behaviour is unchanged (deep links, `?next=`, optimistic likes, archive, did-you-mean, discard modal);
+- you've checked it in both Night and Daybreak.
