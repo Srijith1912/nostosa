@@ -56,16 +56,16 @@ export default function DestinationRail({ label, children }) {
     const base = target.current ?? from; // mid-glide clicks continue from where the last one was heading
     const to = Math.max(0, Math.min(base + dir * step, el.scrollWidth - el.clientWidth));
     target.current = to;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      el.scrollLeft = to;
-      target.current = null;
-      return;
-    }
+    // The click is the user's own request to move, so always glide (a jump hides
+    // where the tiles went). With "reduce motion" on (Windows sets it whenever its
+    // animation effects are off) the glide is just shorter.
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     cancelAnimationFrame(glide.current);
     el.style.scrollSnapType = "none";
-    const duration = 550;
+    const duration = reduced ? 500 : 700;
     const start = performance.now();
-    const ease = (t) => 1 - Math.pow(1 - t, 3); // ease-out cubic
+    // ease-in-out cubic: starts and stops gently, so the travel is visible
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     const tick = (now) => {
       const t = Math.min(1, (now - start) / duration);
       el.scrollLeft = from + (to - from) * ease(t);

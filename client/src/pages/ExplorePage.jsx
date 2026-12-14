@@ -21,7 +21,6 @@ import Layout from '../components/Layout';
 import DestinationInput from '../components/DestinationInput';
 import DestinationCard from '../components/DestinationCard';
 import DestinationRail from '../components/DestinationRail';
-import SmartImage from '../components/SmartImage';
 import { Avatar, Button, Chip, Field, Input, Select, labelClasses } from '../components/ui';
 import { CATEGORIES } from '../utils/categories';
 import { pickOne, HERO_HEADLINES, HERO_SUBTITLES, HERO_PHOTOS, HERO_FALLBACK, heroPhoto } from '../utils/copy';
@@ -57,6 +56,24 @@ const SectionHeader = ({ eyebrow, eyebrowClass, title, sub, children }) => (
     {children}
   </div>
 );
+
+// A community post's own photo. Renders nothing when there isn't one, or when the
+// link is broken, so the card reads like a text post rather than showing a stand-in.
+const PostPhoto = ({ src }) => {
+  const [failedSrc, setFailedSrc] = useState(null);
+  if (!src || src === failedSrc) return null;
+  return (
+    <div className="aspect-[16/10] overflow-hidden bg-raised">
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        onError={() => setFailedSrc(src)}
+        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+      />
+    </div>
+  );
+};
 
 // Loading placeholders shaped like DestinationCard tiles
 const tileSkeletons = (count) =>
@@ -527,22 +544,15 @@ export default function ExplorePage() {
                 .
               </p>
             ) : (
-              <div className="grid md:grid-cols-3 gap-5">
+              <div className="grid md:grid-cols-3 gap-5 items-start">
                 {posts.map((p) => (
                   <Link
                     key={p._id}
                     to="/feed"
                     className="group block rounded-card overflow-hidden bg-surface border border-line-soft hover:border-line transition"
                   >
-                    <div className="aspect-[16/10] overflow-hidden bg-raised">
-                      <SmartImage
-                        src={p.imageUrl || undefined}
-                        query={p.destinationTag || 'travel'}
-                        alt=""
-                        size={600}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    </div>
+                    {/* Only the photo the author attached; text-only posts stay text-only */}
+                    <PostPhoto src={p.imageUrl} />
                     <div className="p-5">
                       <div className="flex items-center gap-2.5">
                         <Avatar
@@ -558,7 +568,9 @@ export default function ExplorePage() {
                           </Chip>
                         )}
                       </div>
-                      <p className="mt-3 text-sm text-text-2 line-clamp-3">{p.caption}</p>
+                      <p className={`mt-3 ${p.imageUrl ? 'text-sm text-text-2 line-clamp-3' : 'text-base text-text line-clamp-6'}`}>
+                        {p.caption}
+                      </p>
                     </div>
                   </Link>
                 ))}
