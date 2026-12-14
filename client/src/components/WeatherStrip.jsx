@@ -27,6 +27,45 @@ const ICON = {
   Tornado: [Tornado, 'text-violet-soft light:text-violet-deep'],
 };
 
+// Temperature unit, remembered per browser. The server sends whole °C.
+const UNIT_KEY = 'nostosa:tempUnit';
+const readUnit = () => {
+  try {
+    return localStorage.getItem(UNIT_KEY) === 'F' ? 'F' : 'C';
+  } catch {
+    return 'C';
+  }
+};
+const inUnit = (c, unit) => (unit === 'F' ? Math.round((c * 9) / 5 + 32) : c);
+
+function UnitSwitch({ unit, onChange }) {
+  return (
+    <div role="group" aria-label="Temperature unit" className="flex shrink-0 -my-2 -mr-2">
+      {['C', 'F'].map((u) => {
+        const on = unit === u;
+        return (
+          <button
+            key={u}
+            type="button"
+            aria-pressed={on}
+            aria-label={u === 'C' ? 'Celsius' : 'Fahrenheit'}
+            onClick={() => onChange(u)}
+            className="group h-11 w-10 grid place-items-center rounded-full"
+          >
+            <span
+              className={`h-7 w-8 grid place-items-center rounded-full text-[13px] font-semibold transition-colors ${
+                on ? 'bg-text text-bg' : 'text-text-muted group-hover:text-text'
+              }`}
+            >
+              °{u}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 const DAY_MS = 864e5;
 // "2026-12-25" ↔ a local date, so the day doesn't shift with the time zone
 const localDate = (iso) => new Date(`${iso}T00:00:00`);
@@ -75,6 +114,15 @@ export default function WeatherStrip({ city, startDate, days }) {
   const key = `${city}|${start}|${start ? days : ''}`;
   // Keyed by request: while the stored key differs, we're loading
   const [result, setResult] = useState({ key: null, data: null });
+  const [unit, setUnit] = useState(readUnit);
+  const changeUnit = (u) => {
+    setUnit(u);
+    try {
+      localStorage.setItem(UNIT_KEY, u);
+    } catch {
+      // storage blocked: the choice just won't stick
+    }
+  };
   const loading = Boolean(city) && result.key !== key;
 
   useEffect(() => {
@@ -109,15 +157,20 @@ export default function WeatherStrip({ city, startDate, days }) {
 
   return (
     <section className="rounded-card bg-surface border border-line-soft p-5">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-center gap-3">
         <h3 className="font-display text-lg font-semibold text-text">Weather</h3>
-        <span className="text-[13px] text-text-muted truncate">{data.city}</span>
+        <span className="flex-1 min-w-0 text-[13px] text-text-muted truncate" title={data.city}>
+          {data.city}
+        </span>
+        <UnitSwitch unit={unit} onChange={changeUnit} />
       </div>
       <p className="mt-1 mb-4 text-[13px] text-text-2">{line}</p>
       <ul className="grid grid-cols-5 gap-2">
         {data.forecast.map((d) => {
           const [Icon, tone] = ICON[d.main] || [Thermometer, 'text-text-muted'];
-          const label = `${fmt(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.description || 'forecast'}, high ${d.tempMax}°, low ${d.tempMin}°`;
+          const hi = inUnit(d.tempMax, unit);
+          const lo = inUnit(d.tempMin, unit);
+          const label = `${fmt(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.description || 'forecast'}, high ${hi}°${unit}, low ${lo}°${unit}`;
           return (
             <li
               key={d.date}
@@ -132,8 +185,8 @@ export default function WeatherStrip({ city, startDate, days }) {
                 {shortDate(d.date)}
               </span>
               <Icon size={22} aria-hidden="true" className={`my-1 ${tone}`} />
-              <span aria-hidden="true" className="text-sm font-bold text-text leading-none">{d.tempMax}°</span>
-              <span aria-hidden="true" className="text-[13px] text-text-muted leading-none">{d.tempMin}°</span>
+              <span aria-hidden="true" className="text-sm font-bold text-text leading-none">{hi}°</span>
+              <span aria-hidden="true" className="text-[13px] text-text-muted leading-none">{lo}°</span>
             </li>
           );
         })}
