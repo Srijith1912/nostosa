@@ -19,7 +19,7 @@ import ItineraryHero from "../components/itinerary/ItineraryHero";
 import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
 import TravelTips from "../components/itinerary/TravelTips";
 import TripNotes from "../components/itinerary/TripNotes";
-import { Button, Chip, DuskScene, Field, Input, Segmented, Tabs } from "../components/ui";
+import { Button, Chip, DatePicker, DuskScene, Field, Input, Segmented, Tabs } from "../components/ui";
 import {
   BUDGET_OPTIONS,
   INTERESTS,
@@ -37,6 +37,12 @@ const computeEndDate = (startDate, duration) => {
   const d = new Date(startDate);
   d.setDate(d.getDate() + (Number(duration) || 1) - 1);
   return d.toISOString().slice(0, 10);
+};
+
+// Today as "2026-12-20", in local time (the calendar greys out earlier days)
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
 // "2026-12-20" → a local date, so the day doesn't shift with the time zone
@@ -534,12 +540,13 @@ export default function TripPlannerPage() {
               />
             </Field>
             <Field label="Start date (optional)" id="planner-start">
-              <Input
+              <DatePicker
                 id="planner-start"
-                type="date"
-                name="startDate"
                 value={formData.startDate}
-                onChange={handleChange}
+                onChange={(v) => setField("startDate", v)}
+                min={todayISO()}
+                placeholder="Pick a date"
+                dialogLabel="Choose a start date"
               />
             </Field>
             <div className="col-span-2 lg:col-span-1">
