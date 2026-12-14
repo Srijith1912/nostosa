@@ -6,6 +6,7 @@ import { labelClasses } from "./labels";
 //     selectedLook="light" (default): the light pill (category filters, tabs)
 //     selectedLook="tint": tint + solid border + coloured text (interest and
 //                          budget chips in the planner and profile)
+// variant="category": tinted chip with an icon, solid when selected (Explore)
 // variant="tag":   tint + coloured text (destination tags), not interactive
 // variant="label": solid colour + dark text (on photos, day pills)
 // color: sky · teal · violet · coral · amber · lime · blossom
@@ -21,6 +22,29 @@ export default function Chip({
   ...rest
 }) {
   const c = labelClasses(color);
+
+  // variant="category": Explore's category filter. Tinted in its own colour
+  // with an icon; the selected chip goes solid. Without a colour ("All") it
+  // falls back to the neutral filter look.
+  if (variant === "category") {
+    let look;
+    if (!color) {
+      look = selected ? "bg-text text-bg" : "bg-surface border border-line text-text-2 hover:text-text";
+    } else {
+      look = selected ? `${c.solid} shadow-float` : `${c.tint} hover:brightness-110`;
+    }
+    return (
+      <button
+        type="button"
+        aria-pressed={selected}
+        className={`inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 transition ${look} ${className}`}
+        {...rest}
+      >
+        {Icon && <Icon size={16} strokeWidth={2.25} aria-hidden="true" />}
+        {children}
+      </button>
+    );
+  }
 
   if (variant === "filter") {
     let look;

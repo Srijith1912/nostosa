@@ -4,11 +4,14 @@ const OpenAI = require("openai");
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
+// Explore category keys; they match client/src/utils/categories.js.
+const CATEGORY_KEYS = ["summits", "coastlines", "old-towns", "wildlands", "feasts", "countryside"];
+
 const TRENDING_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 const getDestinations = (req, res) => {
   try {
-    const { continent, budget, vibe } = req.query;
+    const { continent, budget, vibe, category } = req.query;
 
     let filtered = [...destinations];
 
@@ -28,6 +31,11 @@ const getDestinations = (req, res) => {
       );
     }
 
+    if (category) {
+      const key = category.toLowerCase();
+      filtered = filtered.filter((d) => (d.categories || []).includes(key));
+    }
+
     res.json({ destinations: filtered });
   } catch (err) {
     res.status(500).json({ message: "Failed to fetch destinations" });
@@ -45,6 +53,7 @@ Return ONLY this JSON:
       "country": "Country",
       "continent": "Africa|Asia|Europe|North America|South America|Oceania",
       "vibe": "adventurous|peaceful|relaxed",
+      "category": "summits|coastlines|old-towns|wildlands|feasts|countryside",
       "budget": "budget|mid|high",
       "description": "1-2 sentence description (40-80 words) capturing what makes it special right now",
       "highlights": ["highlight 1", "highlight 2", "highlight 3"]
@@ -69,6 +78,7 @@ Return ONLY this JSON:
     country: d.country,
     continent: d.continent,
     vibe: (d.vibe || "relaxed").toLowerCase(),
+    category: CATEGORY_KEYS.includes((d.category || "").toLowerCase()) ? d.category.toLowerCase() : "",
     budget: (d.budget || "mid").toLowerCase(),
     description: d.description || "",
     highlights: Array.isArray(d.highlights) ? d.highlights.slice(0, 4) : [],

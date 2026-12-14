@@ -7,6 +7,9 @@
 const memoryCache = new Map(); // query -> url | null
 const inflight = new Map();    // query -> Promise
 
+// Lead images that make poor travel photos (country flags, locator maps, SVG diagrams)
+const NOT_A_PHOTO = /\.svg|flag_of|locator|location_map|_map[._]|map_of|coat_of_arms/i;
+
 const normalize = (q) => q.trim().toLowerCase();
 
 export async function getWikiPhoto(query, size = 600) {
@@ -19,7 +22,7 @@ export async function getWikiPhoto(query, size = 600) {
   // AND its thumbnail in a single round trip.
   const url =
     `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&` +
-    `pithumbsize=${size}&pilicense=any&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=1&origin=*`;
+    `pithumbsize=${size}&pilicense=any&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=3&origin=*`;
 
   const promise = (async () => {
     try {
@@ -28,8 +31,10 @@ export async function getWikiPhoto(query, size = 600) {
       const data = await res.json();
       const pages = data?.query?.pages;
       if (!pages) return null;
-      const page = Object.values(pages)[0];
-      return page?.thumbnail?.source || null;
+      // Take the best-ranked result whose image is a photo, not a flag, map or diagram
+      const ranked = Object.values(pages).sort((x, y) => (x.index ?? 0) - (y.index ?? 0));
+      const photo = ranked.find((p) => p.thumbnail?.source && !NOT_A_PHOTO.test(p.thumbnail.source));
+      return photo?.thumbnail.source || null;
     } catch {
       return null;
     }

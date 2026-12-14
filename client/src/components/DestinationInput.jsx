@@ -117,7 +117,7 @@ export default function DestinationInput({
       {open && suggestions.length > 0 && (
         <ul
           role="listbox"
-          className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-cream-300 rounded-xl shadow-card max-h-64 overflow-y-auto scrollbar-thin"
+          className="absolute left-0 right-0 top-full mt-1 z-50 bg-surface border border-line rounded-field shadow-float max-h-64 overflow-y-auto scrollbar-thin text-left"
         >
           {suggestions.map((s, i) => (
             <li
@@ -129,12 +129,12 @@ export default function DestinationInput({
                 handleSelect(s);
               }}
               onMouseEnter={() => setHighlight(i)}
-              className={`px-3 py-2 text-sm cursor-pointer transition ${
-                i === highlight ? "bg-forest-50 text-forest-800" : "text-ink-800 hover:bg-cream-100"
+              className={`px-4 py-2.5 text-sm cursor-pointer transition ${
+                i === highlight ? "bg-raised text-text" : "text-text hover:bg-raised"
               }`}
             >
               <div className="font-medium">{s.shortName}</div>
-              <div className="text-xs text-ink-500 truncate">{s.name}</div>
+              <div className="text-[13px] text-text-muted truncate">{s.name}</div>
             </li>
           ))}
         </ul>

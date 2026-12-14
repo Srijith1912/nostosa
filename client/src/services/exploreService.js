@@ -9,6 +9,7 @@ export const getDestinations = async (filters = {}) => {
   if (filters.continent) params.append("continent", filters.continent);
   if (filters.budget) params.append("budget", filters.budget);
   if (filters.vibe) params.append("vibe", filters.vibe);
+  if (filters.category) params.append("category", filters.category);
 
   const res = await axios.get(`${BASE}?${params.toString()}`);
   return res.data.destinations;
