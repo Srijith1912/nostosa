@@ -238,6 +238,10 @@ imageQueries: 0-3 short, photo-search-friendly phrases for places mentioned (e.g
 // @desc    Save a generated trip to the database
 // @route   POST /api/trips/save
 // @access  Private
+// The traveller's own free-text notes on a trip, capped like the model.
+const NOTES_MAX = 5000;
+const cleanNotes = (notes) => (typeof notes === "string" ? notes.slice(0, NOTES_MAX) : "");
+
 const saveTrip = async (req, res) => {
   try {
     const {
@@ -251,6 +255,7 @@ const saveTrip = async (req, res) => {
       startDate,
       endDate,
       generatedItinerary,
+      notes,
     } = req.body;
 
     const trip = await Trip.create({
@@ -265,6 +270,7 @@ const saveTrip = async (req, res) => {
       startDate: startDate || null,
       endDate: endDate || null,
       generatedItinerary,
+      notes: cleanNotes(notes),
     });
 
     res.status(201).json({ message: "Trip saved successfully", trip });
@@ -353,6 +359,9 @@ const updateTrip = async (req, res) => {
 
     if (req.body.title !== undefined) {
       trip.title = req.body.title;
+    }
+    if (req.body.notes !== undefined) {
+      trip.notes = cleanNotes(req.body.notes);
     }
     if (req.body.generatedItinerary !== undefined) {
       trip.generatedItinerary = req.body.generatedItinerary;

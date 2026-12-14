@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { getWeather } from '../services/weatherService';
 
-// OpenWeather's "main" condition → icon and its label colour class
+// Condition → icon and its label colour class
 const ICON = {
   Clear: [Sun, 'text-amber-soft light:text-amber-deep'],
   Clouds: [Cloud, 'text-sky-soft light:text-sky-deep'],
@@ -24,32 +24,69 @@ const ICON = {
   Mist: [CloudFog, 'text-text-muted'],
   Fog: [CloudFog, 'text-text-muted'],
   Haze: [CloudSun, 'text-amber-soft light:text-amber-deep'],
-  Smoke: [CloudFog, 'text-text-muted'],
-  Dust: [CloudFog, 'text-text-muted'],
-  Sand: [CloudFog, 'text-text-muted'],
   Tornado: [Tornado, 'text-violet-soft light:text-violet-deep'],
 };
 
-const weekday = (dateStr) =>
-  new Date(dateStr + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' });
+const DAY_MS = 864e5;
+// "2026-12-25" ↔ a local date, so the day doesn't shift with the time zone
+const localDate = (iso) => new Date(`${iso}T00:00:00`);
+const toISO = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (iso, n) => {
+  const d = localDate(iso);
+  d.setDate(d.getDate() + n);
+  return toISO(d);
+};
+const fmt = (iso, opts) => localDate(iso).toLocaleDateString(undefined, opts);
+const shortDate = (iso) => fmt(iso, { day: 'numeric', month: 'short' });
+const range = (a, b) => (a === b ? shortDate(a) : `${shortDate(a)} – ${shortDate(b)}`);
 
-// 5-day forecast card. Hides itself when the weather API isn't configured or
-// returns nothing, so pages can drop it in unconditionally.
-export default function WeatherStrip({ city }) {
-  // Keyed by city: while the stored city differs from the prop, we're loading
-  const [result, setResult] = useState({ city: null, data: null });
-  const loading = Boolean(city) && result.city !== city;
+// What the card covers, in words, plus an optional note under it.
+function describe(data, today) {
+  const { mode, from, to, trip, forecastEnd } = data;
+  if (mode === 'trip') {
+    let note = null;
+    if (trip?.status === 'partial' && to < trip.end) {
+      note = `Days after ${shortDate(to)} are too far ahead to forecast yet.`;
+    } else if (localDate(from) - localDate(today) > 7 * DAY_MS) {
+      note = 'Forecasts more than a week ahead can still change.';
+    }
+    return { line: `Your trip days · ${range(from, to)}`, note };
+  }
+  const line = `Next ${data.forecast.length} days from today · ${range(from, to)}`;
+  if (trip?.status === 'beyond') {
+    // The forecast reaches (forecastEnd - from) days ahead, so the trip's own
+    // days come into range that many days before it starts.
+    const reach = Math.round((localDate(forecastEnd) - localDate(from)) / DAY_MS);
+    return {
+      line,
+      note: `Your trip starts ${shortDate(trip.start)}. Its own forecast shows here from ${shortDate(addDays(trip.start, -reach))}.`,
+    };
+  }
+  if (trip?.status === 'past') return { line, note: 'Your trip dates have passed, so this is the coming week.' };
+  return { line, note: null };
+}
+
+// Forecast card. With a trip start date it shows the trip's own days when they're
+// within the forecast range (about 16 days); otherwise the next 5 days. Hides
+// itself when there's no forecast, so pages can drop it in unconditionally.
+export default function WeatherStrip({ city, startDate, days }) {
+  const start = startDate ? String(startDate).slice(0, 10) : '';
+  const key = `${city}|${start}|${start ? days : ''}`;
+  // Keyed by request: while the stored key differs, we're loading
+  const [result, setResult] = useState({ key: null, data: null });
+  const loading = Boolean(city) && result.key !== key;
 
   useEffect(() => {
     if (!city) return undefined;
     let active = true;
-    getWeather(city)
-      .then((data) => active && setResult({ city, data }))
-      .catch(() => active && setResult({ city, data: null }));
+    getWeather(city, { start, days })
+      .then((data) => active && setResult({ key, data }))
+      .catch(() => active && setResult({ key, data: null }));
     return () => {
       active = false;
     };
-  }, [city]);
+  }, [city, start, days, key]);
 
   if (loading) {
     return (
@@ -57,7 +94,7 @@ export default function WeatherStrip({ city }) {
         <div className="h-5 w-24 bg-raised rounded animate-pulse mb-4" />
         <div className="grid grid-cols-5 gap-2">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-[92px] bg-raised rounded-xl animate-pulse" />
+            <div key={i} className="h-[108px] bg-raised rounded-xl animate-pulse" />
           ))}
         </div>
       </section>
@@ -67,29 +104,41 @@ export default function WeatherStrip({ city }) {
   const data = result.data;
   if (!city || !data || data.available === false || !data.forecast?.length) return null;
 
+  const today = toISO(new Date());
+  const { line, note } = describe(data, today);
+
   return (
     <section className="rounded-card bg-surface border border-line-soft p-5">
-      <div className="flex items-baseline justify-between gap-3 mb-4">
+      <div className="flex items-baseline justify-between gap-3">
         <h3 className="font-display text-lg font-semibold text-text">Weather</h3>
-        <span className="text-[13px] text-text-muted truncate">Next 5 days · {data.city}</span>
+        <span className="text-[13px] text-text-muted truncate">{data.city}</span>
       </div>
+      <p className="mt-1 mb-4 text-[13px] text-text-2">{line}</p>
       <ul className="grid grid-cols-5 gap-2">
-        {data.forecast.slice(0, 5).map((d) => {
+        {data.forecast.map((d) => {
           const [Icon, tone] = ICON[d.main] || [Thermometer, 'text-text-muted'];
+          const label = `${fmt(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.description || 'forecast'}, high ${d.tempMax}°, low ${d.tempMin}°`;
           return (
             <li
               key={d.date}
-              title={`${new Date(d.date + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" })}: ${d.description}`}
+              title={label}
+              aria-label={label}
               className="rounded-xl bg-raised/60 px-1 py-2.5 text-center flex flex-col items-center gap-1"
             >
-              <span className="text-[13px] font-semibold text-text-2 leading-none">{weekday(d.date)}</span>
-              <Icon size={22} aria-label={d.description} className={`my-1 ${tone}`} />
-              <span className="text-sm font-bold text-text leading-none">{d.tempMax}°</span>
-              <span className="text-[13px] text-text-muted leading-none">{d.tempMin}°</span>
+              <span aria-hidden="true" className="text-[13px] font-semibold text-text-2 leading-none">
+                {d.date === today ? 'Today' : fmt(d.date, { weekday: 'short' })}
+              </span>
+              <span aria-hidden="true" className="text-[13px] text-text-muted leading-none whitespace-nowrap">
+                {shortDate(d.date)}
+              </span>
+              <Icon size={22} aria-hidden="true" className={`my-1 ${tone}`} />
+              <span aria-hidden="true" className="text-sm font-bold text-text leading-none">{d.tempMax}°</span>
+              <span aria-hidden="true" className="text-[13px] text-text-muted leading-none">{d.tempMin}°</span>
             </li>
           );
         })}
       </ul>
+      {note && <p className="mt-3 text-[13px] text-text-muted">{note}</p>}
     </section>
   );
 }

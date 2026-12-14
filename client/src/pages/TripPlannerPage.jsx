@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, BookmarkCheck, Loader2, MapPin, Save, Sparkles } from "lucide-react";
 import {
   generateTrip,
   saveTrip,
   suggestDestination,
+  updateTrip,
 } from "../services/tripService";
 import Layout from "../components/Layout";
 import PlannerChat from "../components/PlannerChat";
@@ -17,6 +18,7 @@ import DayCard from "../components/itinerary/DayCard";
 import ItineraryHero from "../components/itinerary/ItineraryHero";
 import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
 import TravelTips from "../components/itinerary/TravelTips";
+import TripNotes from "../components/itinerary/TripNotes";
 import { Button, Chip, DuskScene, Field, Input, Segmented, Tabs } from "../components/ui";
 import {
   BUDGET_OPTIONS,
@@ -55,6 +57,11 @@ const formatDateRange = (startDate, duration) => {
 };
 
 const SKIP_DISCARD_KEY = "nostosa:skipDiscardWarning";
+// Notes typed before the trip is saved survive a page reload
+const NOTES_DRAFT_KEY = "nostosa:planner-notes";
+// The Planner's packing list is kept under this key until the trip is saved
+const PREVIEW_PACKING = "preview";
+const PACKING_KEYS = ["packing", "packing-custom", "packing-removed"];
 
 const DESTINATION_INPUT =
   "w-full h-[52px] rounded-field bg-bg border border-line text-text text-base pl-11 pr-4 " +
@@ -89,6 +96,15 @@ export default function TripPlannerPage() {
   const [savedMessage, setSavedMessage] = useState("");
   const [savedTripId, setSavedTripId] = useState(null);
   const [view, setView] = useState("itinerary");
+  // The full name of a place picked from the destination dropdown ("Hyderabad,
+  // Telangana, India"). It's known to be real, so Generate skips the checks.
+  const [pickedPlace, setPickedPlace] = useState("");
+
+  // Notes: a draft in localStorage until the trip is saved, then saved to the
+  // trip itself (changes after saving are saved automatically).
+  const [notes, setNotes] = useState(() => localStorage.getItem(NOTES_DRAFT_KEY) || "");
+  const [notesState, setNotesState] = useState("draft"); // draft | saving | saved | error
+  const savedNotes = useRef("");
 
   // Place-validation state
   const [validating, setValidating] = useState(false);
@@ -135,6 +151,27 @@ export default function TripPlannerPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [discardModal]);
 
+  // Keep the notes draft until the trip is saved; after that, save changes to
+  // the trip shortly after typing stops.
+  useEffect(() => {
+    if (!savedTripId) {
+      if (notes) localStorage.setItem(NOTES_DRAFT_KEY, notes);
+      else localStorage.removeItem(NOTES_DRAFT_KEY);
+      return undefined;
+    }
+    if (notes === savedNotes.current) return undefined;
+    const t = setTimeout(() => {
+      setNotesState("saving");
+      updateTrip(savedTripId, { notes })
+        .then(() => {
+          savedNotes.current = notes;
+          setNotesState("saved");
+        })
+        .catch(() => setNotesState("error"));
+    }, 800);
+    return () => clearTimeout(t);
+  }, [notes, savedTripId]);
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
     if (e.target.name === "destination") setDestinationIssue(null);
@@ -159,6 +196,13 @@ export default function TripPlannerPage() {
     setError("");
     setItinerary(null);
     setSavedMessage("");
+    // Notes and the packing list belonged to the trip that was just saved
+    // (both were copied to it); a new plan starts fresh
+    if (savedTripId) {
+      setNotes("");
+      setNotesState("draft");
+      PACKING_KEYS.forEach((k) => localStorage.removeItem(`nostosa:${k}:${PREVIEW_PACKING}`));
+    }
     setSavedTripId(null);
     setHasUnsavedItinerary(false);
     setLoading(true);
@@ -210,6 +254,12 @@ export default function TripPlannerPage() {
     }
     setError("");
     setDestinationIssue(null);
+
+    // Picked from the dropdown: a known real place, so no need to check it
+    if (pickedPlace && formData.destination === pickedPlace) {
+      generateOrConfirm(pickedPlace);
+      return;
+    }
 
     setValidating(true);
     // Run Mapbox geocoding + AI "did you mean" check in parallel.
@@ -312,8 +362,20 @@ export default function TripPlannerPage() {
         startDate: p.startDate || null,
         endDate: computeEndDate(p.startDate, p.duration),
         generatedItinerary: itinerary,
+        notes,
       });
-      setSavedTripId(data?.trip?._id || null);
+      const id = data?.trip?._id || null;
+      // Carry the Planner's packing ticks and own items over to the saved trip
+      if (id) {
+        PACKING_KEYS.forEach((k) => {
+          const v = localStorage.getItem(`nostosa:${k}:${PREVIEW_PACKING}`);
+          if (v !== null) localStorage.setItem(`nostosa:${k}:${id}`, v);
+        });
+      }
+      savedNotes.current = notes;
+      localStorage.removeItem(NOTES_DRAFT_KEY);
+      setNotesState("saved");
+      setSavedTripId(id);
       setSavedMessage("Trip saved to your collection.");
       setHasUnsavedItinerary(false);
     } catch (err) {
@@ -338,8 +400,9 @@ export default function TripPlannerPage() {
   const handleChatItineraryUpdate = (newItinerary) => {
     setItinerary(newItinerary);
     setSavedMessage("");
-    // The refined version isn't saved yet
+    // The refined version isn't saved yet; its notes go with the next save
     setSavedTripId(null);
+    setNotesState("draft");
     setHasUnsavedItinerary(true);
   };
 
@@ -366,10 +429,15 @@ export default function TripPlannerPage() {
   const tabs = [
     { id: "itinerary", label: "Itinerary", panelId: "planner-panel" },
     { id: "timeline", label: "Timeline", panelId: "planner-panel" },
-    ...(itinerary?.packingList?.length > 0
-      ? [{ id: "packing", label: "Packing list", panelId: "planner-panel" }]
-      : []),
+    { id: "packing", label: "Packing list", panelId: "planner-panel" },
+    { id: "notes", label: "Notes", panelId: "planner-panel" },
   ];
+  const notesStatus = {
+    draft: savedTripId ? "" : "Saved with the trip when you save it.",
+    saving: "Saving…",
+    saved: "Saved to your trip.",
+    error: "Couldn't save your notes. Keep typing to try again.",
+  }[notesState];
   const activeView = tabs.some((t) => t.id === view) ? view : "itinerary";
 
   const saveCard = (
@@ -448,6 +516,7 @@ export default function TripPlannerPage() {
                     setFormData((p) => ({ ...p, destination: v }));
                     if (destinationIssue) setDestinationIssue(null);
                   }}
+                  onSelect={(place) => setPickedPlace(place.name)}
                   placeholder="Tokyo, Paris, Bali…"
                   inputClassName={DESTINATION_INPUT}
                 />
@@ -474,9 +543,11 @@ export default function TripPlannerPage() {
               />
             </Field>
             <div className="col-span-2 lg:col-span-1">
-              <span aria-hidden="true" className={`${GROUP_LABEL} !mb-1.5`}>Travelling as</span>
+              <span aria-hidden="true" className={`${GROUP_LABEL} !mb-1.5`}>
+                Travelling as <span className="font-normal text-text-muted">(optional)</span>
+              </span>
               <Segmented
-                label="Travelling as"
+                label="Travelling as (optional)"
                 options={TRAVELLER_OPTIONS}
                 value={formData.travellers}
                 // Clicking the selected option again clears it (it's optional)
@@ -699,7 +770,10 @@ export default function TripPlannerPage() {
                   )}
                   {activeView === "timeline" && <ItineraryTimeline days={itinerary.days || []} />}
                   {activeView === "packing" && (
-                    <PackingList packingList={itinerary.packingList} storageKey="preview" />
+                    <PackingList packingList={itinerary.packingList || []} storageKey={PREVIEW_PACKING} />
+                  )}
+                  {activeView === "notes" && (
+                    <TripNotes value={notes} onChange={setNotes} status={notesStatus} />
                   )}
                 </div>
               </div>
@@ -716,7 +790,7 @@ export default function TripPlannerPage() {
                 <MapView destination={itinerary.destination} itinerary={itinerary.days || []} height={300} />
               </section>
 
-              <WeatherStrip city={itinerary.destination} />
+              <WeatherStrip city={itinerary.destination} startDate={plan.startDate} days={dayCount} />
               <TravelTips tips={itinerary.tips || []} />
             </aside>
           </div>

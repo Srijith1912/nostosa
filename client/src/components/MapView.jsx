@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Map, { Marker, Popup } from "react-map-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { getPins } from "../services/geoService";
-import { Chip, LABEL_HEX, colorForDay } from "./ui";
+import { Chip, LABEL_HEX, ScrollRow, colorForDay } from "./ui";
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
@@ -97,6 +97,10 @@ export default function MapView({ destination, itinerary, height = 450 }) {
   }, [fetched.data, visits]);
 
   const pinnedDays = [...new Set(markers.flatMap((m) => m.visits.map((v) => v.day)))].sort((a, b) => a - b);
+  // Every day gets a chip, so none silently disappears; a day with no pins has
+  // a disabled chip and is named in the caption.
+  const allDays = (itinerary || []).map((_, i) => i + 1);
+  const unpinnedDays = allDays.filter((d) => !pinnedDays.includes(d));
   const dayFilter = pinnedDays.includes(activeDay) ? activeDay : null;
   const markersFor = (day) => (day ? markers.filter((m) => m.visits.some((v) => v.day === day)) : markers);
   const shown = markersFor(dayFilter);
@@ -117,28 +121,40 @@ export default function MapView({ destination, itinerary, height = 450 }) {
 
   return (
     <div>
-      {!loading && pinnedDays.length > 1 && (
-        <div className="flex gap-1.5 p-3 border-b border-line-soft overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Show pins for">
+      {!loading && !fetched.error && allDays.length > 1 && pinnedDays.length > 0 && (
+        <ScrollRow label="Show pins for" className="p-3 border-b border-line-soft">
           <Chip variant="filter" selected={dayFilter === null} onClick={() => focusDay(null)} className="shrink-0 whitespace-nowrap">
             All days
           </Chip>
-          {pinnedDays.map((d) => (
-            <Chip
-              key={d}
-              variant="filter"
-              color={colorForDay(d - 1)}
-              selected={dayFilter === d}
-              onClick={() => focusDay(d)}
-              className="shrink-0 whitespace-nowrap"
-            >
-              Day {d}
-            </Chip>
-          ))}
-        </div>
+          {allDays.map((d) => {
+            const hasPins = pinnedDays.includes(d);
+            return (
+              <Chip
+                key={d}
+                variant="filter"
+                color={colorForDay(d - 1)}
+                selected={dayFilter === d}
+                onClick={() => focusDay(d)}
+                disabled={!hasPins}
+                title={hasPins ? undefined : `No places could be pinned for Day ${d}`}
+                className={`shrink-0 whitespace-nowrap ${hasPins ? "" : "opacity-50 cursor-not-allowed"}`}
+              >
+                Day {d}
+              </Chip>
+            );
+          })}
+        </ScrollRow>
       )}
 
       <div className="relative w-full" style={{ height }}>
-        {loading ? (
+        {!MAPBOX_TOKEN ? (
+          // Without a token Mapbox draws an empty, draggable canvas; say why instead.
+          <div className="w-full h-full flex items-center justify-center bg-raised text-text-muted text-sm px-6 text-center">
+            {import.meta.env.DEV
+              ? "The map needs a Mapbox token: add VITE_MAPBOX_TOKEN to client/.env and restart the dev server."
+              : "The map isn't available right now."}
+          </div>
+        ) : loading ? (
           <div className="w-full h-full flex items-center justify-center bg-raised text-text-muted text-sm animate-pulse">
             Finding your places on the map…
           </div>
@@ -214,10 +230,13 @@ export default function MapView({ destination, itinerary, height = 450 }) {
 
       {!loading && !fetched.error && placeCount > 0 && pinnedCount < placeCount && (
         <p className="px-4 py-2.5 text-[13px] text-text-muted border-t border-line-soft">
-          {pinnedCount} of {placeCount} places pinned.{" "}
+          {pinnedCount} of {placeCount} named places pinned
+          {unpinnedDays.length > 0 && pinnedDays.length > 0 &&
+            ` (none for ${unpinnedDays.length === 1 ? "Day" : "Days"} ${unpinnedDays.join(", ")})`}
+          .{" "}
           {fetched.data?.incomplete
-            ? "Some couldn't be checked just now — reload to try again."
-            : "The rest couldn't be located precisely, so they're left off rather than guessed."}
+            ? "Some couldn't be checked just now; reload to try again."
+            : "Meals and free time have no pin, and places that couldn't be located precisely are left off rather than guessed."}
         </p>
       )}
     </div>

@@ -16,7 +16,10 @@ export default function Tabs({ tabs, value, onChange, variant = "underline", lab
       className={
         pill
           ? `flex flex-wrap gap-2 ${className}`
-          : `flex gap-6 border-b border-line overflow-x-auto ${className}`
+          : // The baseline is an inset shadow, not a border: a border plus the tabs'
+            // -1px overlap made the row 1px too tall, which showed a tiny scrollbar.
+            // The row still scrolls sideways on narrow screens, with no scrollbar.
+            `flex gap-6 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_rgb(var(--line))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`
       }
     >
       {tabs.map((t, i) => {
@@ -26,7 +29,7 @@ export default function Tabs({ tabs, value, onChange, variant = "underline", lab
           ? `h-11 px-[18px] rounded-full ${
               selected ? "bg-text text-bg" : "text-text-2 hover:text-text hover:bg-raised"
             }`
-          : `h-12 -mb-px border-b-2 ${
+          : `h-12 border-b-2 ${
               selected ? "text-text border-accent" : "text-text-2 border-transparent hover:text-text"
             }`;
         return (

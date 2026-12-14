@@ -9,10 +9,12 @@ const getAuthHeader = () => {
   return { Authorization: `Bearer ${token}` };
 };
 
-export const getWeather = async (city) => {
+// With a trip start date (YYYY-MM-DD) and length, the server returns the
+// trip's own days when they're within the forecast range (about 16 days).
+export const getWeather = async (city, { start, days } = {}) => {
   const { data } = await axios.get(BASE, {
-    params: { city },
+    params: { city, ...(start ? { start, days } : {}) },
     headers: getAuthHeader(),
   });
-  return data; // { available, forecast: [...], city, country }
+  return data; // { available, city, country, mode: "trip" | "upcoming", from, to, forecastEnd, trip, forecast: [...] }
 };

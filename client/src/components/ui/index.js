@@ -6,6 +6,7 @@ export { default as Card } from "./Card";
 export { default as Chip } from "./Chip";
 export { default as DuskScene } from "./DuskScene";
 export { Field, Input, Select } from "./Field";
+export { default as ScrollRow } from "./ScrollRow";
 export { default as Segmented } from "./Segmented";
 export { default as Tabs } from "./Tabs";
 export { default as Wordmark, CompassMark } from "./Wordmark";

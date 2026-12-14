@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, SendHorizontal, Sparkles, X } from "lucide-react";
 import { refineItinerary } from "../services/tripService";
 
@@ -18,6 +18,9 @@ const SUGGESTIONS_NO_ITINERARY = [
 
 // Suggestions and quick replies are actions (they send a message), so they're
 // plain buttons styled like filter chips rather than toggle Chips.
+// The message box grows with its text up to this height, then scrolls.
+const INPUT_MAX_HEIGHT = 128;
+
 const REPLY_CHIP =
   "inline-flex items-center min-h-[44px] px-4 py-2 rounded-full border border-line bg-surface text-[13px] font-semibold text-text-2 text-left hover:text-text hover:bg-raised transition";
 
@@ -44,6 +47,16 @@ export default function PlannerChat({
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [history, loading]);
+
+  // Size the message box to its text, so a short message never shows a scrollbar
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const full = el.scrollHeight + 2; // + top and bottom border
+    el.style.height = `${Math.min(full, INPUT_MAX_HEIGHT)}px`;
+    el.style.overflowY = full > INPUT_MAX_HEIGHT ? "auto" : "hidden";
+  }, [input]);
 
   const send = async (textArg) => {
     const text = (textArg ?? input).trim();
@@ -242,7 +255,7 @@ export default function PlannerChat({
               placeholder={itinerary ? "Ask to change something…" : "Where should I go?"}
               aria-label="Message the AI"
               rows={1}
-              className="flex-1 resize-none min-h-[44px] max-h-32 rounded-field bg-bg border border-line px-4 py-2.5 text-sm text-text placeholder:text-text-muted transition focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+              className="flex-1 resize-none overflow-y-hidden min-h-[44px] rounded-field bg-bg border border-line px-4 py-2.5 text-sm text-text placeholder:text-text-muted transition focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
             />
             <button
               type="submit"

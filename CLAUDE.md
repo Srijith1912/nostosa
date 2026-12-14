@@ -20,7 +20,7 @@ cd client && npm install && npm run dev      # http://localhost:5173, proxies /a
 cd client && npm run lint && npm run build   # run both before calling client work done
 ```
 
-Environment variables are documented in `client/.env.example` and `server/.env.example`. Optional integrations hide their UI when unset: Cloudinary, Google OAuth, OpenWeather and Pexels. Never commit `.env` files or keys, and never log secrets (an old `console.log` once printed the Mongo URI).
+Environment variables are documented in `client/.env.example` and `server/.env.example`. Optional integrations hide their UI when unset: Cloudinary, Google OAuth and Pexels. Weather (Open-Meteo) needs no key. Without `VITE_MAPBOX_TOKEN` the map shows a message and the destination dropdown falls back to the server's Open-Meteo search. Never commit `.env` files or keys, and never log secrets (an old `console.log` once printed the Mongo URI).
 
 ## Layout
 

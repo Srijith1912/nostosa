@@ -16,10 +16,10 @@ export const PACE_OPTIONS = [
 ];
 
 export const TRAVELLER_OPTIONS = [
-  { value: "solo", label: "Solo" },
-  { value: "couple", label: "Couple" },
-  { value: "friends", label: "Friends" },
-  { value: "family", label: "Family" },
+  { value: "solo", label: "Solo", color: "teal" },
+  { value: "couple", label: "Couple", color: "blossom" },
+  { value: "friends", label: "Friends", color: "violet" },
+  { value: "family", label: "Family", color: "coral" },
 ];
 
 // Each interest keeps one label colour, so it reads the same everywhere

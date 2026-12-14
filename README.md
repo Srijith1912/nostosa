@@ -14,7 +14,7 @@ An AI-powered travel planning web app where users generate personalized itinerar
 - **Editable saved trips** — Every saved itinerary is fully editable: hand-edit the summary, day themes, and each activity (time, title, description, mappable place); add/remove/reorder activities and whole days; edit tips — or hit **Refine with AI** to have the assistant reshape the trip, then review and save. It's genuinely your itinerary.
 - **Real-place validation** — Mapbox Geocoding + an AI "Did you mean…" check (parallel) catch fake/typo'd destinations before generation. Debounced destination autocomplete on the planner and hero search.
 - **AI packing list** — Each itinerary comes with a categorized packing checklist you can tick off, **remove items from, and add your own to** (saved per trip).
-- **Weather forecast** — 5-day forecast for the destination on the trip detail page (OpenWeather).
+- **Weather forecast**: the trip's own days when they're within about 16 days, otherwise the next 5 days (Open-Meteo, free, no key).
 - **Trip dates** — Optional start date auto-computes the end date from the trip length.
 
 ### Maps & photos
@@ -66,7 +66,7 @@ An AI-powered travel planning web app where users generate personalized itinerar
 **APIs & services**
 - OpenAI API — `gpt-4o` (itinerary generation, chat refinement, weekly trending) · `gpt-4o-mini` (typo correction). JSON structured-output mode.
 - Mapbox — Geocoding, Maps, autocomplete
-- OpenWeather — 5-day forecast (server-side key)
+- Open-Meteo: weather forecasts and a keyless place search (backs up Mapbox for the destination dropdown)
 - Pexels — photography (server-side key) · Wikipedia REST — fallback photos
 - Cloudinary — unsigned image uploads
 - Google OAuth 2.0 — third-party sign-in
@@ -81,7 +81,7 @@ An AI-powered travel planning web app where users generate personalized itinerar
 ### Prerequisites
 - Node.js v18+
 - MongoDB Atlas account, OpenAI API key, Mapbox public token
-- *(Optional)* Cloudinary, OpenWeather, Pexels, and Google OAuth credentials for the extra features
+- *(Optional)* Cloudinary, Pexels, and Google OAuth credentials for the extra features
 
 ### Installation
 
@@ -110,7 +110,6 @@ OPENAI_API_KEY=your_openai_api_key
 CLIENT_URL=http://localhost:5173
 
 # Optional — features hide/fallback if unset:
-OPENWEATHER_API_KEY=your_openweather_key       # weather forecast
 PEXELS_API_KEY=your_pexels_key                 # nicer photos
 GOOGLE_CLIENT_ID=your_google_oauth_client_id   # Google sign-in (same id as client)
 ```
@@ -218,7 +217,7 @@ nostosa/
 | POST | `/api/trips/suggest-destination` | "Did you mean…" suggestions | Yes |
 | POST | `/api/trips/save` | Save a trip | Yes |
 | GET | `/api/trips` · `/api/trips/:id` | List / get trips | Yes |
-| PUT | `/api/trips/:id` | Save edits — title and/or the full edited itinerary | Yes |
+| PUT | `/api/trips/:id` | Save edits: title, notes and/or the full edited itinerary | Yes |
 | DELETE | `/api/trips/:id` | Delete a trip | Yes |
 
 ### Posts
@@ -249,9 +248,10 @@ nostosa/
 | --- | --- | --- | --- |
 | GET | `/api/explore` | Curated destinations (continent / budget / vibe filters) | No |
 | GET | `/api/explore/trending` | Weekly AI-cached trending destinations | No |
-| GET | `/api/weather?city=` | 5-day forecast (OpenWeather) | Yes |
+| GET | `/api/weather?city=&start=&days=` | Forecast: the trip's dates when within ~16 days, else the next 5 days (Open-Meteo) | Yes |
 | GET | `/api/photos?query=` | Best landscape photo (Pexels proxy) | No |
 | POST | `/api/geo/pins` | Coordinates for a trip's named places (Wikipedia → Nominatim, cached) | Yes |
+| GET | `/api/geo/suggest?q=` | Place suggestions with region and country (Open-Meteo, cached) | No |
 
 ---
 

@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { autocompleteDestinations } from "../utils/geocode";
 
-// Destination input with Mapbox-powered autocomplete dropdown. Drop-in for any text input
-// where the user is naming a place. Calls onChange with the selected/typed string.
+// Destination input with an autocomplete dropdown of real places (Mapbox, or
+// the server's Open-Meteo search when there's no Mapbox token). Each option
+// shows its region and country, so namesakes are easy to tell apart. Calls
+// onChange with the selected/typed string, and onSelect(place) when an option
+// is picked from the list.
 export default function DestinationInput({
   value,
   onChange,
+  onSelect,
   placeholder,
   className = "input-field",
   inputClassName,
@@ -17,6 +21,8 @@ export default function DestinationInput({
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const wrapperRef = useRef(null);
+  const listId = useId();
+  const expanded = open && suggestions.length > 0;
   const lastFetchedFor = useRef("");
   // Track whether the most recent input came from the user typing vs. a programmatic value change.
   // We only fetch suggestions on user-typed input — keeps the dropdown from popping up after a select.
@@ -55,6 +61,7 @@ export default function DestinationInput({
   const handleSelect = (s) => {
     userTypedRef.current = false;
     onChange(s.name);
+    onSelect?.(s);
     setOpen(false);
     setSuggestions([]);
   };
@@ -93,6 +100,11 @@ export default function DestinationInput({
             placeholder={placeholder}
             aria-label={ariaLabel}
             autoComplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            aria-activedescendant={expanded && highlight >= 0 ? `${listId}-${highlight}` : undefined}
             className={inputClassName || className}
           />
         </div>
@@ -110,18 +122,25 @@ export default function DestinationInput({
           placeholder={placeholder}
           aria-label={ariaLabel}
           autoComplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          aria-activedescendant={expanded && highlight >= 0 ? `${listId}-${highlight}` : undefined}
           className={inputClassName || className}
         />
       )}
 
-      {open && suggestions.length > 0 && (
+      {expanded && (
         <ul
+          id={listId}
           role="listbox"
           className="absolute left-0 right-0 top-full mt-1 z-50 bg-surface border border-line rounded-field shadow-float max-h-64 overflow-y-auto scrollbar-thin text-left"
         >
           {suggestions.map((s, i) => (
             <li
               key={s.id || s.name}
+              id={`${listId}-${i}`}
               role="option"
               aria-selected={i === highlight}
               onMouseDown={(e) => {
@@ -134,7 +153,9 @@ export default function DestinationInput({
               }`}
             >
               <div className="font-medium">{s.shortName}</div>
-              <div className="text-[13px] text-text-muted truncate">{s.name}</div>
+              {(s.detail ?? s.name) && (
+                <div className="text-[13px] text-text-muted truncate">{s.detail ?? s.name}</div>
+              )}
             </li>
           ))}
         </ul>

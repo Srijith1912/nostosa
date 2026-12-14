@@ -1,6 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Backpack, Plus, X } from 'lucide-react';
 import { Button } from './ui';
+
+const MISC = 'Miscellaneous';
+const keyOf = (name) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+const FIELD =
+  'h-11 rounded-field bg-bg border border-line px-4 text-sm text-text placeholder:text-text-muted transition ' +
+  'focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
 
 function ChecklistRow({ text, isChecked, onToggle, onRemove }) {
   return (
@@ -31,10 +38,13 @@ function ChecklistRow({ text, isChecked, onToggle, onRemove }) {
 // Renders the AI-generated packing list as an editable checklist. Checked state,
 // the user's own items, and any items they've removed all persist per-trip in
 // localStorage. Removing an AI item hides it locally (the saved trip is untouched).
+// The user's own items go under the section they name: an existing heading
+// (any capitalisation), a new heading, or Miscellaneous when left empty.
 export default function PackingList({ packingList, storageKey }) {
   const checkedKey = `nostosa:packing:${storageKey}`;
   const customKey = `nostosa:packing-custom:${storageKey}`;
   const removedKey = `nostosa:packing-removed:${storageKey}`;
+  const sectionListId = useId();
 
   const loadSet = (k) => {
     try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch { return new Set(); }
@@ -42,37 +52,60 @@ export default function PackingList({ packingList, storageKey }) {
 
   const [checked, setChecked] = useState(() => loadSet(checkedKey));
   const [removed, setRemoved] = useState(() => loadSet(removedKey));
+  // [{ id, text, category? }] (items saved before sections existed have no category)
   const [customItems, setCustomItems] = useState(() => {
     try { return JSON.parse(localStorage.getItem(customKey) || '[]'); } catch { return []; }
   });
   const [newItem, setNewItem] = useState('');
+  const [newSection, setNewSection] = useState('');
 
   useEffect(() => { localStorage.setItem(checkedKey, JSON.stringify([...checked])); }, [checked, checkedKey]);
   useEffect(() => { localStorage.setItem(removedKey, JSON.stringify([...removed])); }, [removed, removedKey]);
   useEffect(() => { localStorage.setItem(customKey, JSON.stringify(customItems)); }, [customItems, customKey]);
 
-  // Each category keeps original item indices (for stable ids) but hides removed ones.
-  const categories = useMemo(() => {
-    return (packingList || [])
-      .filter((c) => c && Array.isArray(c.items) && c.items.length)
-      .map((cat) => ({
-        category: cat.category,
-        items: cat.items
-          .map((item, i) => ({ item, id: `${storageKey}::${cat.category}::${item}::${i}` }))
-          .filter((x) => !removed.has(x.id)),
-      }))
-      .filter((cat) => cat.items.length > 0);
-  }, [packingList, removed, storageKey]);
+  const aiCategories = useMemo(
+    () => (packingList || []).filter((c) => c && c.category && Array.isArray(c.items) && c.items.length),
+    [packingList],
+  );
 
-  const allIds = useMemo(() => {
-    const ids = [];
-    categories.forEach((cat) => cat.items.forEach((x) => ids.push(x.id)));
-    customItems.forEach((ci) => ids.push(`${storageKey}::custom::${ci.id}`));
-    return ids;
-  }, [categories, customItems, storageKey]);
+  // Sections in order: the AI's, then ones the user made, then Miscellaneous.
+  // Each AI item keeps its original index in its id (stable ids) and removed
+  // ones are hidden; the user's items join the section they named.
+  const sections = useMemo(() => {
+    const list = aiCategories.map((cat) => ({
+      name: cat.category,
+      items: cat.items
+        .map((item, i) => ({ text: item, id: `${storageKey}::${cat.category}::${item}::${i}`, custom: null }))
+        .filter((x) => !removed.has(x.id)),
+    }));
+    const byKey = new Map(list.map((s) => [keyOf(s.name), s]));
+    const misc = { name: MISC, items: [] };
+    customItems.forEach((ci) => {
+      const row = { text: ci.text, id: `${storageKey}::custom::${ci.id}`, custom: ci.id };
+      const k = ci.category ? keyOf(ci.category) : '';
+      if (!k || k === keyOf(MISC)) {
+        misc.items.push(row);
+        return;
+      }
+      if (!byKey.has(k)) {
+        const made = { name: ci.category.trim(), items: [] };
+        byKey.set(k, made);
+        list.push(made);
+      }
+      byKey.get(k).items.push(row);
+    });
+    return [...list, misc].filter((s) => s.items.length > 0);
+  }, [aiCategories, customItems, removed, storageKey]);
 
-  if (categories.length === 0 && customItems.length === 0 && !packingList) return null;
+  // Headings offered as suggestions in the section box
+  const sectionNames = useMemo(
+    () => [...new Set([...aiCategories.map((c) => c.category), ...sections.map((s) => s.name), MISC])],
+    [aiCategories, sections],
+  );
 
+  if (sections.length === 0 && !packingList) return null;
+
+  const allIds = sections.flatMap((s) => s.items.map((x) => x.id));
   const total = allIds.length;
   const doneCount = allIds.filter((id) => checked.has(id)).length;
   const progress = total ? Math.round((doneCount / total) * 100) : 0;
@@ -91,7 +124,14 @@ export default function PackingList({ packingList, storageKey }) {
   const addItem = () => {
     const text = newItem.trim();
     if (!text) return;
-    setCustomItems((prev) => [...prev, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, text }]);
+    // Use the existing heading's own spelling when the typed one matches it
+    const typed = newSection.trim().replace(/\s+/g, ' ');
+    const match = sectionNames.find((n) => keyOf(n) === keyOf(typed));
+    const category = typed ? match || typed : '';
+    setCustomItems((prev) => [
+      ...prev,
+      { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, text, category },
+    ]);
     setNewItem('');
   };
 
@@ -125,60 +165,67 @@ export default function PackingList({ packingList, storageKey }) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
-        {categories.map((cat) => (
-          <div key={cat.category}>
-            <p className="text-[13px] uppercase tracking-[0.12em] font-semibold text-text-muted mb-1">{cat.category}</p>
+        {sections.map((section) => (
+          <div key={section.name}>
+            <p className="text-[13px] uppercase tracking-[0.12em] font-semibold text-text-muted mb-1">{section.name}</p>
             <ul>
-              {cat.items.map((x) => (
+              {section.items.map((x) => (
                 <ChecklistRow
                   key={x.id}
-                  text={x.item}
+                  text={x.text}
                   isChecked={checked.has(x.id)}
                   onToggle={() => toggle(x.id)}
-                  onRemove={() => removeAiItem(x.id)}
+                  onRemove={() => (x.custom ? removeCustom(x.custom) : removeAiItem(x.id))}
                 />
               ))}
             </ul>
           </div>
         ))}
-
-        {/* Your own items */}
-        <div className="sm:col-span-2">
-          <p className="text-[13px] uppercase tracking-[0.12em] font-semibold text-amber-soft light:text-amber-deep mb-1">Your items</p>
-          <ul className="mb-3">
-            {customItems.length === 0 && (
-              <li className="text-sm text-text-muted py-1.5">Nothing added yet. Chargers, meds, that one lucky hat…</li>
-            )}
-            {customItems.map((ci) => {
-              const id = `${storageKey}::custom::${ci.id}`;
-              return (
-                <ChecklistRow
-                  key={ci.id}
-                  text={ci.text}
-                  isChecked={checked.has(id)}
-                  onToggle={() => toggle(id)}
-                  onRemove={() => removeCustom(ci.id)}
-                />
-              );
-            })}
-          </ul>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newItem}
-              onChange={(e) => setNewItem(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') addItem(); }}
-              placeholder="Add an item…"
-              aria-label="Add a packing item"
-              maxLength={80}
-              className="flex-1 min-w-0 h-11 rounded-field bg-bg border border-line px-4 text-sm text-text placeholder:text-text-muted transition focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
-            />
-            <Button variant="secondary" shape="field" icon={Plus} onClick={addItem} disabled={!newItem.trim()}>
-              Add
-            </Button>
-          </div>
-        </div>
       </div>
+
+      {/* Add your own */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          addItem();
+        }}
+        className="mt-6 pt-5 border-t border-line-soft"
+      >
+        <p className="text-[13px] uppercase tracking-[0.12em] font-semibold text-amber-soft light:text-amber-deep mb-2">
+          Add your own
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-2">
+          <input
+            type="text"
+            value={newItem}
+            onChange={(e) => setNewItem(e.target.value)}
+            placeholder="Item, e.g. Phone charger"
+            aria-label="Item to pack"
+            maxLength={80}
+            className={`${FIELD} min-w-0`}
+          />
+          <input
+            type="text"
+            value={newSection}
+            onChange={(e) => setNewSection(e.target.value)}
+            placeholder="Section (optional)"
+            aria-label="Section (optional)"
+            aria-describedby={`${sectionListId}-hint`}
+            list={sectionListId}
+            maxLength={40}
+            className={`${FIELD} min-w-0`}
+          />
+          <datalist id={sectionListId}>
+            {sectionNames.map((n) => <option key={n} value={n} />)}
+          </datalist>
+          <Button type="submit" variant="secondary" shape="field" icon={Plus} disabled={!newItem.trim()}>
+            Add
+          </Button>
+        </div>
+        <p id={`${sectionListId}-hint`} className="mt-2 text-[13px] text-text-muted">
+          Use an existing heading to add under it, a new name to start a section, or leave it empty for {MISC}.
+        </p>
+      </form>
     </section>
   );
 }

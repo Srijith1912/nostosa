@@ -49,6 +49,12 @@ const tripSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },
+    // The traveller's own notes (free text)
+    notes: {
+      type: String,
+      default: "",
+      maxlength: 5000,
+    },
   },
   { timestamps: true },
 );

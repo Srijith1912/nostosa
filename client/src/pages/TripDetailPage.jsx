@@ -250,7 +250,7 @@ export default function TripDetailPage() {
 
           {/* Weather (city-based, unchanged by edits) */}
           <div className="mb-6">
-            <WeatherStrip city={trip.destination} />
+            <WeatherStrip city={trip.destination} startDate={trip.startDate} days={trip.duration} />
           </div>
 
           {/* Map — hidden while editing (reflects saved data) */}

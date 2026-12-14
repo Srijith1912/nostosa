@@ -13,6 +13,7 @@
 // pin than a wrong one. Results are cached permanently in Mongo (GeoCache).
 
 const GeoCache = require("../models/GeoCache");
+const { searchPlaces } = require("../utils/openMeteo");
 
 const USER_AGENT = "Nostosa/1.0 (+https://nostosa.vercel.app)";
 const MAX_PLACES = 40;
@@ -234,6 +235,18 @@ function writeCache(key, result) {
 
 const toPin = ({ lat, lng, name, source }) => ({ lat, lng, name, source });
 
+// The destination's own coordinates (cached, shared with the map pins), for
+// other features such as the weather. Returns null when it can't be found.
+async function destinationCenter(destination) {
+  const key = destKey(destination);
+  let dest = (await readCache([key])).get(key);
+  if (!dest) {
+    dest = await lookupDestination(destination);
+    writeCache(key, dest);
+  }
+  return dest.found ? { lat: dest.lat, lng: dest.lng, name: dest.name } : null;
+}
+
 // Run `fn` over `items`, at most `limit` at a time.
 async function mapLimit(items, limit, fn) {
   const out = new Array(items.length);
@@ -342,4 +355,20 @@ const getPins = async (req, res) => {
   }
 };
 
-module.exports = { getPins };
+// @desc    Place suggestions for the destination dropdown (Open-Meteo, free).
+//          Real places only, with region and country so namesakes are clear.
+// @route   GET /api/geo/suggest?q=Hyder
+// @access  Public (Explore's search uses it before login)
+const suggestPlaces = async (req, res) => {
+  try {
+    const q = String(req.query.q || "").slice(0, 80);
+    const limit = Math.min(10, Math.max(1, parseInt(req.query.limit, 10) || 6));
+    const places = await searchPlaces(q, limit);
+    res.json({ places });
+  } catch (error) {
+    console.error("suggestPlaces error:", error.message);
+    res.status(502).json({ message: "Place search is unavailable", places: [] });
+  }
+};
+
+module.exports = { getPins, suggestPlaces, destinationCenter };
