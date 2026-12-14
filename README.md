@@ -67,7 +67,7 @@ An AI-powered travel planning web app where users generate personalized itinerar
 - OpenAI API — `gpt-4o` (itinerary generation, chat refinement, weekly trending) · `gpt-4o-mini` (typo correction). JSON structured-output mode.
 - Mapbox — Geocoding, Maps, autocomplete
 - Open-Meteo: weather forecasts and a keyless place search (backs up Mapbox for the destination dropdown)
-- Pexels — photography (server-side key) · Wikipedia REST — fallback photos
+- Pexels — photography (server-side key) · Wikipedia — fallback photos, and destination suggestions Mapbox misses (lakes, deserts, mountains, local names like "Wien")
 - Cloudinary — unsigned image uploads
 - Google OAuth 2.0 — third-party sign-in
 

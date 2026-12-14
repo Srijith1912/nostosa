@@ -37,14 +37,20 @@ export default function DestinationInput({
       return;
     }
     if (q === lastFetchedFor.current) return;
+    // A slower reply for an earlier keystroke must not replace a newer one
+    let current = true;
     const t = setTimeout(async () => {
       const results = await autocompleteDestinations(q);
+      if (!current) return;
       lastFetchedFor.current = q;
       setSuggestions(results);
       setHighlight(-1);
       if (results.length > 0) setOpen(true);
     }, 220);
-    return () => clearTimeout(t);
+    return () => {
+      current = false;
+      clearTimeout(t);
+    };
   }, [value]);
 
   // Close on outside click
