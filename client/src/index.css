@@ -24,11 +24,11 @@
 
   .light {
     color-scheme: light;
-    --bg: 247 244 238;
-    --surface: 255 255 255;
-    --raised: 240 236 228;
-    --line: 226 221 211;
-    --line-soft: 236 231 221;
+    --bg: 238 231 219;
+    --surface: 249 245 238;
+    --raised: 228 220 206;
+    --line: 214 205 189;
+    --line-soft: 226 218 204;
     --text: 26 31 51;
     --text-2: 58 64 88;
     --muted: 85 91 115;

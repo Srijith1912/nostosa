@@ -14,15 +14,15 @@ What it replaces: the July 2026 "warm editorial" theme (Fraunces serif, pine/och
 
 ### 2.1 Colour: themes
 
-Dark ("Night") is the default theme. Light ("Daybreak") keeps the existing sun/moon toggle working. Define both as CSS variables holding `R G B` triplets, the same pattern `index.css` already uses, so Tailwind's `/opacity` modifiers keep working.
+Dark ("Night") is the default theme. Light ("Daybreak") keeps the existing sun/moon toggle working. Daybreak uses the warm "Sand" palette (chosen Dec 13, 2026; the first, near-white paper glared). Define both as CSS variables holding `R G B` triplets, the same pattern `index.css` already uses, so Tailwind's `/opacity` modifiers keep working.
 
 | Role | Token | Night (default) | Daybreak (light) | Use |
 | --- | --- | --- | --- | --- |
-| Page ground | `bg` | `#1A1F33` | `#F7F4EE` | `<body>`, page background |
-| Surface | `surface` | `#222842` | `#FFFFFF` | cards, form bands, rails |
-| Raised | `raised` | `#2A3150` | `#F0ECE4` | hovered rows, active nav item, chat bubbles |
-| Border | `line` | `#363E5E` | `#E2DDD3` | card borders, dividers, input borders |
-| Border (soft) | `line-soft` | `#2C3350` | `#ECE7DD` | header bottom border |
+| Page ground | `bg` | `#1A1F33` | `#EEE7DB` | `<body>`, page background |
+| Surface | `surface` | `#222842` | `#F9F5EE` | cards, form bands, rails |
+| Raised | `raised` | `#2A3150` | `#E4DCCE` | hovered rows, active nav item, chat bubbles |
+| Border | `line` | `#363E5E` | `#D6CDBD` | card borders, dividers, input borders |
+| Border (soft) | `line-soft` | `#2C3350` | `#E2DACC` | header bottom border |
 | Text | `text` | `#F4EFE6` | `#1A1F33` | headings and body |
 | Text 2 | `text-2` | `#D5D7E3` | `#3A4058` | secondary body, nav links |
 | Muted | `muted` | `#B4B8CC` | `#555B73` | meta lines, captions, placeholders |
@@ -118,8 +118,8 @@ Note: `coral` and `blossom` already exist as numbered scales. Rename the old one
   --text: 244 239 230; --text-2: 213 215 227; --muted: 180 184 204;
   --accent: 244 168 92; --on-accent: 27 20 6; }
 .light { color-scheme: light;
-  --bg: 247 244 238; --surface: 255 255 255; --raised: 240 236 228;
-  --line: 226 221 211; --line-soft: 236 231 221;
+  --bg: 238 231 219; --surface: 249 245 238; --raised: 228 220 206;
+  --line: 214 205 189; --line-soft: 226 218 204;
   --text: 26 31 51; --text-2: 58 64 88; --muted: 85 91 115; }
 ```
 
