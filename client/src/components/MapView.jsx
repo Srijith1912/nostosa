@@ -109,6 +109,16 @@ export default function MapView({ destination, itinerary, height = 450 }) {
   const placeCount = labelsKey ? labelsKey.split("\n").length : 0;
   const pinnedCount = labelsKey ? labelsKey.split("\n").filter((l) => fetched.data?.pins?.[l]).length : 0;
 
+  // Named places with no pin, each once, with the days that visit it
+  const missing = [];
+  for (const v of visits) {
+    if (fetched.data?.pins?.[v.label]) continue;
+    const seen = missing.find((m) => m.label === v.label);
+    if (seen) {
+      if (!seen.days.includes(v.day)) seen.days.push(v.day);
+    } else missing.push({ label: v.label, days: [v.day] });
+  }
+
   const focusDay = (day) => {
     setActiveDay(day);
     setSelectedKey(null);
@@ -229,15 +239,40 @@ export default function MapView({ destination, itinerary, height = 450 }) {
       </div>
 
       {!loading && !fetched.error && placeCount > 0 && pinnedCount < placeCount && (
-        <p className="px-4 py-2.5 text-[13px] text-text-muted border-t border-line-soft">
-          {pinnedCount} of {placeCount} named places pinned
-          {unpinnedDays.length > 0 && pinnedDays.length > 0 &&
-            ` (none for ${unpinnedDays.length === 1 ? "Day" : "Days"} ${unpinnedDays.join(", ")})`}
-          .{" "}
-          {fetched.data?.incomplete
-            ? "Some couldn't be checked just now; reload to try again."
-            : "Meals and free time have no pin, and places that couldn't be located precisely are left off rather than guessed."}
-        </p>
+        <div className="px-4 py-2.5 text-[13px] text-text-muted border-t border-line-soft">
+          <p>
+            {pinnedCount} of {placeCount} named places pinned
+            {unpinnedDays.length > 0 && pinnedDays.length > 0 &&
+              ` (none for ${unpinnedDays.length === 1 ? "Day" : "Days"} ${unpinnedDays.join(", ")})`}
+            .{" "}
+            {fetched.data?.incomplete
+              ? "Some couldn't be checked just now; reload to try again."
+              : "Meals and free time have no pin, and places that couldn't be located precisely are left off rather than guessed."}
+          </p>
+          <details className="group mt-1">
+            <summary className="inline-flex min-h-[44px] items-center cursor-pointer font-semibold text-text-2 hover:text-text list-none [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">Show which {missing.length === 1 ? "place isn't" : `${missing.length} places aren't`} on the map</span>
+              <span className="hidden group-open:inline">Hide the list</span>
+            </summary>
+            <ul className="pb-1.5 space-y-1.5">
+              {missing.map((m) => (
+                <li key={m.label} className="flex items-baseline gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 rounded-full translate-y-[-1px]"
+                    style={{ background: dayColor(m.days[0]) }}
+                  />
+                  <span>
+                    <span className="text-text">{m.label}</span>{" "}
+                    <span className="whitespace-nowrap">
+                      · {m.days.length === 1 ? "Day" : "Days"} {m.days.join(", ")}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
       )}
     </div>
   );
