@@ -42,16 +42,17 @@ export default function DestinationRail({ label, children }) {
     };
   }, [count]);
 
-  // Each arrow click glides the row along by one tile with an eased animation.
+  // Each arrow click glides the row along by two tiles with an eased animation.
   // Snapping is paused while it runs so the browser doesn't fight it, then
   // restored so the row settles on a tile edge.
   const glide = useRef(null);
   const target = useRef(null);
-  const scrollByTile = (dir) => {
+  const scrollByTiles = (dir) => {
     const el = scroller.current;
     if (!el) return;
     const tile = el.firstElementChild;
-    const step = tile ? tile.getBoundingClientRect().width + 12 : el.clientWidth * 0.5;
+    const TILES_PER_CLICK = 2;
+    const step = (tile ? tile.getBoundingClientRect().width + 12 : el.clientWidth * 0.25) * TILES_PER_CLICK;
     const from = el.scrollLeft;
     const base = target.current ?? from; // mid-glide clicks continue from where the last one was heading
     const to = Math.max(0, Math.min(base + dir * step, el.scrollWidth - el.clientWidth));
@@ -62,7 +63,7 @@ export default function DestinationRail({ label, children }) {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     cancelAnimationFrame(glide.current);
     el.style.scrollSnapType = "none";
-    const duration = reduced ? 500 : 700;
+    const duration = reduced ? 600 : 800;
     const start = performance.now();
     // ease-in-out cubic: starts and stops gently, so the travel is visible
     const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -96,12 +97,12 @@ export default function DestinationRail({ label, children }) {
       {!edges.end && <div aria-hidden="true" className={`${FADE} right-0 bg-gradient-to-l`} />}
 
       {!edges.start && (
-        <button type="button" onClick={() => scrollByTile(-1)} aria-label="Scroll left" className={`${ARROW} left-3`}>
+        <button type="button" onClick={() => scrollByTiles(-1)} aria-label="Scroll left" className={`${ARROW} left-3`}>
           <ChevronLeft size={24} strokeWidth={2.5} aria-hidden="true" />
         </button>
       )}
       {!edges.end && (
-        <button type="button" onClick={() => scrollByTile(1)} aria-label="Scroll right" className={`${ARROW} right-3`}>
+        <button type="button" onClick={() => scrollByTiles(1)} aria-label="Scroll right" className={`${ARROW} right-3`}>
           <ChevronRight size={24} strokeWidth={2.5} aria-hidden="true" />
         </button>
       )}
