@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Map, { Marker, Popup } from "react-map-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { getPins } from "../services/geoService";
+import { getSharedPins } from "../services/tripService";
 import { Chip, LABEL_HEX, ScrollRow, colorForDay } from "./ui";
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
@@ -43,7 +44,9 @@ function cameraFor(points, center) {
   };
 }
 
-export default function MapView({ destination, itinerary, height = 450 }) {
+// shareId: on a shared trip's public page, pins come from the share route
+// (the server reads the places from the trip; visitors aren't signed in).
+export default function MapView({ destination, itinerary, height = 450, shareId }) {
   const mapRef = useRef(null);
   const [fetched, setFetched] = useState({ key: null }); // { key, data } or { key, error }
   const [activeDay, setActiveDay] = useState(null); // null = all days
@@ -74,13 +77,13 @@ export default function MapView({ destination, itinerary, height = 450 }) {
     if (!destination) return;
     let cancelled = false;
     const places = labelsKey ? labelsKey.split("\n") : [];
-    getPins(destination, places)
+    (shareId ? getSharedPins(shareId) : getPins(destination, places))
       .then((data) => !cancelled && setFetched({ key: requestKey, data }))
       .catch(() => !cancelled && setFetched({ key: requestKey, error: true }));
     return () => {
       cancelled = true;
     };
-  }, [destination, labelsKey, requestKey]);
+  }, [destination, labelsKey, requestKey, shareId]);
 
   // One marker per spot; a place visited on two days gets one pin listing both.
   const markers = useMemo(() => {

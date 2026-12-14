@@ -41,7 +41,7 @@ server/
   data/destinations.js   20 curated Explore destinations (static, has vibe/budget/continent)
 ```
 
-Routes: `/` Explore (public), `/login`, `/signup`, `/contact`, `/privacy` (public); `/planner`, `/feed`, `/profile/:userId`, `/settings`, `/trips`, `/trips/:id` (protected). `/explore` redirects to `/`, `/dashboard` redirects to your own profile.
+Routes: `/` Explore (public), `/login`, `/signup`, `/contact`, `/privacy`, `/t/:shareId` (a trip shared by link, read-only) (public); `/planner`, `/feed`, `/profile/:userId`, `/settings`, `/trips`, `/trips/:id` (protected). `/explore` redirects to `/`, `/dashboard` redirects to your own profile.
 
 ## Conventions and gotchas
 

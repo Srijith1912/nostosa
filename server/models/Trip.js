@@ -55,6 +55,13 @@ const tripSchema = new mongoose.Schema(
       default: "",
       maxlength: 5000,
     },
+    // Set while "anyone with the link can view" is on (the link is /t/<shareId>);
+    // removed to turn sharing off, which kills the old link. Sparse, so trips
+    // without one don't collide on the unique index.
+    shareId: {
+      type: String,
+      index: { unique: true, sparse: true },
+    },
   },
   { timestamps: true },
 );

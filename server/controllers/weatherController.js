@@ -29,10 +29,14 @@ const addDays = (iso, n) => toISO(new Date(Date.parse(`${iso}T00:00:00Z`) + n * 
 // @desc    Forecast for a destination, for the trip's dates when possible
 // @route   GET /api/weather?city=Lisbon, Portugal&start=2026-12-20&days=4
 // @access  Protected
-const getWeather = async (req, res) => {
+const getWeather = (req, res) => sendWeather(res, req.query);
+
+// Answers a weather request for { city, start, days }. Shared trips call this
+// with the trip's own destination and dates (see tripController.sharedWeather).
+const sendWeather = async (res, { city, start: startParam, days: daysParam } = {}) => {
   try {
-    const { city } = req.query;
-    if (!city || !city.trim()) {
+    city = typeof city === "string" ? city : "";
+    if (!city.trim()) {
       return res.status(400).json({ message: "city is required" });
     }
 
@@ -43,8 +47,8 @@ const getWeather = async (req, res) => {
 
     const today = toISO(new Date());
     const forecastEnd = addDays(today, FORECAST_DAYS - 1);
-    const start = ISO_DATE.test(req.query.start || "") ? req.query.start : null;
-    const days = Math.min(30, Math.max(1, parseInt(req.query.days, 10) || 1));
+    const start = ISO_DATE.test(startParam || "") ? startParam : null;
+    const days = Math.min(30, Math.max(1, parseInt(daysParam, 10) || 1));
 
     let mode = "upcoming";
     let from = today;
@@ -86,4 +90,4 @@ const getWeather = async (req, res) => {
   }
 };
 
-module.exports = { getWeather };
+module.exports = { getWeather, sendWeather };

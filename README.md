@@ -219,6 +219,9 @@ nostosa/
 | GET | `/api/trips` · `/api/trips/:id` | List / get trips | Yes |
 | PUT | `/api/trips/:id` | Save edits: title, notes and/or the full edited itinerary | Yes |
 | DELETE | `/api/trips/:id` | Delete a trip | Yes |
+| PUT | `/api/trips/:id/share` | Turn the public read-only link on or off (`{ enabled }` → `{ shareId }`) | Yes |
+| GET | `/api/trips/shared/:shareId` | A shared trip, read-only (no notes) | No |
+| GET | `/api/trips/shared/:shareId/pins` · `/weather` | Map pins and weather for a shared trip, from its own places and dates | No |
 
 ### Posts
 | Method | Endpoint | Description | Auth |

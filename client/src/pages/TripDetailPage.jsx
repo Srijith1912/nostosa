@@ -1,106 +1,168 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { deleteTripById, getTripById, updateTrip } from '../services/tripService';
-import MapView from '../components/MapView';
-import Layout from '../components/Layout';
-import SmartImage from '../components/SmartImage';
-import PackingList from '../components/PackingList';
-import WeatherStrip from '../components/WeatherStrip';
-import PlannerChat from '../components/PlannerChat';
-import ItineraryEditor from '../components/ItineraryEditor';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Check, Link2, Loader2, MapPin, PencilLine, Share2, Sparkles, Trash2 } from "lucide-react";
+import { deleteTripById, getTripById, updateTrip } from "../services/tripService";
+import Layout from "../components/Layout";
+import MapView from "../components/MapView";
+import PackingList from "../components/PackingList";
+import PlannerChat from "../components/PlannerChat";
+import WeatherStrip from "../components/WeatherStrip";
+import ItineraryEditor from "../components/ItineraryEditor";
+import AIPill from "../components/itinerary/AIPill";
+import DayCard from "../components/itinerary/DayCard";
+import ItineraryHero from "../components/itinerary/ItineraryHero";
+import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
+import ShareCard from "../components/itinerary/ShareCard";
+import TravelTips from "../components/itinerary/TravelTips";
+import TripNotes from "../components/itinerary/TripNotes";
+import { Button, Tabs } from "../components/ui";
+import { formatTripDates, tripChips } from "../utils/tripOptions";
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-const formatDate = (d) =>
-  new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const TABS = [
+  { id: "itinerary", label: "Itinerary", panelId: "trip-panel" },
+  { id: "timeline", label: "Timeline", panelId: "trip-panel" },
+  { id: "packing", label: "Packing list", panelId: "trip-panel" },
+  { id: "notes", label: "Notes", panelId: "trip-panel" },
+];
 
-const ActivityRow = ({ activity, destination }) => (
-  <div className="flex gap-3 items-start">
-    <span className="text-xs font-medium text-forest-700 bg-forest-50 px-2 py-1 rounded-lg w-20 text-center shrink-0 h-fit">
-      {activity.time}
-    </span>
-    <div className="flex-1 min-w-0">
-      <p className="text-sm font-medium text-ink-900">{activity.title}</p>
-      <p className="text-sm text-ink-500">{activity.description}</p>
-    </div>
-    <SmartImage
-      query={activity.imageQuery || `${activity.title} ${destination}`}
-      alt={activity.title}
-      size={200}
-      loading="lazy"
-      className="w-20 h-14 object-cover rounded-lg border border-cream-200 bg-cream-100 shrink-0"
-    />
-  </div>
-);
+const CARD = "rounded-card bg-surface border border-line-soft";
 
 export default function TripDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [trip, setTrip] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [view, setView] = useState('cards'); // 'cards' | 'timeline'
+  // Keyed by trip id: while the stored id differs, the trip is loading
+  const [loaded, setLoaded] = useState({ id: null, trip: null, error: "" });
+  const loading = loaded.id !== id;
+  const trip = loading ? null : loaded.trip;
+  const setTrip = (next) => setLoaded((prev) => ({ ...prev, trip: next }));
 
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
-  const [titleInput, setTitleInput] = useState('');
+  const [view, setView] = useState("itinerary");
+
+  // Renaming
+  const [renaming, setRenaming] = useState(false);
+  const [titleInput, setTitleInput] = useState("");
   const [savingTitle, setSavingTitle] = useState(false);
+  const [titleError, setTitleError] = useState("");
 
   // Itinerary editing
   const [editMode, setEditMode] = useState(false);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [savedFlash, setSavedFlash] = useState('');
+  const [statusMessage, setStatusMessage] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
 
+  const [shareOpen, setShareOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // Notes: what's typed (null = untouched) and the last text the server has
+  const [notesDraft, setNotesDraft] = useState(null);
+  const [notesState, setNotesState] = useState("idle");
+  const savedNotes = useRef("");
+
   useEffect(() => {
-    fetchTrip();
+    let active = true;
+    getTripById(id)
+      .then((data) => {
+        if (!active) return;
+        const t = data.trip || data;
+        savedNotes.current = t.notes || "";
+        setLoaded({ id, trip: t, error: "" });
+      })
+      .catch(() => active && setLoaded({ id, trip: null, error: "We couldn't load this trip." }));
+    return () => {
+      active = false;
+    };
   }, [id]);
 
-  const fetchTrip = async () => {
-    try {
-      const data = await getTripById(id);
-      const tripData = data.trip || data;
-      setTrip(tripData);
-      setTitleInput(tripData.title || tripData.destination);
-    } catch {
-      setError('Failed to load trip.');
-    } finally {
-      setLoading(false);
-    }
+  // Save notes shortly after typing stops
+  useEffect(() => {
+    if (notesDraft === null || notesDraft === savedNotes.current) return undefined;
+    const t = setTimeout(() => {
+      setNotesState("saving");
+      updateTrip(id, { notes: notesDraft })
+        .then(() => {
+          savedNotes.current = notesDraft;
+          setNotesState("saved");
+        })
+        .catch(() => setNotesState("error"));
+    }, 800);
+    return () => clearTimeout(t);
+  }, [notesDraft, id]);
+
+  // Escape closes the delete dialog
+  useEffect(() => {
+    if (!confirmDelete) return undefined;
+    const onKey = (e) => e.key === "Escape" && setConfirmDelete(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmDelete]);
+
+  const itinerary = trip?.generatedItinerary;
+
+  const formContext = useMemo(
+    () =>
+      trip && {
+        destination: trip.destination,
+        duration: trip.duration,
+        budget: trip.budget,
+        travelStyle: trip.travelStyle,
+        travellers: trip.travellers,
+        interests: trip.interests,
+      },
+    [trip],
+  );
+
+  const flash = (msg) => {
+    setStatusMessage(msg);
+    setTimeout(() => setStatusMessage(""), 3000);
   };
 
-  const handleSaveTitle = async () => {
-    if (!titleInput.trim()) return;
+  const startRename = () => {
+    setTitleInput(trip.title || trip.destination);
+    setTitleError("");
+    setRenaming(true);
+  };
+
+  const saveTitle = async (e) => {
+    e.preventDefault();
+    const title = titleInput.trim();
+    if (!title) {
+      setTitleError("Give the trip a name.");
+      return;
+    }
     setSavingTitle(true);
     try {
-      const updated = await updateTrip(id, { title: titleInput.trim() });
+      const updated = await updateTrip(id, { title });
       setTrip(updated.trip || updated);
-      setIsEditingTitle(false);
+      setRenaming(false);
+      flash("Trip renamed.");
     } catch {
-      alert('Failed to update title. Please try again.');
+      setTitleError("Couldn't rename the trip. Try again.");
     } finally {
       setSavingTitle(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!window.confirm('Delete this trip?')) return;
+    setDeleting(true);
     try {
       await deleteTripById(id);
-      navigate('/trips');
+      navigate("/trips");
     } catch {
-      alert('Failed to delete trip.');
+      setDeleting(false);
+      setConfirmDelete(false);
+      flash("Couldn't delete the trip. Try again.");
     }
   };
 
-  const itinerary = trip?.generatedItinerary;
-  const tipsList = itinerary?.travelTips || itinerary?.tips || [];
-
   const startEdit = () => {
-    setDraft(clone(itinerary || { summary: '', days: [], tips: [] }));
+    setDraft(clone(itinerary || { summary: "", days: [], tips: [] }));
     setEditMode(true);
-    setSavedFlash('');
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const cancelEdit = () => {
@@ -111,326 +173,292 @@ export default function TripDetailPage() {
   const saveEdit = async () => {
     setSaving(true);
     try {
-      const updated = await updateTrip(id, {
-        title: trip.title,
-        generatedItinerary: draft,
-      });
+      const updated = await updateTrip(id, { title: trip.title, generatedItinerary: draft });
       setTrip(updated.trip || updated);
       setEditMode(false);
       setDraft(null);
-      setSavedFlash('Itinerary saved.');
-      setTimeout(() => setSavedFlash(''), 2500);
+      flash("Itinerary saved.");
     } catch {
-      alert('Failed to save the itinerary. Please try again.');
+      flash("Couldn't save the itinerary. Try again.");
     } finally {
       setSaving(false);
     }
   };
 
-  // AI chat updates flow into the draft and drop us into edit mode for review.
+  // AI chat updates go into the draft, in edit mode, for review before saving
   const applyAiUpdate = (newItinerary) => {
     setDraft(newItinerary);
     setEditMode(true);
   };
 
-  const formContext = useMemo(
-    () => trip && ({
-      destination: trip.destination,
-      duration: trip.duration,
-      budget: trip.budget,
-      travelStyle: trip.travelStyle,
-      interests: trip.interests,
-    }),
-    [trip],
-  );
-
-  if (loading) {
+  if (loading || !trip) {
     return (
       <Layout>
-        <div className="flex-1 flex items-center justify-center text-ink-500">Loading trip…</div>
-      </Layout>
-    );
-  }
-
-  if (error) {
-    return (
-      <Layout>
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 py-20">
-          <p className="text-coral-600">{error}</p>
-          <button onClick={() => navigate('/trips')} className="btn-primary">Back to my trips</button>
+        <div className="max-w-page mx-auto w-full px-4 sm:px-8 py-16">
+          {loading ? (
+            <div role="status" className="flex items-center justify-center gap-3 text-text-muted">
+              <Loader2 size={22} aria-hidden="true" className="animate-spin" />
+              Loading your trip…
+            </div>
+          ) : (
+            <div className={`${CARD} px-6 py-12 text-center`}>
+              <p role="alert" className="font-display text-xl font-semibold text-text">
+                {loaded.error}
+              </p>
+              <p className="mt-1 text-sm text-text-muted">It may have been deleted, or the link is wrong.</p>
+              <Button as={Link} to="/trips" icon={ArrowLeft} className="mt-6">
+                Back to my trips
+              </Button>
+            </div>
+          )}
         </div>
       </Layout>
     );
   }
 
-  const chatItinerary = editMode ? draft : itinerary;
+  const days = itinerary?.days || [];
+  const dayCount = days.length || trip.duration || 1;
+  const placeName = trip.destination.split(",")[0].trim();
+  const notes = notesDraft ?? trip.notes ?? "";
+  const notesStatus = {
+    idle: "Saved with your trip as you type.",
+    saving: "Saving…",
+    saved: "Saved to your trip.",
+    error: "Couldn't save your notes. Keep typing to try again.",
+  }[notesState];
+  const shared = Boolean(trip.shareId);
+
+  const actionsCard = (
+    <div className={`${CARD} p-4 sm:p-5`}>
+      {renaming ? (
+        <form onSubmit={saveTitle}>
+          <label htmlFor="trip-title" className="block mb-1.5 text-[13px] font-semibold text-text-2">
+            Trip name
+          </label>
+          <input
+            id="trip-title"
+            value={titleInput}
+            onChange={(e) => setTitleInput(e.target.value)}
+            maxLength={120}
+            autoFocus
+            className="w-full h-11 rounded-field bg-bg border border-line px-3 text-text focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+          />
+          {titleError && (
+            <p role="alert" className="mt-1.5 text-[13px] text-coral-soft light:text-coral-deep">
+              {titleError}
+            </p>
+          )}
+          <div className="mt-3 flex gap-2">
+            <Button type="submit" disabled={savingTitle} icon={Check} className="flex-1">
+              {savingTitle ? "Saving…" : "Save name"}
+            </Button>
+            <Button variant="ghost" onClick={() => setRenaming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button icon={PencilLine} onClick={startEdit} disabled={editMode} className="flex-1">
+              Edit itinerary
+            </Button>
+            <Button
+              variant="secondary"
+              icon={Share2}
+              onClick={() => setShareOpen((v) => !v)}
+              aria-expanded={shareOpen}
+              aria-controls="share-panel"
+              className="flex-1"
+            >
+              Share
+            </Button>
+          </div>
+          {shareOpen && (
+            <div id="share-panel" className="mt-4 pt-4 border-t border-line-soft">
+              <ShareCard
+                tripId={trip._id}
+                shareId={trip.shareId}
+                onChange={(shareId) => setTrip({ ...trip, shareId: shareId || undefined })}
+              />
+            </div>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-x-1 -ml-3">
+            <Button variant="ghost" onClick={startRename}>
+              Rename
+            </Button>
+            <Button
+              variant="ghost"
+              icon={Trash2}
+              onClick={() => setConfirmDelete(true)}
+              className="hover:!text-coral-soft light:hover:!text-coral-deep"
+            >
+              Delete
+            </Button>
+          </div>
+        </>
+      )}
+      <p role="status" className="mt-2 text-[13px] leading-snug empty:hidden">
+        {statusMessage ? (
+          <span className="font-semibold text-teal-soft light:text-teal-deep">{statusMessage}</span>
+        ) : shared && !shareOpen ? (
+          <span className="inline-flex items-center gap-1.5 text-text-muted">
+            <Link2 size={14} aria-hidden="true" />
+            Shared: anyone with the link can view.
+          </span>
+        ) : null}
+      </p>
+    </div>
+  );
 
   return (
     <Layout>
-      <section className="w-full px-4 sm:px-8 lg:px-12 py-8">
-        <div className={`max-w-5xl mx-auto ${editMode ? 'pb-24' : ''}`}>
-          <button
-            onClick={() => navigate('/trips')}
-            className="text-forest-700 hover:text-forest-800 text-sm mb-5 inline-flex items-center gap-1 font-medium"
-          >
-            ← Back to my trips
-          </button>
+      <div className={`max-w-page mx-auto w-full px-4 sm:px-8 pt-6 sm:pt-8 ${editMode ? "pb-32" : "pb-28"}`}>
+        <Link
+          to="/trips"
+          className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-text-2 hover:text-text"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          My trips
+        </Link>
 
-          {/* Hero card — destination photo behind a dark scrim */}
-          <div className="rounded-3xl p-8 mb-6 text-white shadow-card relative overflow-hidden min-h-[260px]">
-            <SmartImage
-              query={trip.destination}
-              alt={trip.destination}
-              size={1200}
-              className="absolute inset-0 w-full h-full object-cover"
+        <div className="mt-2 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 lg:gap-8 items-start">
+          <div className="min-w-0 space-y-6">
+            <ItineraryHero
+              destination={trip.destination}
+              title={trip.title || `${dayCount} days in ${placeName}`}
+              dates={formatTripDates(trip.startDate, dayCount)}
+              chips={[`${dayCount} ${dayCount === 1 ? "day" : "days"}`, ...tripChips(trip)]}
+              summary={editMode ? null : itinerary?.summary}
             />
-            <div className="absolute inset-0 bg-gradient-to-br from-night/70 via-night/50 to-forest-900/60" />
 
-            <div className="relative">
-              <p className="text-xs uppercase tracking-wider text-white/70 font-semibold mb-2">Saved itinerary</p>
-
-              <div className="flex items-center gap-3 mb-2">
-                {isEditingTitle ? (
-                  <>
-                    <input
-                      type="text"
-                      value={titleInput}
-                      onChange={(e) => setTitleInput(e.target.value)}
-                      className="text-2xl sm:text-3xl font-display font-bold bg-white/10 border-b-2 border-white/40 outline-none flex-1 px-2 py-1 rounded text-white placeholder-white/50"
-                      autoFocus
-                    />
-                    <button onClick={handleSaveTitle} disabled={savingTitle} className="bg-white text-forest-800 px-3 py-1 rounded-lg text-sm hover:bg-cream-100 transition disabled:opacity-50 font-semibold">
-                      {savingTitle ? 'Saving…' : 'Save'}
-                    </button>
-                    <button onClick={() => { setIsEditingTitle(false); setTitleInput(trip.title || trip.destination); }} className="bg-white/10 text-white px-3 py-1 rounded-lg text-sm hover:bg-white/20 transition">
-                      Cancel
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <h1 className="font-display text-3xl sm:text-4xl font-bold flex-1 !text-white drop-shadow-sm">
-                      {trip.title || trip.destination}
-                    </h1>
-                    <button onClick={() => setIsEditingTitle(true)} className="text-white/80 hover:text-white text-sm" title="Edit title">
-                      ✎ Edit
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <p className="text-white/85 mb-4">{trip.destination}</p>
-
-              <div className="flex flex-wrap gap-2 mb-4">
-                <span className="bg-white/15 backdrop-blur text-white text-xs font-medium px-2.5 py-1 rounded-full">{trip.duration} days</span>
-                <span className="bg-white/15 backdrop-blur text-white text-xs font-medium px-2.5 py-1 rounded-full">{trip.budget} budget</span>
-                <span className="bg-white/15 backdrop-blur text-white text-xs font-medium px-2.5 py-1 rounded-full">{trip.travelStyle}</span>
-                {trip.startDate && (
-                  <span className="bg-white/15 backdrop-blur text-white text-xs font-medium px-2.5 py-1 rounded-full">
-                    📅 {formatDate(trip.startDate)}{trip.endDate ? ` – ${formatDate(trip.endDate)}` : ''}
-                  </span>
-                )}
-                {trip.interests?.map((interest) => (
-                  <span key={interest} className="bg-white/15 backdrop-blur text-white text-xs font-medium px-2.5 py-1 rounded-full">
-                    {interest}
-                  </span>
-                ))}
-              </div>
-
-              {!editMode && itinerary?.summary && (
-                <p className="text-white/90 leading-relaxed max-w-3xl">{itinerary.summary}</p>
-              )}
-
-              <div className="flex justify-end mt-6">
-                <button onClick={handleDelete} className="text-white/80 hover:text-white text-sm">
-                  🗑 Delete trip
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Weather (city-based, unchanged by edits) */}
-          <div className="mb-6">
-            <WeatherStrip city={trip.destination} startDate={trip.startDate} days={trip.duration} />
-          </div>
-
-          {/* Map — hidden while editing (reflects saved data) */}
-          {!editMode && itinerary?.days?.length > 0 && (
-            <div className="mb-6">
-              <h2 className="font-display text-xl font-bold text-ink-900 mb-3">Trip map</h2>
-              <div className="card overflow-hidden">
-                <MapView destination={trip.destination} itinerary={itinerary.days} />
-              </div>
-            </div>
-          )}
-
-          {/* Day-by-day header + actions */}
-          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-            <h2 className="font-display text-xl font-bold text-ink-900">
-              {editMode ? 'Editing itinerary' : 'Day-by-day'}
-            </h2>
+            <div className="lg:hidden">{actionsCard}</div>
 
             {editMode ? (
-              <div className="flex items-center gap-2">
-                <button onClick={cancelEdit} className="btn-ghost text-sm">Cancel</button>
-                <button onClick={saveEdit} disabled={saving} className="btn-primary text-sm px-4 py-2">
-                  {saving ? 'Saving…' : 'Save changes'}
-                </button>
-              </div>
+              <section aria-labelledby="editing-title">
+                <h2 id="editing-title" className="font-display text-2xl font-semibold text-text">
+                  Editing itinerary
+                </h2>
+                <p className="mt-1 mb-5 text-sm text-text-2 max-w-[62ch]">
+                  Change anything below, reorder with the arrows, or ask the AI to reshape it. Nothing is saved until you
+                  press Save changes.
+                </p>
+                <ItineraryEditor itinerary={draft} onChange={setDraft} />
+              </section>
             ) : (
-              <div className="flex items-center gap-2">
-                {itinerary?.days?.length > 0 && (
-                  <div className="bg-white border border-cream-300 rounded-xl p-1 flex gap-1">
-                    <button
-                      onClick={() => setView('cards')}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition ${view === 'cards' ? 'bg-forest-600 text-white' : 'text-ink-600 hover:bg-cream-100'}`}
-                    >
-                      ▤ Cards
-                    </button>
-                    <button
-                      onClick={() => setView('timeline')}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition ${view === 'timeline' ? 'bg-forest-600 text-white' : 'text-ink-600 hover:bg-cream-100'}`}
-                    >
-                      ⏱ Timeline
-                    </button>
-                  </div>
-                )}
-                <button onClick={startEdit} className="btn-secondary text-sm px-4 py-2">✎ Edit itinerary</button>
-                {savedFlash && <span className="text-forest-700 text-sm font-medium">{savedFlash}</span>}
+              <div>
+                <Tabs tabs={TABS} value={view} onChange={setView} label="Trip views" />
+                <div role="tabpanel" id="trip-panel" aria-labelledby={`tab-${view}`} className="pt-6">
+                  {view === "itinerary" &&
+                    (days.length > 0 ? (
+                      <div className="space-y-4">
+                        {days.map((day, i) => (
+                          <DayCard
+                            key={day.day ?? i}
+                            day={day}
+                            index={i}
+                            destination={trip.destination}
+                            defaultExpanded={i < 2}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className={`${CARD} px-6 py-10 text-center`}>
+                        <p className="font-display text-lg font-semibold text-text">No days yet</p>
+                        <p className="mt-1 text-sm text-text-muted">Edit the itinerary to add some.</p>
+                      </div>
+                    ))}
+                  {view === "timeline" && <ItineraryTimeline days={days} />}
+                  {view === "packing" && (
+                    <PackingList packingList={itinerary?.packingList || []} storageKey={trip._id} />
+                  )}
+                  {view === "notes" && <TripNotes value={notes} onChange={setNotesDraft} status={notesStatus} />}
+                </div>
               </div>
             )}
           </div>
 
-          {/* EDIT MODE — manual editor */}
-          {editMode && (
-            <>
-              <p className="text-sm text-ink-500 mb-4">
-                Edit anything below, drag order with the arrows, or tap <strong>Refine with AI</strong> to have the assistant reshape it. Changes save only when you hit <strong>Save changes</strong>.
-              </p>
-              <ItineraryEditor itinerary={draft} onChange={setDraft} destination={trip.destination} />
-            </>
-          )}
+          <aside aria-label="Trip extras" className="min-w-0 space-y-5">
+            <div className="hidden lg:block">{actionsCard}</div>
 
-          {/* READ-ONLY — cards view */}
-          {!editMode && view === 'cards' && (
-            <div className="space-y-4">
-              {itinerary?.days?.map((day) => (
-                <div key={day.day} className="card p-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <span className="bg-forest-600 text-white text-sm font-bold w-9 h-9 rounded-full flex items-center justify-center shrink-0">
-                      {day.day}
-                    </span>
-                    <h2 className="font-display text-lg font-bold text-ink-900 flex-1">{day.theme}</h2>
-                  </div>
-                  <div className="space-y-3">
-                    {day.activities?.map((activity, i) => (
-                      <ActivityRow key={i} activity={activity} destination={trip.destination} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+            {days.length > 0 && (
+              <section className={`${CARD} overflow-hidden`}>
+                <h3 className="flex items-center gap-2 px-5 pt-4 pb-3 font-display text-lg font-semibold text-text">
+                  <MapPin size={18} aria-hidden="true" className="text-coral" />
+                  Map
+                </h3>
+                <MapView destination={trip.destination} itinerary={days} height={300} />
+              </section>
+            )}
 
-          {/* READ-ONLY — timeline view */}
-          {!editMode && view === 'timeline' && (
-            <div className="relative pl-6 sm:pl-8">
-              <div className="absolute left-2 sm:left-3 top-2 bottom-2 w-0.5 bg-cream-300" />
-              <div className="space-y-6">
-                {itinerary?.days?.map((day) => (
-                  <div key={day.day} className="relative">
-                    <span className="absolute -left-6 sm:-left-8 top-0 bg-forest-600 text-white text-xs font-bold w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center ring-4 ring-cream-100">
-                      {day.day}
-                    </span>
-                    <div className="card p-5">
-                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="font-display font-bold text-ink-900">Day {day.day} · {day.theme}</h3>
-                      </div>
-                      <div className="space-y-2.5">
-                        {day.activities?.map((activity, i) => (
-                          <div key={i} className="flex items-baseline gap-3">
-                            <span className="text-xs font-semibold text-forest-700 w-16 shrink-0">{activity.time}</span>
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium text-ink-900">{activity.title}</p>
-                              <p className="text-xs text-ink-500">{activity.description}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Packing list — read-only mode only */}
-          {!editMode && itinerary?.packingList?.length > 0 && (
-            <div className="mt-6">
-              <PackingList packingList={itinerary.packingList} storageKey={trip._id} />
-            </div>
-          )}
-
-          {/* Tips — read-only mode only (edited inside the editor) */}
-          {!editMode && tipsList.length > 0 && (
-            <div className="card p-6 mt-6 bg-terracotta-50 border-terracotta-100">
-              <h2 className="font-display text-lg font-bold text-terracotta-700 mb-3">Travel tips</h2>
-              <ul className="space-y-2">
-                {tipsList.map((tip, index) => (
-                  <li key={index} className="flex items-start gap-2 text-sm text-terracotta-700">
-                    <span className="mt-0.5">✓</span>
-                    {tip}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+            <WeatherStrip city={trip.destination} startDate={trip.startDate} days={trip.duration} />
+            {!editMode && <TravelTips tips={itinerary?.tips || itinerary?.travelTips || []} />}
+          </aside>
         </div>
-      </section>
+      </div>
 
-      {/* AI chat */}
       <PlannerChat
         open={chatOpen}
         onClose={() => setChatOpen(false)}
-        itinerary={chatItinerary}
+        itinerary={editMode ? draft : itinerary}
         onItineraryUpdate={applyAiUpdate}
         formContext={formContext}
       />
 
-      {/* Sticky save bar while editing */}
+      {/* Save bar while editing */}
       {editMode && (
-        <div className="fixed bottom-0 inset-x-0 z-30 bg-cream-50/95 backdrop-blur border-t border-cream-300">
-          <div className="max-w-5xl mx-auto px-4 sm:px-8 lg:px-12 py-3 flex items-center justify-between gap-3">
-            <button
-              onClick={() => setChatOpen(true)}
-              className="btn-ghost text-sm inline-flex items-center gap-2"
-            >
-              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a4 4 0 0 1-4 4H7l-4 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" /></svg>
-              Refine with AI
-            </button>
+        <div className="fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t border-line shadow-float">
+          <div className="max-w-page mx-auto px-4 sm:px-8 py-3 flex items-center justify-between gap-2">
+            <Button variant="ghost" icon={Sparkles} onClick={() => setChatOpen(true)} className="-ml-3">
+              <span className="hidden sm:inline">Refine with AI</span>
+              <span className="sm:hidden">AI</span>
+            </Button>
             <div className="flex items-center gap-2">
-              <button onClick={cancelEdit} className="btn-ghost text-sm">Cancel</button>
-              <button onClick={saveEdit} disabled={saving} className="btn-primary text-sm px-5 py-2">
-                {saving ? 'Saving…' : 'Save changes'}
-              </button>
+              <Button variant="ghost" onClick={cancelEdit}>
+                Cancel
+              </Button>
+              <Button onClick={saveEdit} disabled={saving} icon={Check}>
+                {saving ? "Saving…" : "Save changes"}
+              </Button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Floating "Refine with AI" pill — read-only mode */}
-      {!editMode && !chatOpen && (
-        <button
-          onClick={() => setChatOpen(true)}
-          className="fixed bottom-6 right-6 z-30 bg-forest-600 hover:bg-forest-700 text-white pl-3 pr-5 py-3 rounded-full shadow-card transition flex items-center gap-2 group"
-          aria-label="Open AI chat"
-        >
-          <span className="w-9 h-9 rounded-full bg-white/15 backdrop-blur flex items-center justify-center group-hover:scale-105 transition-transform">
-            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 15a4 4 0 0 1-4 4H7l-4 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
-            </svg>
-          </span>
-          <span className="font-semibold text-sm pr-1">Refine with AI</span>
-        </button>
+      {!editMode && !chatOpen && !confirmDelete && <AIPill onClick={() => setChatOpen(true)}>Refine with AI</AIPill>}
+
+      {confirmDelete && (
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4" onClick={() => setConfirmDelete(false)}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-title"
+            aria-describedby="delete-body"
+            className="bg-surface border border-line rounded-[24px] shadow-float max-w-sm w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="delete-title" className="font-display font-semibold text-xl text-text mb-2">
+              Delete this trip?
+            </h3>
+            <p id="delete-body" className="text-sm text-text-2 mb-5">
+              "{trip.title || placeName}" will be gone for good, along with its notes
+              {shared ? " and its shared link" : ""}.
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => setConfirmDelete(false)} autoFocus>
+                Keep it
+              </Button>
+              <Button
+                onClick={handleDelete}
+                disabled={deleting}
+                icon={Trash2}
+                className="!bg-coral !text-coral-ink"
+              >
+                {deleting ? "Deleting…" : "Delete trip"}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </Layout>
   );

@@ -12,6 +12,7 @@ import {
   Tornado,
 } from 'lucide-react';
 import { getWeather } from '../services/weatherService';
+import { getSharedWeather } from '../services/tripService';
 
 // Condition → icon and its label colour class
 const ICON = {
@@ -109,7 +110,8 @@ function describe(data, today) {
 // Forecast card. With a trip start date it shows the trip's own days when they're
 // within the forecast range (about 16 days); otherwise the next 5 days. Hides
 // itself when there's no forecast, so pages can drop it in unconditionally.
-export default function WeatherStrip({ city, startDate, days }) {
+// shareId: on a shared trip's public page, load through the share route.
+export default function WeatherStrip({ city, startDate, days, shareId }) {
   const start = startDate ? String(startDate).slice(0, 10) : '';
   const key = `${city}|${start}|${start ? days : ''}`;
   // Keyed by request: while the stored key differs, we're loading
@@ -128,13 +130,13 @@ export default function WeatherStrip({ city, startDate, days }) {
   useEffect(() => {
     if (!city) return undefined;
     let active = true;
-    getWeather(city, { start, days })
+    (shareId ? getSharedWeather(shareId) : getWeather(city, { start, days }))
       .then((data) => active && setResult({ key, data }))
       .catch(() => active && setResult({ key, data: null }));
     return () => {
       active = false;
     };
-  }, [city, start, days, key]);
+  }, [city, start, days, key, shareId]);
 
   if (loading) {
     return (

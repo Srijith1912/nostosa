@@ -38,3 +38,26 @@ const labelOf = (options, value) => options.find((o) => o.value === value)?.labe
 export const budgetLabel = (v) => labelOf(BUDGET_OPTIONS, v) || v;
 export const paceLabel = (v) => labelOf(PACE_OPTIONS, v) || v;
 export const travellersLabel = (v) => labelOf(TRAVELLER_OPTIONS, v);
+
+// "Dec 25 – Dec 29, 2026" for a trip starting on startDate (a "2026-12-25"
+// string or a stored ISO date), or null without a start date. Read as a local
+// date so the day doesn't shift with the time zone.
+export const formatTripDates = (startDate, duration) => {
+  if (!startDate) return null;
+  const [y, m, d] = String(startDate).slice(0, 10).split("-").map(Number);
+  const start = new Date(y, m - 1, d);
+  const end = new Date(y, m - 1, d + (Number(duration) || 1) - 1);
+  const day = { month: "short", day: "numeric" };
+  const withYear = { ...day, year: "numeric" };
+  if (start.getTime() === end.getTime()) return start.toLocaleDateString(undefined, withYear);
+  return `${start.toLocaleDateString(undefined, day)} – ${end.toLocaleDateString(undefined, withYear)}`;
+};
+
+// Hero chips for a trip's choices: budget, pace, who's travelling, interests
+export const tripChips = ({ budget, travelStyle, travellers, interests = [] }) =>
+  [
+    budget && `${budgetLabel(budget)} budget`,
+    travelStyle && `${paceLabel(travelStyle)} pace`,
+    travellersLabel(travellers),
+    ...interests,
+  ].filter(Boolean);

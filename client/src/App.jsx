@@ -8,6 +8,7 @@ import SignupPage from './pages/SignupPage';
 import TripPlannerPage from './pages/TripPlannerPage';
 import SavedTripsPage from './pages/SavedTripsPage';
 import TripDetailPage from './pages/TripDetailPage';
+import SharedTripPage from './pages/SharedTripPage';
 import FeedPage from './pages/FeedPage';
 import UserProfilePage from './pages/UserProfilePage';
 import ExplorePage from './pages/ExplorePage';
@@ -58,6 +59,7 @@ function App() {
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/t/:shareId" element={<SharedTripPage />} />
 
           {/* Legacy aliases */}
           <Route path="/explore" element={<Navigate to="/" replace />} />

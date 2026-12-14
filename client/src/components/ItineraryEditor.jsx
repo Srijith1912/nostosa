@@ -1,22 +1,33 @@
-// Manual itinerary editor. Owns nothing — it renders `itinerary` and calls
-// onChange(next) with an immutably-updated copy for every edit. Days are
-// auto-renumbered so add/remove/reorder always stay 1..N.
+import { ArrowDown, ArrowUp, MapPin, Plus, Trash2, X } from "lucide-react";
+import { Button, Chip, colorForDay } from "./ui";
+
+// Manual itinerary editor. Owns nothing: it renders `itinerary` and calls
+// onChange(next) with an updated copy for every edit. Days are renumbered so
+// adding, removing and reordering always keep them 1..N.
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-const TIME_SUGGESTIONS = ['Morning', 'Afternoon', 'Evening', 'Night'];
+const TIME_SUGGESTIONS = ["Morning", "Afternoon", "Evening", "Night"];
 
-const IconBtn = ({ onClick, disabled, title, children }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    disabled={disabled}
-    title={title}
-    className="w-7 h-7 rounded-lg flex items-center justify-center text-ink-500 hover:text-ink-900 hover:bg-cream-200 disabled:opacity-30 disabled:hover:bg-transparent transition"
-  >
-    {children}
-  </button>
-);
+const CONTROL =
+  "w-full rounded-field bg-bg border border-line text-text placeholder:text-text-muted transition " +
+  "focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+const SECTION = "rounded-card bg-surface border border-line-soft p-4 sm:p-5";
+
+function IconButton({ icon, label, onClick, disabled }) {
+  return (
+    <Button
+      variant="ghost"
+      iconOnly
+      icon={icon}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="disabled:opacity-30 disabled:pointer-events-none"
+    />
+  );
+}
 
 export default function ItineraryEditor({ itinerary, onChange }) {
   const days = itinerary?.days || [];
@@ -26,168 +37,193 @@ export default function ItineraryEditor({ itinerary, onChange }) {
     const next = clone(itinerary);
     if (!next.days) next.days = [];
     mutator(next);
-    next.days.forEach((d, i) => { d.day = i + 1; });
+    next.days.forEach((d, i) => {
+      d.day = i + 1;
+    });
     onChange(next);
   };
 
   const setSummary = (v) => commit((n) => { n.summary = v; });
 
   const setDayTheme = (di, v) => commit((n) => { n.days[di].theme = v; });
-  const addDay = () => commit((n) => {
-    n.days.push({ day: n.days.length + 1, theme: 'New day', activities: [] });
-  });
+  const addDay = () =>
+    commit((n) => {
+      n.days.push({ day: n.days.length + 1, theme: "New day", activities: [] });
+    });
   const removeDay = (di) => commit((n) => { n.days.splice(di, 1); });
-  const moveDay = (di, dir) => commit((n) => {
-    const j = di + dir;
-    if (j < 0 || j >= n.days.length) return;
-    [n.days[di], n.days[j]] = [n.days[j], n.days[di]];
-  });
+  const moveDay = (di, dir) =>
+    commit((n) => {
+      const j = di + dir;
+      if (j < 0 || j >= n.days.length) return;
+      [n.days[di], n.days[j]] = [n.days[j], n.days[di]];
+    });
 
-  const setActivity = (di, ai, field, v) =>
-    commit((n) => { n.days[di].activities[ai][field] = v; });
-  const addActivity = (di) => commit((n) => {
-    if (!n.days[di].activities) n.days[di].activities = [];
-    n.days[di].activities.push({ time: 'Morning', title: '', description: '', place: '', imageQuery: '' });
-  });
+  const setActivity = (di, ai, field, v) => commit((n) => { n.days[di].activities[ai][field] = v; });
+  const addActivity = (di) =>
+    commit((n) => {
+      if (!n.days[di].activities) n.days[di].activities = [];
+      n.days[di].activities.push({ time: "Morning", title: "", description: "", place: "", imageQuery: "" });
+    });
   const removeActivity = (di, ai) => commit((n) => { n.days[di].activities.splice(ai, 1); });
-  const moveActivity = (di, ai, dir) => commit((n) => {
-    const acts = n.days[di].activities;
-    const j = ai + dir;
-    if (j < 0 || j >= acts.length) return;
-    [acts[ai], acts[j]] = [acts[j], acts[ai]];
-  });
+  const moveActivity = (di, ai, dir) =>
+    commit((n) => {
+      const acts = n.days[di].activities;
+      const j = ai + dir;
+      if (j < 0 || j >= acts.length) return;
+      [acts[ai], acts[j]] = [acts[j], acts[ai]];
+    });
 
   const setTip = (i, v) => commit((n) => { n.tips[i] = v; });
-  const addTip = () => commit((n) => { n.tips = [...(n.tips || []), '']; });
+  const addTip = () => commit((n) => { n.tips = [...(n.tips || []), ""]; });
   const removeTip = (i) => commit((n) => { n.tips.splice(i, 1); });
 
   return (
-    <div className="space-y-5">
-      {/* Summary */}
-      <div className="card p-5">
-        <label className="block text-xs uppercase tracking-wider text-ink-400 font-semibold mb-2">Trip summary</label>
+    <div className="space-y-4">
+      <section className={SECTION}>
+        <label htmlFor="edit-summary" className="block mb-1.5 text-[13px] font-semibold text-text-2">
+          Trip summary
+        </label>
         <textarea
-          value={itinerary.summary || ''}
+          id="edit-summary"
+          value={itinerary.summary || ""}
           onChange={(e) => setSummary(e.target.value)}
           rows={3}
           placeholder="A short overview of the trip…"
-          className="input-field resize-none"
+          className={`${CONTROL} px-4 py-3 text-[15px] leading-relaxed resize-y`}
         />
-      </div>
+      </section>
 
-      {/* Days */}
-      {days.map((day, di) => (
-        <div key={di} className="card p-5">
-          <div className="flex items-center gap-3 mb-4">
-            <span className="bg-forest-600 text-white text-sm font-bold w-9 h-9 rounded-full flex items-center justify-center shrink-0">
-              {day.day}
-            </span>
-            <input
-              value={day.theme || ''}
-              onChange={(e) => setDayTheme(di, e.target.value)}
-              placeholder="Day theme (e.g. Old town & harbour)"
-              className="flex-1 font-display text-lg font-bold text-ink-900 bg-transparent border-b border-transparent hover:border-cream-300 focus:border-forest-500 focus:outline-none py-1"
-            />
-            <div className="flex items-center gap-0.5 shrink-0">
-              <IconBtn onClick={() => moveDay(di, -1)} disabled={di === 0} title="Move day up">↑</IconBtn>
-              <IconBtn onClick={() => moveDay(di, 1)} disabled={di === days.length - 1} title="Move day down">↓</IconBtn>
-              <IconBtn onClick={() => removeDay(di)} title="Delete day">
-                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></svg>
-              </IconBtn>
+      {days.map((day, di) => {
+        const dayName = `Day ${day.day}`;
+        const activities = day.activities || [];
+        return (
+          <section key={di} aria-label={dayName} className={SECTION}>
+            <div className="flex items-center gap-1">
+              <Chip variant="label" color={colorForDay(di)} className="shrink-0">
+                {dayName}
+              </Chip>
+              <span className="flex-1" />
+              <IconButton icon={ArrowUp} label={`Move ${dayName} up`} onClick={() => moveDay(di, -1)} disabled={di === 0} />
+              <IconButton
+                icon={ArrowDown}
+                label={`Move ${dayName} down`}
+                onClick={() => moveDay(di, 1)}
+                disabled={di === days.length - 1}
+              />
+              <IconButton icon={Trash2} label={`Delete ${dayName}`} onClick={() => removeDay(di)} />
             </div>
-          </div>
+            <input
+              value={day.theme || ""}
+              onChange={(e) => setDayTheme(di, e.target.value)}
+              aria-label={`${dayName} theme`}
+              placeholder="Day theme (e.g. Old town and harbour)"
+              className={`${CONTROL} mt-3 h-12 px-4 font-display text-lg font-semibold`}
+            />
 
-          <div className="space-y-3">
-            {(day.activities || []).map((act, ai) => (
-              <div key={ai} className="rounded-xl border border-cream-300 bg-cream-50 p-3">
-                <div className="flex items-start gap-2">
-                  <input
-                    value={act.time || ''}
-                    onChange={(e) => setActivity(di, ai, 'time', e.target.value)}
-                    list="time-suggestions"
-                    placeholder="Time"
-                    className="w-24 shrink-0 text-xs font-semibold text-forest-700 bg-white border border-cream-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-forest-500"
-                  />
-                  <input
-                    value={act.title || ''}
-                    onChange={(e) => setActivity(di, ai, 'title', e.target.value)}
-                    placeholder="Activity title"
-                    className="flex-1 min-w-0 text-sm font-medium text-ink-900 bg-white border border-cream-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-forest-500"
-                  />
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    <IconBtn onClick={() => moveActivity(di, ai, -1)} disabled={ai === 0} title="Move up">↑</IconBtn>
-                    <IconBtn onClick={() => moveActivity(di, ai, 1)} disabled={ai === day.activities.length - 1} title="Move down">↓</IconBtn>
-                    <IconBtn onClick={() => removeActivity(di, ai)} title="Remove activity">
-                      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
-                    </IconBtn>
-                  </div>
-                </div>
-                <textarea
-                  value={act.description || ''}
-                  onChange={(e) => setActivity(di, ai, 'description', e.target.value)}
-                  rows={2}
-                  placeholder="What to do and why it's worth it…"
-                  className="w-full mt-2 text-sm text-ink-700 bg-white border border-cream-300 rounded-lg px-2.5 py-1.5 resize-none focus:outline-none focus:ring-2 focus:ring-forest-500"
-                />
-                <input
-                  value={act.place || ''}
-                  onChange={(e) => setActivity(di, ai, 'place', e.target.value)}
-                  placeholder="📍 Mappable place name (e.g. Louvre Museum) — leave blank if not a specific spot"
-                  className="w-full mt-2 text-xs text-ink-600 bg-white border border-cream-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-forest-500"
-                />
-              </div>
-            ))}
+            <ol className="mt-4 space-y-3">
+              {activities.map((act, ai) => {
+                const stop = `${dayName}, stop ${ai + 1}`;
+                return (
+                  <li key={ai} className="rounded-field bg-raised/50 border border-line-soft p-3">
+                    <div className="flex items-center gap-1">
+                      <span className="flex-1 text-[13px] font-semibold text-text-muted">Stop {ai + 1}</span>
+                      <IconButton icon={ArrowUp} label={`Move ${stop} up`} onClick={() => moveActivity(di, ai, -1)} disabled={ai === 0} />
+                      <IconButton
+                        icon={ArrowDown}
+                        label={`Move ${stop} down`}
+                        onClick={() => moveActivity(di, ai, 1)}
+                        disabled={ai === activities.length - 1}
+                      />
+                      <IconButton icon={X} label={`Remove ${stop}`} onClick={() => removeActivity(di, ai)} />
+                    </div>
+                    <div className="mt-2 grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-2">
+                      <input
+                        value={act.time || ""}
+                        onChange={(e) => setActivity(di, ai, "time", e.target.value)}
+                        list="time-suggestions"
+                        aria-label={`${stop} time`}
+                        placeholder="Time"
+                        className={`${CONTROL} h-11 px-3 text-sm font-semibold`}
+                      />
+                      <input
+                        value={act.title || ""}
+                        onChange={(e) => setActivity(di, ai, "title", e.target.value)}
+                        aria-label={`${stop} title`}
+                        placeholder="Activity title"
+                        className={`${CONTROL} h-11 px-3 text-sm font-semibold`}
+                      />
+                    </div>
+                    <textarea
+                      value={act.description || ""}
+                      onChange={(e) => setActivity(di, ai, "description", e.target.value)}
+                      rows={2}
+                      aria-label={`${stop} description`}
+                      placeholder="What to do and why it's worth it…"
+                      className={`${CONTROL} mt-2 px-3 py-2.5 text-sm resize-y`}
+                    />
+                    <div className="relative mt-2">
+                      <MapPin
+                        size={16}
+                        aria-hidden="true"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-coral pointer-events-none"
+                      />
+                      <input
+                        value={act.place || ""}
+                        onChange={(e) => setActivity(di, ai, "place", e.target.value)}
+                        aria-label={`${stop} place on the map`}
+                        placeholder="Place to pin, e.g. Louvre Museum (blank if none)"
+                        className={`${CONTROL} h-11 pl-9 pr-3 text-sm`}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
 
             <button
               type="button"
               onClick={() => addActivity(di)}
-              className="w-full text-sm font-medium text-forest-700 hover:bg-forest-50 border border-dashed border-forest-200 rounded-xl py-2 transition"
+              className="mt-3 w-full h-11 inline-flex items-center justify-center gap-2 rounded-field border border-dashed border-line text-sm font-semibold text-text-2 hover:text-text hover:bg-raised transition"
             >
-              + Add activity
+              <Plus size={16} aria-hidden="true" />
+              Add a stop to {dayName}
             </button>
-          </div>
-        </div>
-      ))}
+          </section>
+        );
+      })}
 
       <datalist id="time-suggestions">
-        {TIME_SUGGESTIONS.map((t) => <option key={t} value={t} />)}
+        {TIME_SUGGESTIONS.map((t) => (
+          <option key={t} value={t} />
+        ))}
       </datalist>
 
-      <button
-        type="button"
-        onClick={addDay}
-        className="w-full btn-secondary py-3 justify-center"
-      >
-        + Add a day
-      </button>
+      <Button variant="secondary" icon={Plus} onClick={addDay} className="w-full">
+        Add a day
+      </Button>
 
-      {/* Tips */}
-      <div className="card p-5">
-        <label className="block text-xs uppercase tracking-wider text-ink-400 font-semibold mb-3">Travel tips</label>
-        <div className="space-y-2">
+      <section aria-labelledby="edit-tips" className={SECTION}>
+        <h3 id="edit-tips" className="mb-3 text-[13px] font-semibold text-text-2">
+          Travel tips
+        </h3>
+        <ul className="space-y-2">
           {tips.map((tip, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <span className="text-terracotta-600 shrink-0">✓</span>
+            <li key={i} className="flex items-center gap-1">
               <input
                 value={tip}
                 onChange={(e) => setTip(i, e.target.value)}
+                aria-label={`Tip ${i + 1}`}
                 placeholder="A useful tip…"
-                className="flex-1 text-sm bg-white border border-cream-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-forest-500"
+                className={`${CONTROL} h-11 px-3 text-sm`}
               />
-              <IconBtn onClick={() => removeTip(i)} title="Remove tip">
-                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
-              </IconBtn>
-            </div>
+              <IconButton icon={X} label={`Remove tip ${i + 1}`} onClick={() => removeTip(i)} />
+            </li>
           ))}
-          <button
-            type="button"
-            onClick={addTip}
-            className="text-sm font-medium text-forest-700 hover:text-forest-800"
-          >
-            + Add tip
-          </button>
-        </div>
-      </div>
+        </ul>
+        <Button variant="ghost" icon={Plus} onClick={addTip} className="mt-2 -ml-2">
+          Add a tip
+        </Button>
+      </section>
     </div>
   );
 }

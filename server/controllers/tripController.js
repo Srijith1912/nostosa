@@ -1,5 +1,8 @@
+const crypto = require("crypto");
 const Trip = require("../models/Trip");
 const OpenAI = require("openai");
+const { getPins } = require("./geoController");
+const { sendWeather } = require("./weatherController");
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -379,7 +382,109 @@ const updateTrip = async (req, res) => {
   }
 };
 
+// ---- Sharing: a read-only public link ----
+
+// What a visitor may see. Notes stay private, and so does the owner's account
+// beyond their name and photo.
+const SHARED_FIELDS =
+  "title destination duration startDate endDate budget travelStyle travellers interests generatedItinerary userId createdAt updatedAt";
+const SHARE_ID = /^[A-Za-z0-9_-]{16}$/;
+
+const findShared = (shareId) =>
+  typeof shareId === "string" && SHARE_ID.test(shareId)
+    ? Trip.findOne({ shareId }).select(SHARED_FIELDS)
+    : null;
+
+// "2026-12-25" from a Date (or an ISO string), or "" when there's none
+const isoDay = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
+
+// @desc    Turn the public link on or off
+// @route   PUT /api/trips/:id/share   body { enabled: boolean }
+// @access  Private (owner)
+const setSharing = async (req, res) => {
+  try {
+    const trip = await Trip.findById(req.params.id);
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    if (trip.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: "Not authorized to share this trip" });
+    }
+    if (req.body?.enabled) {
+      // 12 random bytes → a 16-character, unguessable id
+      if (!trip.shareId) trip.shareId = crypto.randomBytes(12).toString("base64url");
+    } else {
+      trip.shareId = undefined;
+    }
+    await trip.save();
+    res.status(200).json({ shareId: trip.shareId || null });
+  } catch (error) {
+    console.error("setSharing error:", error);
+    res.status(500).json({ message: "Server error updating sharing" });
+  }
+};
+
+// @desc    A shared trip, read-only
+// @route   GET /api/trips/shared/:shareId
+// @access  Public
+const getSharedTrip = async (req, res) => {
+  try {
+    const query = findShared(req.params.shareId);
+    const trip = query && (await query.populate("userId", "name profilePicture").lean());
+    if (!trip) return res.status(404).json({ message: "This link isn't shared any more" });
+    const { userId: owner, ...rest } = trip;
+    res.status(200).json({
+      trip: { ...rest, owner: owner ? { id: owner._id, name: owner.name, profilePicture: owner.profilePicture } : null },
+    });
+  } catch (error) {
+    console.error("getSharedTrip error:", error);
+    res.status(500).json({ message: "Server error fetching trip" });
+  }
+};
+
+// Named places in a saved itinerary, as the map pins them (see MapView)
+const mappablePlaces = (itinerary) =>
+  (itinerary?.days || []).flatMap((day) =>
+    (day.activities || [])
+      .map((a) => (typeof a.place === "string" ? a.place.trim() : a.name || a.title || ""))
+      .filter(Boolean),
+  );
+
+// @desc    Map pins for a shared trip. The places come from the trip itself,
+//          so a visitor can't use this to look up anything else.
+// @route   GET /api/trips/shared/:shareId/pins
+// @access  Public
+const sharedPins = async (req, res) => {
+  try {
+    const query = findShared(req.params.shareId);
+    const trip = query && (await query.lean());
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    req.body = { destination: trip.destination, places: mappablePlaces(trip.generatedItinerary) };
+    return getPins(req, res);
+  } catch (error) {
+    console.error("sharedPins error:", error);
+    res.status(500).json({ message: "Server error fetching map pins" });
+  }
+};
+
+// @desc    Weather for a shared trip's destination and dates
+// @route   GET /api/trips/shared/:shareId/weather
+// @access  Public
+const sharedWeather = async (req, res) => {
+  try {
+    const query = findShared(req.params.shareId);
+    const trip = query && (await query.lean());
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    return sendWeather(res, { city: trip.destination, start: isoDay(trip.startDate), days: trip.duration });
+  } catch (error) {
+    console.error("sharedWeather error:", error);
+    res.status(500).json({ message: "Server error fetching weather", forecast: [] });
+  }
+};
+
 module.exports = {
+  setSharing,
+  getSharedTrip,
+  sharedPins,
+  sharedWeather,
   generateTrip,
   saveTrip,
   getTrips,

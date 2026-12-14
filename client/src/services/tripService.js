@@ -74,3 +74,27 @@ export const updateTrip = async (id, updates) => {
   });
   return response.data;
 };
+
+// ---- Sharing: a read-only public link (/t/:shareId) ----
+
+// Turn the link on or off. Returns { shareId } (null when off).
+export const setTripSharing = async (id, enabled) => {
+  const response = await axios.put(`${BASE}/${id}/share`, { enabled }, { headers: getAuthHeader() });
+  return response.data;
+};
+
+// The public, read-only versions; no sign-in needed.
+export const getSharedTrip = async (shareId) => {
+  const response = await axios.get(`${BASE}/shared/${encodeURIComponent(shareId)}`);
+  return response.data; // { trip: { ...trip, owner: { id, name, profilePicture } } }
+};
+
+export const getSharedPins = async (shareId) => {
+  const response = await axios.get(`${BASE}/shared/${encodeURIComponent(shareId)}/pins`);
+  return response.data; // same shape as getPins
+};
+
+export const getSharedWeather = async (shareId) => {
+  const response = await axios.get(`${BASE}/shared/${encodeURIComponent(shareId)}/weather`);
+  return response.data; // same shape as getWeather
+};
