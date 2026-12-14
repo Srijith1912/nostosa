@@ -2,15 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Map, { Marker, Popup } from "react-map-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { getPins } from "../services/geoService";
+import { Chip, LABEL_HEX, colorForDay } from "./ui";
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
-// Color per day so markers stay visually grouped.
-const dayColors = [
-  "#ef4444", "#f97316", "#eab308",
-  "#22c55e", "#3b82f6", "#a855f7", "#ec4899",
-];
-const dayColor = (day) => dayColors[(day - 1) % dayColors.length];
+// Each day keeps its label colour (the same as its day pill), so pins, chips
+// and day cards stay visually grouped. Days are numbered from 1.
+const dayColor = (day) => LABEL_HEX[colorForDay(day - 1)];
 
 // Decide what (if anything) to pin for an activity.
 // New itineraries include a `place` field: a concrete landmark name, or "" when
@@ -45,7 +43,7 @@ function cameraFor(points, center) {
   };
 }
 
-export default function MapView({ destination, itinerary }) {
+export default function MapView({ destination, itinerary, height = 450 }) {
   const mapRef = useRef(null);
   const [fetched, setFetched] = useState({ key: null }); // { key, data } or { key, error }
   const [activeDay, setActiveDay] = useState(null); // null = all days
@@ -120,25 +118,32 @@ export default function MapView({ destination, itinerary }) {
   return (
     <div>
       {!loading && pinnedDays.length > 1 && (
-        <div className="flex flex-wrap gap-1.5 p-3 border-b border-cream-300">
-          <DayChip active={dayFilter === null} onClick={() => focusDay(null)}>
+        <div className="flex gap-1.5 p-3 border-b border-line-soft overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Show pins for">
+          <Chip variant="filter" selected={dayFilter === null} onClick={() => focusDay(null)} className="shrink-0 whitespace-nowrap">
             All days
-          </DayChip>
+          </Chip>
           {pinnedDays.map((d) => (
-            <DayChip key={d} active={dayFilter === d} onClick={() => focusDay(d)} color={dayColor(d)}>
+            <Chip
+              key={d}
+              variant="filter"
+              color={colorForDay(d - 1)}
+              selected={dayFilter === d}
+              onClick={() => focusDay(d)}
+              className="shrink-0 whitespace-nowrap"
+            >
               Day {d}
-            </DayChip>
+            </Chip>
           ))}
         </div>
       )}
 
-      <div className="relative w-full" style={{ height: "450px" }}>
+      <div className="relative w-full" style={{ height }}>
         {loading ? (
-          <div className="w-full h-full flex items-center justify-center bg-cream-100 text-ink-500 text-sm">
+          <div className="w-full h-full flex items-center justify-center bg-raised text-text-muted text-sm animate-pulse">
             Finding your places on the map…
           </div>
         ) : fetched.error ? (
-          <div className="w-full h-full flex items-center justify-center bg-cream-100 text-ink-500 text-sm px-6 text-center">
+          <div className="w-full h-full flex items-center justify-center bg-raised text-text-muted text-sm px-6 text-center">
             Couldn't load the map pins right now. Try reloading the page.
           </div>
         ) : (
@@ -208,7 +213,7 @@ export default function MapView({ destination, itinerary }) {
       </div>
 
       {!loading && !fetched.error && placeCount > 0 && pinnedCount < placeCount && (
-        <p className="px-4 py-2.5 text-xs text-ink-500 border-t border-cream-300">
+        <p className="px-4 py-2.5 text-[13px] text-text-muted border-t border-line-soft">
           {pinnedCount} of {placeCount} places pinned.{" "}
           {fetched.data?.incomplete
             ? "Some couldn't be checked just now — reload to try again."
@@ -219,21 +224,3 @@ export default function MapView({ destination, itinerary }) {
   );
 }
 
-function DayChip({ active, onClick, color, children }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition ${
-        active ? "bg-forest-600 text-white shadow-soft" : "bg-cream-100 text-ink-700 hover:bg-cream-200"
-      }`}
-    >
-      {color && (
-        <span
-          className="w-2.5 h-2.5 rounded-full border border-white/70"
-          style={{ backgroundColor: color }}
-        />
-      )}
-      {children}
-    </button>
-  );
-}

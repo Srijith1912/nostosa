@@ -31,6 +31,12 @@ const tripSchema = new mongoose.Schema(
       type: String,
       default: "balanced",
     },
+    // Who is going: solo | couple | friends | family ("" = not given)
+    travellers: {
+      type: String,
+      enum: ["", "solo", "couple", "friends", "family"],
+      default: "",
+    },
     startDate: {
       type: Date,
       default: null,

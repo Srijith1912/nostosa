@@ -28,7 +28,7 @@ export default function Segmented({ options, value, onChange, label, className =
             onKeyDown={(e) =>
               handleRovingKeyDown(e, i, items.length, (t) => onChange?.(items[t].value), "radio")
             }
-            className={`flex-1 min-w-0 px-3 rounded-[10px] text-sm font-semibold transition truncate ${
+            className={`flex-1 min-w-0 px-1.5 sm:px-3 rounded-[10px] text-sm font-semibold transition truncate ${
               selected ? "bg-text text-bg" : "text-text-2 hover:text-text hover:bg-raised"
             }`}
           >

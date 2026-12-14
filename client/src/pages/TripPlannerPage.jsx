@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight, BookmarkCheck, Loader2, MapPin, Save, Sparkles } from "lucide-react";
 import {
   generateTrip,
   saveTrip,
@@ -8,8 +9,24 @@ import {
 import Layout from "../components/Layout";
 import PlannerChat from "../components/PlannerChat";
 import DestinationInput from "../components/DestinationInput";
-import SmartImage from "../components/SmartImage";
 import PackingList from "../components/PackingList";
+import MapView from "../components/MapView";
+import WeatherStrip from "../components/WeatherStrip";
+import AIPill from "../components/itinerary/AIPill";
+import DayCard from "../components/itinerary/DayCard";
+import ItineraryHero from "../components/itinerary/ItineraryHero";
+import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
+import TravelTips from "../components/itinerary/TravelTips";
+import { Button, Chip, DuskScene, Field, Input, Segmented, Tabs } from "../components/ui";
+import {
+  BUDGET_OPTIONS,
+  INTERESTS,
+  PACE_OPTIONS,
+  TRAVELLER_OPTIONS,
+  budgetLabel,
+  paceLabel,
+  travellersLabel,
+} from "../utils/tripOptions";
 import { isRealDestination } from "../utils/geocode";
 
 // endDate = startDate + (duration - 1) days
@@ -20,23 +37,36 @@ const computeEndDate = (startDate, duration) => {
   return d.toISOString().slice(0, 10);
 };
 
-const INTERESTS = ["Food", "Culture", "Nature", "Adventure", "History", "Shopping", "Nightlife", "Art"];
+// "2026-12-20" → a local date, so the day doesn't shift with the time zone
+const localDate = (iso) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+const formatDateRange = (startDate, duration) => {
+  if (!startDate) return null;
+  const start = localDate(startDate);
+  const end = localDate(startDate);
+  end.setDate(end.getDate() + (Number(duration) || 1) - 1);
+  const day = { month: "short", day: "numeric" };
+  const withYear = { ...day, year: "numeric" };
+  if (start.getTime() === end.getTime()) return start.toLocaleDateString(undefined, withYear);
+  return `${start.toLocaleDateString(undefined, day)} – ${end.toLocaleDateString(undefined, withYear)}`;
+};
 
 const SKIP_DISCARD_KEY = "nostosa:skipDiscardWarning";
-const BUDGET_OPTIONS = [
-  { value: "budget", label: "Budget", helper: "Hostels, street food, public transit" },
-  { value: "moderate", label: "Moderate", helper: "Mid-range hotels, mix of dining" },
-  { value: "luxury", label: "Luxury", helper: "Premium stays, fine dining" },
-];
-const STYLE_OPTIONS = [
-  { value: "relaxed", label: "Relaxed" },
-  { value: "balanced", label: "Balanced" },
-  { value: "adventurous", label: "Adventurous" },
-  { value: "packed", label: "Packed" },
-];
+
+const DESTINATION_INPUT =
+  "w-full h-[52px] rounded-field bg-bg border border-line text-text text-base pl-11 pr-4 " +
+  "placeholder:text-text-muted transition focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+
+// "Did you mean" options are actions, styled like an unselected filter chip
+const SUGGESTION_CHIP =
+  "inline-flex items-center min-h-[44px] px-4 py-2 rounded-full border border-line bg-surface text-sm font-semibold text-text-2 hover:text-text hover:bg-raised transition";
+
+const GROUP_LABEL = "block mb-2 text-[13px] font-semibold text-text-2";
 
 export default function TripPlannerPage() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const [formData, setFormData] = useState({
@@ -45,19 +75,26 @@ export default function TripPlannerPage() {
     duration: 3,
     interests: [],
     travelStyle: "balanced",
+    travellers: "",
     startDate: "",
   });
 
   const [itinerary, setItinerary] = useState(null);
+  // The form choices the current itinerary was generated with. The hero chips
+  // and Save use these, so editing the form afterwards doesn't mislabel it.
+  const [planParams, setPlanParams] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
+  const [savedTripId, setSavedTripId] = useState(null);
+  const [view, setView] = useState("itinerary");
 
   // Place-validation state
   const [validating, setValidating] = useState(false);
   const [destinationIssue, setDestinationIssue] = useState(null);
   // { type: 'unknown' | 'ambiguous', suggestions: ["City, Country", ...] }
+  // or { type: 'confirm', best, alternatives }
 
   // Chat
   const [chatOpen, setChatOpen] = useState(false);
@@ -85,10 +122,25 @@ export default function TripPlannerPage() {
     window.scrollTo(0, 0);
   }, []);
 
+  // Escape closes the discard dialog
+  useEffect(() => {
+    if (!discardModal) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setDiscardModal(null);
+        setDontShowAgain(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [discardModal]);
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
     if (e.target.name === "destination") setDestinationIssue(null);
   };
+
+  const setField = (name, value) => setFormData((prev) => ({ ...prev, [name]: value }));
 
   const toggleInterest = (interest) => {
     setFormData((prev) => ({
@@ -100,17 +152,21 @@ export default function TripPlannerPage() {
   };
 
   const runGenerate = async (canonicalDestination) => {
+    const params = {
+      ...formData,
+      destination: canonicalDestination || formData.destination,
+    };
     setError("");
     setItinerary(null);
     setSavedMessage("");
+    setSavedTripId(null);
     setHasUnsavedItinerary(false);
     setLoading(true);
     try {
-      const data = await generateTrip({
-        ...formData,
-        destination: canonicalDestination || formData.destination,
-      });
+      const data = await generateTrip(params);
       setItinerary(data.itinerary);
+      setPlanParams(params);
+      setView("itinerary");
       setHasUnsavedItinerary(true);
     } catch (err) {
       setError(err.response?.data?.message || "Failed to generate trip. Please try again.");
@@ -169,7 +225,16 @@ export default function TripPlannerPage() {
     ]);
     setValidating(false);
 
+    const norm = (s) => s.toLowerCase().split(",")[0].trim();
+
     if (!geo.valid) {
+      // Mapbox can miss a place (or be unavailable). If the AI says it's real
+      // and its name matches what was typed, go ahead rather than suggesting
+      // the same name back, which would loop.
+      if (aiCheck.isRealPlace && aiCheck.canonical && norm(aiCheck.canonical) === norm(formData.destination)) {
+        generateOrConfirm(aiCheck.canonical);
+        return;
+      }
       if (aiCheck.isRealPlace && aiCheck.canonical) {
         setDestinationIssue({ type: "ambiguous", suggestions: [aiCheck.canonical] });
       } else {
@@ -183,7 +248,6 @@ export default function TripPlannerPage() {
     // If the user's typed input matches Mapbox's top result (case-insensitive prefix),
     // they got what they asked for — skip the confirmation panel entirely.
     const userInput = formData.destination.trim().toLowerCase();
-    const norm = (s) => s.toLowerCase().split(",")[0].trim();
     const bestNorm = norm(mapboxBest);
     const isExactMatch =
       userInput === bestNorm ||
@@ -233,20 +297,23 @@ export default function TripPlannerPage() {
 
   const handleSave = async () => {
     if (!itinerary) return;
+    const p = planParams || formData;
     setSaving(true);
     setSavedMessage("");
     try {
-      await saveTrip({
+      const data = await saveTrip({
         title: `Trip to ${itinerary.destination}`,
         destination: itinerary.destination,
-        budget: formData.budget,
-        duration: formData.duration,
-        interests: formData.interests,
-        travelStyle: formData.travelStyle,
-        startDate: formData.startDate || null,
-        endDate: computeEndDate(formData.startDate, formData.duration),
+        budget: p.budget,
+        duration: p.duration,
+        interests: p.interests,
+        travelStyle: p.travelStyle,
+        travellers: p.travellers,
+        startDate: p.startDate || null,
+        endDate: computeEndDate(p.startDate, p.duration),
         generatedItinerary: itinerary,
       });
+      setSavedTripId(data?.trip?._id || null);
       setSavedMessage("Trip saved to your collection.");
       setHasUnsavedItinerary(false);
     } catch (err) {
@@ -262,6 +329,7 @@ export default function TripPlannerPage() {
       duration: formData.duration,
       budget: formData.budget,
       travelStyle: formData.travelStyle,
+      travellers: formData.travellers,
       interests: formData.interests,
     }),
     [formData],
@@ -270,6 +338,9 @@ export default function TripPlannerPage() {
   const handleChatItineraryUpdate = (newItinerary) => {
     setItinerary(newItinerary);
     setSavedMessage("");
+    // The refined version isn't saved yet
+    setSavedTripId(null);
+    setHasUnsavedItinerary(true);
   };
 
   const handleChatSuggestDestination = (dest) => {
@@ -277,296 +348,382 @@ export default function TripPlannerPage() {
     setDestinationIssue(null);
   };
 
+  const busy = loading || validating;
+
+  // ---- Result pieces ----
+  const plan = planParams || formData;
+  const dayCount = itinerary?.days?.length || Number(plan.duration) || 1;
+  const placeName = itinerary ? itinerary.destination.split(",")[0].trim() : "";
+  const heroChips = itinerary
+    ? [
+        `${budgetLabel(plan.budget)} budget`,
+        `${paceLabel(plan.travelStyle)} pace`,
+        travellersLabel(plan.travellers),
+        ...plan.interests,
+      ].filter(Boolean)
+    : [];
+
+  const tabs = [
+    { id: "itinerary", label: "Itinerary", panelId: "planner-panel" },
+    { id: "timeline", label: "Timeline", panelId: "planner-panel" },
+    ...(itinerary?.packingList?.length > 0
+      ? [{ id: "packing", label: "Packing list", panelId: "planner-panel" }]
+      : []),
+  ];
+  const activeView = tabs.some((t) => t.id === view) ? view : "itinerary";
+
+  const saveCard = (
+    <div className="rounded-card bg-surface border border-line-soft p-4 sm:p-5">
+      <div className="flex flex-wrap gap-2">
+        {savedTripId ? (
+          <>
+            <Button as={Link} to={`/trips/${savedTripId}`} iconRight={ArrowRight} className="flex-1">
+              Open trip
+            </Button>
+            <Button as={Link} to="/trips" variant="secondary" className="flex-1">
+              My trips
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={handleSave} disabled={saving} icon={Save} className="flex-1">
+              {saving ? "Saving…" : "Save trip"}
+            </Button>
+            <Button as={Link} to="/trips" variant="secondary" className="flex-1">
+              My trips
+            </Button>
+          </>
+        )}
+      </div>
+      <p role="status" className="mt-3 text-[13px] leading-snug">
+        {savedMessage ? (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-teal-soft light:text-teal-deep">
+            <BookmarkCheck size={16} aria-hidden="true" />
+            {savedMessage}
+          </span>
+        ) : (
+          <span className="text-text-muted">
+            Not saved yet. Save it to edit the plan, share it and keep it.
+          </span>
+        )}
+      </p>
+    </div>
+  );
+
   return (
     <Layout>
-      {/* Page header */}
-      <section className="bg-gradient-to-b from-cream-200 to-cream-100 border-b border-cream-300">
-        <div className="w-full px-4 sm:px-8 lg:px-12 pt-8 pb-5">
-          <div className="max-w-7xl mx-auto">
-            <p className="text-xs font-semibold tracking-[0.16em] uppercase text-terracotta-600 mb-1">Trip planner</p>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink-900">
-              Tell us about the trip — <em className="italic text-forest-600">we'll handle the planning.</em>
-            </h1>
-          </div>
-        </div>
-      </section>
+      <div className="max-w-page mx-auto w-full px-4 sm:px-8 pt-8 sm:pt-10 pb-28">
+        {/* Page header */}
+        <header>
+          <h1 className="font-display text-[32px] sm:text-[40px] font-semibold leading-tight text-text">
+            Plan a trip
+          </h1>
+          <p className="mt-2 text-text-2 max-w-[62ch]">
+            Tell us where you're headed and how you like to travel. The AI drafts a day-by-day plan you can refine by chatting.
+          </p>
+        </header>
 
-      {/* Top form band — full-width, like the Explore hero search bar */}
-      <section className="bg-cream-100 border-b border-cream-300">
-        <div className="w-full px-4 sm:px-8 lg:px-12 py-5">
-          <div className="max-w-7xl mx-auto space-y-3">
-            {/* Row 1: destination, days, start date, style, generate */}
-            <div className="grid grid-cols-1 sm:grid-cols-[1.8fr_0.6fr_1fr_1fr_auto] gap-3 items-end">
+        {/* Form band. Not a Card: Card clips overflow, which would cut off the destination dropdown. */}
+        <form
+          aria-label="Trip details"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy) handleGenerate();
+          }}
+          className="mt-6 rounded-card bg-surface border border-line p-4 sm:p-6"
+        >
+          {/* Row 1: destination, days, start date, travelling as, generate */}
+          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.55fr)_minmax(0,1fr)_minmax(0,1.7fr)_auto] gap-3 lg:items-end">
+            <Field label="Destination" id="planner-destination" className="col-span-2 lg:col-span-1">
               <div className="relative">
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-ink-500 mb-1">Destination</label>
+                <MapPin
+                  size={18}
+                  aria-hidden="true"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 pointer-events-none text-coral"
+                />
                 <DestinationInput
+                  id="planner-destination"
                   value={formData.destination}
                   onChange={(v) => {
                     setFormData((p) => ({ ...p, destination: v }));
                     if (destinationIssue) setDestinationIssue(null);
                   }}
-                  placeholder="e.g. Tokyo, Paris, Bali"
+                  placeholder="Tokyo, Paris, Bali…"
+                  inputClassName={DESTINATION_INPUT}
                 />
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-ink-500 mb-1">Days</label>
-                <input
-                  type="number"
-                  name="duration"
-                  value={formData.duration}
-                  onChange={handleChange}
-                  min={1}
-                  max={30}
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-ink-500 mb-1">Start date <span className="text-ink-300 normal-case">(optional)</span></label>
-                <input
-                  type="date"
-                  name="startDate"
-                  value={formData.startDate}
-                  onChange={handleChange}
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-ink-500 mb-1">Travel style</label>
-                <select name="travelStyle" value={formData.travelStyle} onChange={handleChange} className="input-field">
-                  {STYLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </div>
-              <button
-                onClick={handleGenerate}
-                disabled={loading || validating}
-                className="btn-primary px-6 py-3 whitespace-nowrap h-[46px]"
-              >
-                {validating ? "Checking…" : loading ? "Generating…" : "Generate trip"}
-              </button>
+            </Field>
+            <Field label="Days" id="planner-days">
+              <Input
+                id="planner-days"
+                type="number"
+                name="duration"
+                value={formData.duration}
+                onChange={handleChange}
+                min={1}
+                max={30}
+              />
+            </Field>
+            <Field label="Start date (optional)" id="planner-start">
+              <Input
+                id="planner-start"
+                type="date"
+                name="startDate"
+                value={formData.startDate}
+                onChange={handleChange}
+              />
+            </Field>
+            <div className="col-span-2 lg:col-span-1">
+              <span aria-hidden="true" className={`${GROUP_LABEL} !mb-1.5`}>Travelling as</span>
+              <Segmented
+                label="Travelling as"
+                options={TRAVELLER_OPTIONS}
+                value={formData.travellers}
+                // Clicking the selected option again clears it (it's optional)
+                onChange={(v) => setField("travellers", formData.travellers === v ? "" : v)}
+              />
             </div>
+            <Button
+              type="submit"
+              size="lg"
+              shape="field"
+              icon={busy ? Loader2 : Sparkles}
+              disabled={busy}
+              className={`col-span-2 lg:col-span-1 ${busy ? "[&>svg]:animate-spin" : ""}`}
+            >
+              {validating ? "Checking…" : loading ? "Generating…" : "Generate trip"}
+            </Button>
+          </div>
 
-            {/* Row 2: budget chips + interest chips inline */}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500 mr-1">Budget</span>
-                {BUDGET_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setFormData((p) => ({ ...p, budget: opt.value }))}
-                    title={opt.helper}
-                    className={`px-3 py-1.5 rounded-full text-sm font-medium border transition ${
-                      formData.budget === opt.value
-                        ? "bg-forest-600 text-white border-forest-600"
-                        : "bg-white text-ink-700 border-cream-300 hover:border-forest-400"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-500 mr-1">Interests</span>
-                {INTERESTS.map((interest) => {
-                  const active = formData.interests.includes(interest);
+          {/* Row 2: budget, pace, interests */}
+          <div className="mt-5 pt-5 border-t border-line-soft flex flex-wrap gap-x-8 gap-y-5">
+            <div role="group" aria-labelledby="planner-budget-label">
+              <span id="planner-budget-label" className={GROUP_LABEL}>Budget</span>
+              <div className="flex flex-wrap gap-2">
+                {BUDGET_OPTIONS.map((opt) => {
+                  const selected = formData.budget === opt.value;
                   return (
-                    <button
-                      key={interest}
-                      type="button"
-                      onClick={() => toggleInterest(interest)}
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium border transition ${
-                        active
-                          ? "bg-blossom-500 text-white border-blossom-500"
-                          : "bg-white text-ink-700 border-cream-300 hover:border-blossom-300"
-                      }`}
+                    <Chip
+                      key={opt.value}
+                      variant="filter"
+                      selectedLook="tint"
+                      color={selected ? "amber" : undefined}
+                      selected={selected}
+                      onClick={() => setField("budget", opt.value)}
+                      title={opt.helper}
                     >
-                      {interest}
-                    </button>
+                      {opt.label}
+                    </Chip>
                   );
                 })}
               </div>
             </div>
 
-            {/* Destination validation feedback row */}
-            {destinationIssue && destinationIssue.type === "confirm" && (
-              <div className="p-3 bg-white border border-cream-300 rounded-xl text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-ink-800">
-                    Best match: <strong>{destinationIssue.best}</strong>.
-                  </span>
-                  <span className="text-ink-500 text-xs">Did you mean…</span>
-                  {destinationIssue.alternatives.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => acceptSuggestion(s)}
-                      className="text-xs bg-cream-100 border border-ink-300 hover:bg-cream-200 text-ink-700 px-2.5 py-1 rounded-full transition"
+            <div role="group" aria-labelledby="planner-pace-label">
+              <span id="planner-pace-label" className={GROUP_LABEL}>Pace</span>
+              <div className="flex flex-wrap gap-2">
+                {PACE_OPTIONS.map((opt) => {
+                  const selected = formData.travelStyle === opt.value;
+                  return (
+                    <Chip
+                      key={opt.value}
+                      variant="filter"
+                      selectedLook="tint"
+                      color={selected ? "sky" : undefined}
+                      selected={selected}
+                      onClick={() => setField("travelStyle", opt.value)}
                     >
-                      {s}
-                    </button>
-                  ))}
+                      {opt.label}
+                    </Chip>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div role="group" aria-labelledby="planner-interests-label">
+              <span id="planner-interests-label" className={GROUP_LABEL}>
+                Interests <span className="font-normal text-text-muted">(pick any)</span>
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {INTERESTS.map(({ value, color }) => (
+                  <Chip
+                    key={value}
+                    variant="filter"
+                    selectedLook="tint"
+                    color={color}
+                    selected={formData.interests.includes(value)}
+                    onClick={() => toggleInterest(value)}
+                  >
+                    {value}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Destination validation feedback */}
+          {destinationIssue && destinationIssue.type === "confirm" && (
+            <div className="mt-5 rounded-field bg-raised/60 border border-line p-4">
+              <p className="text-sm text-text">
+                Best match: <strong className="font-semibold">{destinationIssue.best}</strong>
+              </p>
+              <p className="mt-3 mb-2 text-[13px] text-text-muted">Or did you mean…</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {destinationIssue.alternatives.map((s) => (
+                  <button key={s} type="button" onClick={() => acceptSuggestion(s)} className={SUGGESTION_CHIP}>
+                    {s}
+                  </button>
+                ))}
+                <Button
+                  icon={Sparkles}
+                  className="sm:ml-auto"
+                  onClick={() => {
+                    const dest = destinationIssue.best;
+                    setDestinationIssue(null);
+                    generateOrConfirm(dest);
+                  }}
+                >
+                  Generate for {destinationIssue.best.split(",")[0]}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {destinationIssue && destinationIssue.type !== "confirm" && (
+            <div role="alert" className="mt-5 rounded-field bg-coral/[0.12] border border-coral/40 p-4">
+              <p className="text-sm font-semibold text-coral-soft light:text-coral-deep">
+                Hmm, I couldn't find "{formData.destination}".
+              </p>
+              {destinationIssue.suggestions?.length > 0 ? (
+                <>
+                  <p className="mt-1 mb-2 text-[13px] text-text-2">Did you mean…</p>
+                  <div className="flex flex-wrap gap-2">
+                    {destinationIssue.suggestions.map((s) => (
+                      <button key={s} type="button" onClick={() => acceptSuggestion(s)} className={SUGGESTION_CHIP}>
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="mt-1 text-[13px] text-text-2">
+                  Try a real city or country name, or{" "}
                   <button
                     type="button"
-                    onClick={() => {
-                      const dest = destinationIssue.best;
-                      setDestinationIssue(null);
-                      generateOrConfirm(dest);
-                    }}
-                    className="ml-auto btn-primary text-sm px-3 py-1.5"
+                    onClick={() => setChatOpen(true)}
+                    className="font-semibold underline underline-offset-2 text-text hover:text-amber-soft light:hover:text-amber-deep"
                   >
-                    Generate for {destinationIssue.best.split(',')[0]}
+                    ask the AI
                   </button>
-                </div>
-              </div>
-            )}
-
-            {destinationIssue && destinationIssue.type !== "confirm" && (
-              <div className="p-3 bg-coral-50 border border-coral-100 rounded-xl text-sm">
-                <p className="text-coral-700 font-medium">
-                  Hmm, I couldn't find "{formData.destination}".
+                  .
                 </p>
-                {destinationIssue.suggestions?.length > 0 ? (
-                  <>
-                    <p className="text-coral-700/80 text-xs mt-1 mb-2">Did you mean…</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {destinationIssue.suggestions.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => acceptSuggestion(s)}
-                          className="text-xs bg-white border border-coral-200 hover:bg-coral-100 text-coral-700 px-2.5 py-1 rounded-full transition"
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-coral-700/80 text-xs mt-1">
-                    Try a real city or country name, or{" "}
-                    <button onClick={() => setChatOpen(true)} className="underline font-medium">
-                      ask the assistant
-                    </button>
-                    .
-                  </p>
-                )}
-              </div>
-            )}
+              )}
+            </div>
+          )}
 
-            {error && <p className="text-coral-600 text-sm">{error}</p>}
-          </div>
-        </div>
-      </section>
+          {error && (
+            <p role="alert" className="mt-4 text-sm font-semibold text-coral-soft light:text-coral-deep">
+              {error}
+            </p>
+          )}
+        </form>
 
-      {/* Itinerary content area — full width, no side rails */}
-      <section className="w-full px-4 sm:px-8 lg:px-12 py-8">
-        <div className="max-w-4xl mx-auto space-y-6">
-          {!itinerary && !loading && (
-            <div className="card p-12 text-center">
-              <p className="text-5xl mb-3">🧭</p>
-              <h3 className="font-display text-xl font-bold text-ink-900 mb-1">Your itinerary will appear here</h3>
-              <p className="text-ink-500 text-sm">
-                Fill out the form above, or{" "}
-                <button onClick={() => setChatOpen(true)} className="text-forest-700 font-medium hover:underline">
-                  chat with the AI assistant
+        {/* Empty state */}
+        {!itinerary && !loading && (
+          <div className="mt-8 rounded-card border border-line overflow-hidden">
+            <div className="relative h-40 sm:h-56 lg:h-64">
+              <DuskScene />
+            </div>
+            <div className="bg-bg px-6 pt-2 pb-10 text-center">
+              <h2 className="font-display text-xl sm:text-2xl font-semibold text-text">
+                Your itinerary will appear here
+              </h2>
+              <p className="mt-2 text-sm text-text-2 max-w-[52ch] mx-auto">
+                Fill in the form above, or{" "}
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(true)}
+                  className="font-semibold text-amber-soft light:text-amber-deep underline-offset-2 hover:underline"
+                >
+                  ask the AI
                 </button>{" "}
                 to brainstorm a destination first.
               </p>
             </div>
-          )}
+          </div>
+        )}
 
-          {loading && (
-            <div className="card p-12 text-center">
-              <div className="animate-spin rounded-full h-10 w-10 border-2 border-forest-500 border-t-transparent mx-auto" />
-              <p className="mt-4 text-ink-600 text-sm">Crafting your trip…</p>
-            </div>
-          )}
+        {/* Loading */}
+        {loading && (
+          <div role="status" className="mt-8 rounded-card bg-surface border border-line-soft px-6 py-14 text-center">
+            <Loader2 size={32} aria-hidden="true" className="mx-auto animate-spin text-amber-soft light:text-amber-deep" />
+            <p className="mt-4 font-display text-xl font-semibold text-text">Drafting your trip…</p>
+            <p className="mt-1 text-sm text-text-muted">This can take up to half a minute.</p>
+          </div>
+        )}
 
-          {itinerary && (
-            <>
-              <div className="relative rounded-2xl p-6 text-white shadow-card overflow-hidden min-h-[180px]">
-                <SmartImage
-                  query={itinerary.destination}
-                  alt={itinerary.destination}
-                  size={1200}
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-br from-night/70 via-night/50 to-forest-900/65" />
-                <div className="relative">
-                  <h2 className="font-display text-2xl font-bold mb-1">{itinerary.destination}</h2>
-                  <p className="text-white/80 text-sm mb-3">
-                    {itinerary.duration} days · {itinerary.budget} budget · {itinerary.travelStyle} style
-                  </p>
-                  <p className="text-white/95 text-sm leading-relaxed">{itinerary.summary}</p>
-                </div>
-              </div>
+        {/* Result */}
+        {itinerary && !loading && (
+          <div className="mt-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 lg:gap-8 items-start">
+            <div className="min-w-0 space-y-6">
+              <ItineraryHero
+                destination={itinerary.destination}
+                title={`${dayCount} ${dayCount === 1 ? "day" : "days"} in ${placeName}`}
+                dates={formatDateRange(plan.startDate, dayCount)}
+                chips={heroChips}
+                summary={itinerary.summary}
+              />
 
-              {itinerary.tips?.length > 0 && (
-                <div className="card p-5 bg-terracotta-50 border-terracotta-100">
-                  <h3 className="font-semibold text-terracotta-700 mb-3">Travel tips</h3>
-                  <ul className="space-y-1.5">
-                    {itinerary.tips.map((tip, i) => (
-                      <li key={i} className="text-terracotta-700 text-sm flex gap-2">
-                        <span>•</span><span>{tip}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <div className="lg:hidden">{saveCard}</div>
 
-              <div className="space-y-4">
-                {itinerary.days?.map((day) => (
-                  <div key={day.day} className="card p-5">
-                    <div className="flex items-center gap-3 mb-4">
-                      <span className="bg-forest-600 text-white text-sm font-bold w-9 h-9 rounded-full flex items-center justify-center">
-                        {day.day}
-                      </span>
-                      <h3 className="font-display font-semibold text-ink-900">{day.theme}</h3>
-                    </div>
-                    <div className="space-y-3">
-                      {day.activities?.map((activity, i) => (
-                        <div key={i} className="flex gap-3 items-start">
-                          <span className="text-xs font-medium text-forest-700 bg-forest-50 px-2 py-1 rounded-lg w-20 text-center shrink-0 h-fit">
-                            {activity.time}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-ink-900">{activity.title}</p>
-                            <p className="text-sm text-ink-500">{activity.description}</p>
-                          </div>
-                          <SmartImage
-                            query={activity.imageQuery || `${activity.title} ${itinerary.destination}`}
-                            alt={activity.title}
-                            size={200}
-                            loading="lazy"
-                            className="w-20 h-14 object-cover rounded-lg border border-cream-200 bg-cream-100 shrink-0"
-                          />
-                        </div>
+              <div>
+                <Tabs tabs={tabs} value={activeView} onChange={setView} label="Itinerary views" />
+                <div
+                  role="tabpanel"
+                  id="planner-panel"
+                  aria-labelledby={`tab-${activeView}`}
+                  className="pt-6"
+                >
+                  {activeView === "itinerary" && (
+                    <div className="space-y-4">
+                      {itinerary.days?.map((day, i) => (
+                        <DayCard
+                          key={day.day ?? i}
+                          day={day}
+                          index={i}
+                          destination={itinerary.destination}
+                          defaultExpanded={i < 2}
+                        />
                       ))}
                     </div>
-                  </div>
-                ))}
+                  )}
+                  {activeView === "timeline" && <ItineraryTimeline days={itinerary.days || []} />}
+                  {activeView === "packing" && (
+                    <PackingList packingList={itinerary.packingList} storageKey="preview" />
+                  )}
+                </div>
               </div>
+            </div>
 
-              {itinerary.packingList?.length > 0 && (
-                <PackingList packingList={itinerary.packingList} storageKey="preview" />
-              )}
+            <aside aria-label="Trip extras" className="min-w-0 space-y-5">
+              <div className="hidden lg:block">{saveCard}</div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <button onClick={handleSave} disabled={saving} className="btn-accent px-6 py-3">
-                  {saving ? "Saving…" : "Save this trip"}
-                </button>
-                <button onClick={() => navigate('/trips')} className="btn-ghost px-4 py-2 text-sm">
-                  My trips →
-                </button>
-                {savedMessage && <p className="text-forest-700 text-sm font-medium">{savedMessage}</p>}
-              </div>
-            </>
-          )}
-        </div>
-      </section>
+              <section className="rounded-card bg-surface border border-line-soft overflow-hidden">
+                <h3 className="flex items-center gap-2 px-5 pt-4 pb-3 font-display text-lg font-semibold text-text">
+                  <MapPin size={18} aria-hidden="true" className="text-coral" />
+                  Map
+                </h3>
+                <MapView destination={itinerary.destination} itinerary={itinerary.days || []} height={300} />
+              </section>
 
-      {/* AI chat — single floating popup at all viewport sizes */}
+              <WeatherStrip city={itinerary.destination} />
+              <TravelTips tips={itinerary.tips || []} />
+            </aside>
+          </div>
+        )}
+      </div>
+
+      {/* AI chat: a single floating popup at all viewport sizes */}
       <PlannerChat
         open={chatOpen}
         onClose={() => setChatOpen(false)}
@@ -576,61 +733,50 @@ export default function TripPlannerPage() {
         formContext={formContext}
       />
 
-      {/* Discard-unsaved-itinerary modal */}
+      {/* Discard-unsaved-itinerary dialog */}
       {discardModal && (
         <div
-          className="fixed inset-0 z-[60] bg-night/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4"
           onClick={cancelDiscard}
         >
           <div
-            className="bg-white rounded-2xl shadow-card max-w-sm w-full p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="discard-title"
+            className="bg-surface border border-line rounded-[24px] shadow-float max-w-sm w-full p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-display font-bold text-lg text-ink-900 mb-2">
+            <h3 id="discard-title" className="font-display font-semibold text-xl text-text mb-2">
               Replace your current itinerary?
             </h3>
-            <p className="text-sm text-ink-600 mb-4">
+            <p className="text-sm text-text-2 mb-4">
               You have an unsaved itinerary. Generating a new one will replace it. Save it first if you want to keep it.
             </p>
 
-            <label className="flex items-center gap-2 text-sm text-ink-700 mb-5 cursor-pointer">
+            <label className="flex items-center gap-3 min-h-[44px] text-sm text-text-2 mb-4 cursor-pointer">
               <input
                 type="checkbox"
                 checked={dontShowAgain}
                 onChange={(e) => setDontShowAgain(e.target.checked)}
-                className="w-4 h-4 accent-forest-600"
+                className="w-[18px] h-[18px] accent-amber"
               />
               Don't ask me again
             </label>
 
-            <div className="flex justify-end gap-2">
-              <button onClick={cancelDiscard} className="btn-ghost text-sm">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={cancelDiscard} autoFocus>
                 Cancel
-              </button>
-              <button onClick={confirmDiscard} className="btn-primary text-sm px-4 py-2">
-                Replace itinerary
-              </button>
+              </Button>
+              <Button onClick={confirmDiscard}>Replace itinerary</Button>
             </div>
           </div>
         </div>
       )}
 
-      {/* "Ask the AI" pill — visible whenever the chat panel is collapsed */}
       {!chatOpen && (
-        <button
-          onClick={() => setChatOpen(true)}
-          className="fixed bottom-6 right-6 z-30 bg-forest-600 hover:bg-forest-700 text-white pl-3 pr-5 py-3 rounded-full shadow-card transition flex items-center gap-2 group"
-          aria-label="Open AI chat"
-        >
-          <span className="w-9 h-9 rounded-full bg-white/15 backdrop-blur flex items-center justify-center group-hover:scale-105 transition-transform">
-            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 15a4 4 0 0 1-4 4H7l-4 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
-            </svg>
-          </span>
-          <span className="font-semibold text-sm pr-1">
-            {itinerary ? "Refine with AI" : "Ask the AI"}
-          </span>
-        </button>
+        <AIPill onClick={() => setChatOpen(true)}>
+          {itinerary ? "Refine with AI" : "Ask the AI"}
+        </AIPill>
       )}
     </Layout>
   );

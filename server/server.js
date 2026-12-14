@@ -47,7 +47,16 @@ app.get("/api/test", (req, res) => {
   res.json({ message: "Server is running!" });
 });
 
-// Start server
-app.listen(PORT, () => {
+// Start server. Express 5 calls this callback with an error when listening
+// fails (e.g. the port is taken), so check it before claiming success.
+app.listen(PORT, (err) => {
+  if (err) {
+    const reason =
+      err.code === "EADDRINUSE"
+        ? `port ${PORT} is already in use (another server is probably still running)`
+        : err.message;
+    console.error(`❌ Server failed to start: ${reason}`);
+    process.exit(1);
+  }
   console.log(`✅ Server running on http://localhost:${PORT}`);
 });

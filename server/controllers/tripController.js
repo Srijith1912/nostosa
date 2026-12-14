@@ -7,6 +7,9 @@ const openai = new OpenAI({
 
 // Models — cheap one for low-stakes typo correction, stronger one for actual content generation.
 const SMART_MODEL = "gpt-4o";
+
+// "Travelling as" options from the planner; anything else is ignored.
+const TRAVELLERS = { solo: "Solo traveller", couple: "A couple", friends: "A group of friends", family: "A family (may include kids)" };
 const CHEAP_MODEL = "gpt-4o-mini";
 
 // @desc    Generate a trip itinerary using AI
@@ -14,7 +17,11 @@ const CHEAP_MODEL = "gpt-4o-mini";
 // @access  Private
 const generateTrip = async (req, res) => {
   try {
-    const { destination, budget, duration, interests, travelStyle } = req.body;
+    const { destination, budget, duration, interests, travelStyle, travellers } = req.body;
+    const travellersLine = TRAVELLERS[travellers]
+      ? `
+Travelling as: ${TRAVELLERS[travellers]}. Suit activities, pacing, dining and stays to who is going.`
+      : "";
 
     if (!destination || !budget || !duration) {
       return res.status(400).json({
@@ -29,7 +36,7 @@ Destination: ${destination}
 Trip Duration: ${duration} days
 Budget Level: ${budget} (options: budget, moderate, luxury)
 Interests: ${interests?.join(", ") || "general sightseeing"}
-Travel Style: ${travelStyle || "balanced"}
+Travel Style: ${travelStyle || "balanced"}${travellersLine}
 
 Return ONLY a valid JSON object in exactly this format, no extra text, no markdown:
 {
@@ -240,6 +247,7 @@ const saveTrip = async (req, res) => {
       duration,
       interests,
       travelStyle,
+      travellers,
       startDate,
       endDate,
       generatedItinerary,
@@ -253,6 +261,7 @@ const saveTrip = async (req, res) => {
       duration,
       interests: interests || [],
       travelStyle: travelStyle || "balanced",
+      travellers: ["solo", "couple", "friends", "family"].includes(travellers) ? travellers : "",
       startDate: startDate || null,
       endDate: endDate || null,
       generatedItinerary,

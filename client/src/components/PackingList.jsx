@@ -1,25 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Backpack, Plus, X } from 'lucide-react';
+import { Button } from './ui';
 
 function ChecklistRow({ text, isChecked, onToggle, onRemove }) {
   return (
-    <li className="flex items-center gap-2.5 group">
-      <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+    <li className="flex items-center gap-2 group min-h-[40px]">
+      <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0 py-1.5">
         <input
           type="checkbox"
           checked={isChecked}
           onChange={onToggle}
-          className="w-4 h-4 accent-forest-600 shrink-0"
+          className="w-[18px] h-[18px] accent-amber shrink-0"
         />
-        <span className={`text-sm transition ${isChecked ? 'text-ink-400 line-through' : 'text-ink-700 group-hover:text-ink-900'}`}>
+        <span className={`text-sm transition ${isChecked ? 'text-text-muted line-through' : 'text-text-2 group-hover:text-text'}`}>
           {text}
         </span>
       </label>
       <button
+        type="button"
         onClick={onRemove}
-        title="Remove item"
-        className="text-ink-300 hover:text-coral-600 transition opacity-0 group-hover:opacity-100 shrink-0"
+        aria-label={`Remove ${text}`}
+        className="w-9 h-9 rounded-full flex items-center justify-center text-text-muted hover:text-coral-soft light:hover:text-coral-deep hover:bg-raised transition sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 shrink-0"
       >
-        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        <X size={16} aria-hidden="true" />
       </button>
     </li>
   );
@@ -98,24 +101,34 @@ export default function PackingList({ packingList, storageKey }) {
   };
 
   return (
-    <div className="card p-6">
-      <div className="flex items-center justify-between mb-1">
-        <h2 className="font-display text-lg font-bold text-ink-900">🎒 Packing list</h2>
-        <span className="text-xs text-ink-500">{doneCount}/{total} packed</span>
+    <section className="rounded-card bg-surface border border-line-soft p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-text">
+          <Backpack size={18} aria-hidden="true" className="text-teal-soft light:text-teal-deep" />
+          Packing list
+        </h3>
+        <span className="text-[13px] font-semibold text-text-2">{doneCount}/{total} packed</span>
       </div>
-      <p className="text-xs text-ink-500 mb-4">
-        These are AI suggestions to get you started — check them off, remove what you don't need, and add your own below.
+      <p className="mt-1 text-[13px] text-text-muted">
+        AI suggestions to get you started. Tick them off, remove what you don't need, and add your own.
       </p>
 
-      <div className="h-1.5 bg-cream-200 rounded-full overflow-hidden mb-5">
-        <div className="h-full bg-forest-500 transition-all" style={{ width: `${progress}%` }} />
+      <div
+        className="mt-4 mb-5 h-1.5 bg-raised rounded-full overflow-hidden"
+        role="progressbar"
+        aria-label="Packed"
+        aria-valuenow={progress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div className="h-full bg-teal transition-all duration-500" style={{ width: `${progress}%` }} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
         {categories.map((cat) => (
           <div key={cat.category}>
-            <p className="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-2">{cat.category}</p>
-            <ul className="space-y-1.5">
+            <p className="text-[13px] uppercase tracking-[0.12em] font-semibold text-text-muted mb-1">{cat.category}</p>
+            <ul>
               {cat.items.map((x) => (
                 <ChecklistRow
                   key={x.id}
@@ -131,10 +144,10 @@ export default function PackingList({ packingList, storageKey }) {
 
         {/* Your own items */}
         <div className="sm:col-span-2">
-          <p className="text-xs uppercase tracking-wider text-terracotta-500 font-semibold mb-2">Your items</p>
-          <ul className="space-y-1.5 mb-3">
+          <p className="text-[13px] uppercase tracking-[0.12em] font-semibold text-amber-soft light:text-amber-deep mb-1">Your items</p>
+          <ul className="mb-3">
             {customItems.length === 0 && (
-              <li className="text-sm text-ink-400">Nothing added yet — throw in chargers, meds, that one lucky hat…</li>
+              <li className="text-sm text-text-muted py-1.5">Nothing added yet. Chargers, meds, that one lucky hat…</li>
             )}
             {customItems.map((ci) => {
               const id = `${storageKey}::custom::${ci.id}`;
@@ -156,19 +169,16 @@ export default function PackingList({ packingList, storageKey }) {
               onChange={(e) => setNewItem(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') addItem(); }}
               placeholder="Add an item…"
+              aria-label="Add a packing item"
               maxLength={80}
-              className="flex-1 border border-cream-300 rounded-lg px-3 py-1.5 text-sm text-ink-900 placeholder-ink-400 focus:outline-none focus:ring-2 focus:ring-forest-500"
+              className="flex-1 min-w-0 h-11 rounded-field bg-bg border border-line px-4 text-sm text-text placeholder:text-text-muted transition focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
             />
-            <button
-              onClick={addItem}
-              disabled={!newItem.trim()}
-              className="btn-secondary text-sm px-4 py-1.5 disabled:opacity-50"
-            >
+            <Button variant="secondary" shape="field" icon={Plus} onClick={addItem} disabled={!newItem.trim()}>
               Add
-            </button>
+            </Button>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

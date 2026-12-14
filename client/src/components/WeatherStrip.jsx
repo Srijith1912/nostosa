@@ -1,63 +1,95 @@
 import { useEffect, useState } from 'react';
+import {
+  Cloud,
+  CloudDrizzle,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  CloudSun,
+  Snowflake,
+  Sun,
+  Thermometer,
+  Tornado,
+} from 'lucide-react';
 import { getWeather } from '../services/weatherService';
 
+// OpenWeather's "main" condition → icon and its label colour class
 const ICON = {
-  Clear: '☀️', Clouds: '☁️', Rain: '🌧️', Drizzle: '🌦️',
-  Thunderstorm: '⛈️', Snow: '❄️', Mist: '🌫️', Fog: '🌫️',
-  Haze: '🌫️', Smoke: '🌫️', Dust: '🌫️', Sand: '🌫️', Tornado: '🌪️',
+  Clear: [Sun, 'text-amber-soft light:text-amber-deep'],
+  Clouds: [Cloud, 'text-sky-soft light:text-sky-deep'],
+  Rain: [CloudRain, 'text-sky-soft light:text-sky-deep'],
+  Drizzle: [CloudDrizzle, 'text-sky-soft light:text-sky-deep'],
+  Thunderstorm: [CloudLightning, 'text-violet-soft light:text-violet-deep'],
+  Snow: [Snowflake, 'text-sky-soft light:text-sky-deep'],
+  Mist: [CloudFog, 'text-text-muted'],
+  Fog: [CloudFog, 'text-text-muted'],
+  Haze: [CloudSun, 'text-amber-soft light:text-amber-deep'],
+  Smoke: [CloudFog, 'text-text-muted'],
+  Dust: [CloudFog, 'text-text-muted'],
+  Sand: [CloudFog, 'text-text-muted'],
+  Tornado: [Tornado, 'text-violet-soft light:text-violet-deep'],
 };
 
-const dayLabel = (dateStr) => {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-};
+const weekday = (dateStr) =>
+  new Date(dateStr + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' });
 
+// 5-day forecast card. Hides itself when the weather API isn't configured or
+// returns nothing, so pages can drop it in unconditionally.
 export default function WeatherStrip({ city }) {
-  const [state, setState] = useState({ loading: true, data: null });
+  // Keyed by city: while the stored city differs from the prop, we're loading
+  const [result, setResult] = useState({ city: null, data: null });
+  const loading = Boolean(city) && result.city !== city;
 
   useEffect(() => {
+    if (!city) return undefined;
     let active = true;
-    if (!city) return;
-    setState({ loading: true, data: null });
     getWeather(city)
-      .then((data) => { if (active) setState({ loading: false, data }); })
-      .catch(() => { if (active) setState({ loading: false, data: null }); });
-    return () => { active = false; };
+      .then((data) => active && setResult({ city, data }))
+      .catch(() => active && setResult({ city, data: null }));
+    return () => {
+      active = false;
+    };
   }, [city]);
 
-  const { loading, data } = state;
-
-  // Hide entirely when the API key isn't configured or nothing came back.
   if (loading) {
     return (
-      <div className="card p-6">
-        <div className="h-4 w-40 bg-cream-200 rounded animate-pulse mb-4" />
-        <div className="flex gap-3">
-          {[...Array(5)].map((_, i) => <div key={i} className="h-24 flex-1 bg-cream-100 rounded-xl animate-pulse" />)}
+      <section className="rounded-card bg-surface border border-line-soft p-5" aria-busy="true">
+        <div className="h-5 w-24 bg-raised rounded animate-pulse mb-4" />
+        <div className="grid grid-cols-5 gap-2">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="h-[92px] bg-raised rounded-xl animate-pulse" />
+          ))}
         </div>
-      </div>
+      </section>
     );
   }
-  if (!data || data.available === false || !data.forecast || data.forecast.length === 0) {
-    return null;
-  }
+
+  const data = result.data;
+  if (!city || !data || data.available === false || !data.forecast?.length) return null;
 
   return (
-    <div className="card p-6">
-      <div className="flex items-baseline justify-between mb-4">
-        <h2 className="font-display text-lg font-bold text-ink-900">🌤 Weather</h2>
-        <span className="text-xs text-ink-400">Next 5 days · {data.city}</span>
+    <section className="rounded-card bg-surface border border-line-soft p-5">
+      <div className="flex items-baseline justify-between gap-3 mb-4">
+        <h3 className="font-display text-lg font-semibold text-text">Weather</h3>
+        <span className="text-[13px] text-text-muted truncate">Next 5 days · {data.city}</span>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {data.forecast.map((d) => (
-          <div key={d.date} className="bg-cream-50 border border-cream-200 rounded-xl p-3 text-center">
-            <p className="text-[11px] text-ink-500 font-medium mb-1">{dayLabel(d.date)}</p>
-            <p className="text-3xl leading-none mb-1">{ICON[d.main] || '🌡️'}</p>
-            <p className="text-sm font-bold text-ink-900">{d.tempMax}°<span className="text-ink-400 font-normal"> / {d.tempMin}°</span></p>
-            <p className="text-[10px] text-ink-500 capitalize truncate mt-0.5">{d.description}</p>
-          </div>
-        ))}
-      </div>
-    </div>
+      <ul className="grid grid-cols-5 gap-2">
+        {data.forecast.slice(0, 5).map((d) => {
+          const [Icon, tone] = ICON[d.main] || [Thermometer, 'text-text-muted'];
+          return (
+            <li
+              key={d.date}
+              title={`${new Date(d.date + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" })}: ${d.description}`}
+              className="rounded-xl bg-raised/60 px-1 py-2.5 text-center flex flex-col items-center gap-1"
+            >
+              <span className="text-[13px] font-semibold text-text-2 leading-none">{weekday(d.date)}</span>
+              <Icon size={22} aria-label={d.description} className={`my-1 ${tone}`} />
+              <span className="text-sm font-bold text-text leading-none">{d.tempMax}°</span>
+              <span className="text-[13px] text-text-muted leading-none">{d.tempMin}°</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
