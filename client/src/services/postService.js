@@ -9,10 +9,11 @@ const getAuthHeader = () => {
   return { Authorization: `Bearer ${token}` };
 };
 
-export const createPost = async (caption, destinationTag, imageUrl = "") => {
+// post: { caption, destinationTag, images: [url], tripId }
+export const createPost = async (post) => {
   const { data } = await axios.post(
     BASE,
-    { caption, destinationTag, imageUrl },
+    post,
     { headers: getAuthHeader() },
   );
   return data.post;
@@ -34,10 +35,11 @@ export const getPostsByUser = async (userId, { archived = false } = {}) => {
   return data.posts;
 };
 
-export const editPost = async (postId, { caption, imageUrl, destinationTag }) => {
+// Only the fields you pass change. tripId: null takes the trip off.
+export const editPost = async (postId, updates) => {
   const { data } = await axios.patch(
     `${BASE}/${postId}`,
-    { caption, imageUrl, destinationTag },
+    updates,
     { headers: getAuthHeader() },
   );
   return data.post;

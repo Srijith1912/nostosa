@@ -42,7 +42,8 @@ export default function DestinationInput({
       lastFetchedFor.current = q;
       setSuggestions(results);
       setHighlight(-1);
-      if (results.length > 0) setOpen(true);
+      // Not if they've moved on to another field meanwhile
+      if (results.length > 0 && wrapperRef.current?.contains(document.activeElement)) setOpen(true);
     }, 220);
     return () => {
       current = false;
@@ -92,6 +93,7 @@ export default function DestinationInput({
       e.preventDefault();
       handleSelect(suggestions[highlight]);
     } else if (e.key === "Escape") {
+      e.preventDefault(); // closes the list only, not a dialog around it
       setOpen(false);
     }
   };
@@ -107,6 +109,7 @@ export default function DestinationInput({
             value={value}
             onChange={handleInput}
             onFocus={() => suggestions.length > 0 && setOpen(true)}
+            onBlur={() => setOpen(false)} // picking an option keeps the focus here
             onKeyDown={handleKey}
             placeholder={placeholder}
             aria-label={ariaLabel}
@@ -126,6 +129,7 @@ export default function DestinationInput({
           value={value}
           onChange={handleInput}
           onFocus={() => suggestions.length > 0 && setOpen(true)}
+          onBlur={() => setOpen(false)} // picking an option keeps the focus here
           onKeyDown={handleKey}
           placeholder={placeholder}
           aria-label={ariaLabel}

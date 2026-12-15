@@ -39,6 +39,14 @@ export const getFollowing = async (userId) => {
   return data.users;
 };
 
+// [{ id, name, profilePicture, sharedInterests }], people you don't follow yet
+export const getSuggestedUsers = async () => {
+  const { data } = await axios.get(`${BASE}/me/suggested`, {
+    headers: getAuthHeader(),
+  });
+  return data.users;
+};
+
 export const getFollowingFeed = async () => {
   const { data } = await axios.get(`${BASE}/me/feed`, {
     headers: getAuthHeader(),

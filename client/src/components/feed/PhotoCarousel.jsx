@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
+const ARROW =
+  "absolute top-1/2 -translate-y-1/2 w-11 h-11 hidden sm:inline-flex items-center justify-center text-[#1A1F33] " +
+  "opacity-0 group-hover/photos:opacity-100 focus-visible:opacity-100 transition";
+const ARROW_DISC = "w-9 h-9 rounded-full bg-[#F4EFE6]/90 shadow-float inline-flex items-center justify-center";
+
+// A post's photos, one at a time: swipe (or scroll sideways) on touch, arrows
+// on hover with a mouse, and dots to show where you are.
+//
+// onOpen(index): makes each photo a button (the feed card opens the post)
+// contain:       show the whole photo over a blurred copy of itself, instead of
+//                cropping it to fill the frame (the open post)
+// start:         the photo to begin on
+export default function PhotoCarousel({ photos, label, onOpen, contain = false, start = 0, className = "" }) {
+  const track = useRef(null);
+  const [index, setIndex] = useState(start);
+  const [broken, setBroken] = useState([]);
+  const shown = photos.filter((src) => !broken.includes(src));
+  const many = shown.length > 1;
+  const current = Math.min(index, shown.length - 1);
+
+  // Begin on the photo that was clicked, without a visible slide
+  useEffect(() => {
+    if (start > 0) track.current.scrollLeft = start * track.current.clientWidth;
+  }, [start]);
+
+  if (shown.length === 0) return null;
+
+  const go = (to) =>
+    track.current?.scrollTo({ left: to * track.current.clientWidth, behavior: "smooth" });
+  const onScroll = (e) => {
+    const el = e.currentTarget;
+    if (el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth));
+  };
+  const drop = (src) => setBroken((b) => (b.includes(src) ? b : [...b, src]));
+
+  const photo = (src, i) => {
+    const alt = many ? `${label}, photo ${i + 1} of ${shown.length}` : label;
+    return contain ? (
+      <>
+        <img src={src} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-150 blur-2xl brightness-50" />
+        <img src={src} alt={alt} onError={() => drop(src)} className="relative w-full h-full object-contain" />
+      </>
+    ) : (
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onError={() => drop(src)}
+        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/photos:scale-[1.03]"
+      />
+    );
+  };
+
+  return (
+    <div role="group" aria-label={many ? `${shown.length} photos` : undefined} className={`group/photos relative overflow-hidden bg-raised ${className}`}>
+      <div
+        ref={track}
+        onScroll={onScroll}
+        className="flex w-full h-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {shown.map((src, i) =>
+          onOpen ? (
+            <button
+              key={src}
+              type="button"
+              onClick={() => onOpen(i)}
+              tabIndex={i === current ? 0 : -1}
+              className="relative block w-full h-full shrink-0 snap-center snap-always overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent"
+            >
+              {photo(src, i)}
+            </button>
+          ) : (
+            <div key={src} className="relative w-full h-full shrink-0 snap-center snap-always overflow-hidden">
+              {photo(src, i)}
+            </div>
+          ),
+        )}
+      </div>
+
+      {many && (
+        <>
+          {current > 0 && (
+            <button type="button" aria-label="Previous photo" onClick={() => go(current - 1)} className={`${ARROW} left-2`}>
+              <span className={ARROW_DISC}>
+                <ChevronLeft size={20} strokeWidth={2.5} aria-hidden="true" />
+              </span>
+            </button>
+          )}
+          {current < shown.length - 1 && (
+            <button type="button" aria-label="Next photo" onClick={() => go(current + 1)} className={`${ARROW} right-2`}>
+              <span className={ARROW_DISC}>
+                <ChevronRight size={20} strokeWidth={2.5} aria-hidden="true" />
+              </span>
+            </button>
+          )}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-3 rounded-full bg-[#1A1F33]/75 px-2.5 py-1 text-[13px] font-semibold text-[#FFFFFF]"
+          >
+            {current + 1}/{shown.length}
+          </span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 rounded-full bg-[#1A1F33]/55 px-2 py-1.5"
+          >
+            {shown.map((src, i) => (
+              <span
+                key={src}
+                className={`h-1.5 rounded-full transition-all ${i === current ? "w-4 bg-[#F4A85C]" : "w-1.5 bg-[#FFFFFF]/70"}`}
+              />
+            ))}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}

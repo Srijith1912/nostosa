@@ -6,11 +6,13 @@ const {
   getFollowers,
   getFollowing,
   getFollowingFeed,
+  getSuggestedUsers,
 } = require("../controllers/userController");
 const protect = require("../middleware/authMiddleware");
 
 // Static path before "/:id" so "me" isn't treated as a user id.
 router.get("/me/feed", protect, getFollowingFeed);
+router.get("/me/suggested", protect, getSuggestedUsers);
 
 router.get("/:id", protect, getUserProfile);
 router.post("/:id/follow", protect, toggleFollow);

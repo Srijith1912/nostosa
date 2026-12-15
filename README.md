@@ -29,6 +29,7 @@ An AI-powered travel planning web app where users generate personalized itinerar
 - **Voyagers (follow / unfollow)** — Own vocabulary instead of the usual "followers/following": your **Voyagers** follow you, and **Voyagers you follow** power a dedicated feed tab. Counts open list modals.
 - **Bookmarks** — Save any post and revisit it from the **Saved** tab on your profile.
 - **Recency-weighted Trending** — Ranks by likes + comments decayed by post age, so fresh popular posts surface.
+- **Photos and trips in posts** — Up to 10 photos per post, one at a time with swipe or arrows, and an optional saved trip shown as a preview that opens its read-only page.
 - **Shareable posts** — The Share button copies a link that opens the feed and scrolls to (and highlights) that exact post.
 - **Image uploads** — Drag-and-drop uploads for posts and profile pictures via Cloudinary, with paste-a-URL as a fallback.
 
@@ -226,9 +227,9 @@ nostosa/
 ### Posts
 | Method | Endpoint | Description | Auth |
 | --- | --- | --- | --- |
-| POST · GET | `/api/posts` | Create / list posts (archived excluded) | Yes |
+| POST · GET | `/api/posts` | Create (caption, place, up to 10 photos, one of your trips) / list posts (archived excluded) | Yes |
 | GET | `/api/posts/user/:userId` | Posts by a user · `?archived=true` for your own archive | Yes |
-| PATCH | `/api/posts/:id` | Edit own post (caption / image / tag) | Yes |
+| PATCH | `/api/posts/:id` | Edit own post (caption / photos / place / trip) | Yes |
 | DELETE | `/api/posts/:id` | Delete own post (permanent) | Yes |
 | POST | `/api/posts/:id/archive` | Toggle archive on own post | Yes |
 | POST | `/api/posts/:id/like` | Toggle like | Yes |
@@ -245,6 +246,7 @@ nostosa/
 | POST | `/api/users/:id/follow` | Toggle follow | Yes |
 | GET | `/api/users/:id/followers` · `/following` | Follower / following lists | Yes |
 | GET | `/api/users/me/feed` | Posts from people you follow | Yes |
+| GET | `/api/users/me/suggested` | Up to 3 people to follow: shared interests first, then recent posters | Yes |
 
 ### Explore / Weather / Photos / Map
 | Method | Endpoint | Description | Auth |

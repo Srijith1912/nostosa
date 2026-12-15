@@ -1,520 +1,330 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../contexts/useAuth';
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Plus } from "lucide-react";
+import { useAuth } from "../contexts/useAuth";
+import Layout from "../components/Layout";
+import PostCard from "../components/PostCard";
+import Composer from "../components/feed/Composer";
+import { MiniProfile, SuggestedVoyagers, TipCard, TrendingPlaces } from "../components/feed/FeedRails";
+import { Button, Card, Tabs, labelClasses } from "../components/ui";
 import {
-  createPost,
-  getPosts,
-  likePost,
-  toggleSavePost,
-  editPost,
-  deletePost,
-  toggleArchivePost,
-} from '../services/postService';
-import { getFollowingFeed } from '../services/userService';
-import { getDestinations } from '../services/exploreService';
-import Layout from '../components/Layout';
-import Avatar from '../components/Avatar';
-import PostCard from '../components/PostCard';
-import ImageUpload from '../components/ImageUpload';
-import { pickOne, FEED_HEADLINES, FEED_SUBTITLES, COMPOSER_PROMPTS, fillName } from '../utils/copy';
+  createPost, deletePost, editPost, getPosts, getSavedPosts, likePost, toggleArchivePost, toggleSavePost,
+} from "../services/postService";
+import { getFollowingFeed, getSuggestedUsers, toggleFollow } from "../services/userService";
+import { getDestinations, getTrending } from "../services/exploreService";
+import { getTripSummaries } from "../services/tripService";
+import { COMPOSER_PROMPTS, FEED_HEADLINES, FEED_SUBTITLES, fillName, pickOne, tipOfTheDay } from "../utils/copy";
+import { toggleId } from "../utils/posts";
 
-const isProbablyImageUrl = (url) =>
-  /^https?:\/\//i.test(url) &&
-  (/\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i.test(url) ||
-    /(unsplash|imgur|i\.ibb\.co|ibb\.co|postimg|flickr|staticflickr|cloudinary|googleusercontent|pexels|pixabay|images\.|cdn\.|media\.)/i.test(url));
-
-const IMAGE_URL_HINT =
-  "That doesn't look like a direct image link. Make sure the URL ends in .jpg, .png, .gif, or .webp — on imgbb, right-click the image and pick 'Copy image address'.";
-
-const FILTER_TABS = [
-  { id: 'latest', label: 'Latest', icon: '✨' },
-  { id: 'trending', label: 'Trending', icon: '🔥' },
-  { id: 'following', label: 'Voyagers you follow', icon: '👥' },
+const TABS = [
+  { id: "latest", label: "Latest", color: "amber" },
+  { id: "trending", label: "Trending", color: "coral" },
+  { id: "following", label: "Voyagers you follow", color: "blossom" },
+  { id: "saved", label: "Saved", color: "sky" },
 ];
 
-const TRAVEL_TIPS = [
-  "Book your flights on Tuesdays — historically the cheapest day.",
-  "Always carry a small power bank when sightseeing all day.",
-  "Download offline maps for the city you're visiting.",
-  "Learn 3 phrases in the local language — locals will love you.",
-  "Pack one extra outfit you don't plan to wear. Trust me.",
-];
+// Recency-weighted engagement: likes and comments, decayed by post age, so
+// fresh popular posts outrank old all-time winners.
+const trendingScore = (p) => {
+  const ageHours = (Date.now() - new Date(p.createdAt).getTime()) / 3.6e6;
+  const engagement = (p.likes?.length || 0) + (p.comments?.length || 0) * 1.5 + 1;
+  return engagement / Math.pow(ageHours + 2, 0.6);
+};
+
+const EMPTY = {
+  latest: ["It's quiet here", "Be the first to share a travel moment."],
+  trending: ["It's quiet here", "Be the first to share a travel moment."],
+  following: ["Nothing here yet", "Follow a few Voyagers and their posts show up here."],
+  saved: ["Nothing saved yet", "Tap the bookmark on a post to keep it here."],
+};
+
+function Skeleton() {
+  return (
+    <div role="status" aria-label="Loading posts" className="space-y-5">
+      {[0, 1].map((i) => (
+        <Card key={i} className="animate-pulse motion-reduce:animate-none">
+          <div className="p-5 flex items-center gap-3">
+            <div className="w-11 h-11 rounded-full bg-raised" />
+            <div className="space-y-2">
+              <div className="h-3.5 w-32 rounded-full bg-raised" />
+              <div className="h-3 w-20 rounded-full bg-raised" />
+            </div>
+          </div>
+          <div className="mx-5 mb-4 h-4 w-3/4 rounded-full bg-raised" />
+          <div className="aspect-[16/10] bg-raised" />
+          <div className="h-16" />
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function Message({ title, body, action }) {
+  return (
+    <Card className="p-8 sm:p-10 text-center">
+      <h2 className="font-display text-xl font-semibold text-text">{title}</h2>
+      <p className="mt-1 mb-5 text-text-muted">{body}</p>
+      {action}
+    </Card>
+  );
+}
 
 export default function FeedPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
-  const [highlightId, setHighlightId] = useState(null);
 
-  const [posts, setPosts] = useState([]);
-  const [followingPosts, setFollowingPosts] = useState([]);
-  const [followingLoaded, setFollowingLoaded] = useState(false);
+  const [tab, setTab] = useState("latest");
+  // Posts per source. null = not loaded yet, "error" = couldn't load.
+  // Latest and Trending are the same list in a different order.
+  const [lists, setLists] = useState({ all: null, following: null, saved: null });
   const [savedIds, setSavedIds] = useState(() => new Set(user?.savedPosts || []));
-  const [trendingDests, setTrendingDests] = useState([]);
-  const [composerExpanded, setComposerExpanded] = useState(false);
-  const [caption, setCaption] = useState('');
-  const [destinationTag, setDestinationTag] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [loadingFeed, setLoadingFeed] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [postError, setPostError] = useState('');
-  const [tab, setTab] = useState('latest');
+  const [highlightId, setHighlightId] = useState(null);
+  const [places, setPlaces] = useState([]);
+  const [people, setPeople] = useState([]);
+  const [followed, setFollowed] = useState(new Set());
+  const [tripCount, setTripCount] = useState(null);
 
-  const dailyTip = useMemo(() => TRAVEL_TIPS[Math.floor(Date.now() / 86400000) % TRAVEL_TIPS.length], []);
+  // A new line each visit
+  const copy = useMemo(() => {
+    const headline = pickOne(FEED_HEADLINES);
+    return { headline: headline.before + headline.accent, subtitle: pickOne(FEED_SUBTITLES), prompt: pickOne(COMPOSER_PROMPTS) };
+  }, []);
+  const [tip] = useState(tipOfTheDay);
 
-  // Rotating editorial copy — new flavor every visit.
-  const headline = useMemo(() => pickOne(FEED_HEADLINES), []);
-  const subtitle = useMemo(() => pickOne(FEED_SUBTITLES), []);
-  const composerPrompt = useMemo(
-    () => fillName(pickOne(COMPOSER_PROMPTS), user?.name?.split(' ')[0]),
-    [user?.name],
-  );
-
-  useEffect(() => {
-    fetchPosts();
-    getDestinations().then((d) => setTrendingDests((d || []).slice(0, 5))).catch(() => {});
+  const load = useCallback((source) => {
+    const request = { all: getPosts, following: getFollowingFeed, saved: getSavedPosts }[source];
+    return request()
+      .then((posts) => {
+        setLists((l) => ({ ...l, [source]: posts || [] }));
+        if (source === "saved") setSavedIds(new Set((posts || []).map((p) => p._id)));
+      })
+      // Keep what's already on screen if only a refresh failed
+      .catch(() => setLists((l) => ({ ...l, [source]: Array.isArray(l[source]) ? l[source] : "error" })));
   }, []);
 
-  // Lazy-load the following feed the first time that tab is opened.
   useEffect(() => {
-    if (tab === 'following' && !followingLoaded) {
-      getFollowingFeed()
-        .then((p) => setFollowingPosts(p || []))
-        .catch(() => setFollowingPosts([]))
-        .finally(() => setFollowingLoaded(true));
-    }
-  }, [tab, followingLoaded]);
+    load("all");
+    load("saved"); // also tells the bookmarks which posts are saved
+    getTripSummaries().then((t) => setTripCount(t.length)).catch(() => {});
+    getSuggestedUsers().then((u) => setPeople(u || [])).catch(() => {});
+    getTrending()
+      .then((d) => (d.destinations?.length ? d.destinations : getDestinations()))
+      .catch(() => getDestinations()) // the curated list, if the weekly picks aren't there
+      .then((d) => setPlaces((d || []).slice(0, 4)))
+      .catch(() => {});
+  }, [load]);
 
-  const fetchPosts = async () => {
-    try {
-      setLoadingFeed(true);
-      const data = await getPosts();
-      setPosts(data);
-    } catch {
-      setError('Failed to load posts.');
-    } finally {
-      setLoadingFeed(false);
-    }
+  const openTab = (id) => {
+    setTab(id);
+    // These change as you follow and save, so refresh them on each visit
+    if (id === "following" || id === "saved") load(id);
   };
 
-  // When arriving via a shared link (/feed#<postId>), jump to that post and flash it.
+  // A shared link (/feed#<postId>) jumps to that post and flashes it
+  const ready = Array.isArray(lists.all);
   useEffect(() => {
-    if (loadingFeed) return;
-    const id = location.hash?.replace('#', '');
-    if (!id) return;
-    // Shared posts live in the "Latest" list.
-    if (tab !== 'latest') setTab('latest');
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setHighlightId(id);
-    const t = setTimeout(() => setHighlightId(null), 2600);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingFeed, posts, location.hash]);
+    const id = location.hash.slice(1);
+    if (!ready || !id) return undefined;
+    const timers = [
+      setTimeout(() => {
+        setTab("latest");
+        setHighlightId(id);
+      }, 0),
+      setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80),
+      setTimeout(() => setHighlightId(null), 3000),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, [ready, location.hash]);
 
-  const visiblePosts = useMemo(() => {
-    if (tab === 'trending') {
-      // Recency-weighted engagement: likes + comments, decayed by post age so
-      // fresh popular posts outrank stale all-time winners (HN-style gravity).
-      const score = (p) => {
-        const ageHours = (Date.now() - new Date(p.createdAt).getTime()) / 3.6e6;
-        const engagement = (p.likes?.length || 0) + (p.comments?.length || 0) * 1.5 + 1;
-        return engagement / Math.pow(ageHours + 2, 0.6);
-      };
-      return [...posts].sort((a, b) => score(b) - score(a));
-    }
-    if (tab === 'following') {
-      return followingPosts;
-    }
-    return posts;
-  }, [posts, followingPosts, tab]);
+  const source = tab === "latest" || tab === "trending" ? "all" : tab;
+  const list = lists[source];
+  const visible = useMemo(() => {
+    if (!Array.isArray(list)) return [];
+    return tab === "trending" ? [...list].sort((a, b) => trendingScore(b) - trendingScore(a)) : list;
+  }, [list, tab]);
 
-  const handleCreatePost = async () => {
-    if (!caption.trim()) {
-      setPostError('Caption cannot be empty.');
-      return;
-    }
-    if (imageUrl && !isProbablyImageUrl(imageUrl)) {
-      setPostError(IMAGE_URL_HINT);
-      return;
-    }
-    try {
-      setSubmitting(true);
-      setPostError('');
-      const newPost = await createPost(caption, destinationTag, imageUrl);
-      setPosts((prev) => [newPost, ...prev]);
-      setCaption('');
-      setDestinationTag('');
-      setImageUrl('');
-      setComposerExpanded(false);
-    } catch {
-      setPostError('Failed to create post. Try again.');
-    } finally {
-      setSubmitting(false);
-    }
+  // Change posts wherever they're loaded. fn returns the new list.
+  const updateLists = (fn) =>
+    setLists((l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, Array.isArray(v) ? fn(v) : v])));
+
+  const handleCreate = async (values) => {
+    const post = await createPost(values);
+    setLists((l) => ({ ...l, all: [post, ...(Array.isArray(l.all) ? l.all : [])] }));
+    setTab("latest");
   };
-
-  // Optimistic like — toggles the given post in whichever list it lives in.
-  const applyLike = (list, postId) =>
-    list.map((post) => {
-      if (post._id !== postId) return post;
-      const alreadyLiked = post.likes.some((id) => id && id.toString() === user.id);
-      return {
-        ...post,
-        likes: alreadyLiked
-          ? post.likes.filter((id) => id && id.toString() !== user.id)
-          : [...post.likes, user.id],
-      };
-    });
 
   const handleLike = async (postId) => {
-    setPosts((prev) => applyLike(prev, postId));
-    setFollowingPosts((prev) => applyLike(prev, postId));
+    const flip = () => updateLists((posts) => posts.map((p) => (p._id === postId ? { ...p, likes: toggleId(p.likes, user.id) } : p)));
+    flip();
     try {
       await likePost(postId);
     } catch {
-      fetchPosts();
+      flip();
     }
-  };
-
-  // Delete and archive both just drop the post out of the feed; keep the old
-  // lists so a failed request can put it back.
-  const removeFromFeeds = async (postId, request) => {
-    const prevPosts = posts;
-    const prevFollowing = followingPosts;
-    setPosts((p) => p.filter((post) => post._id !== postId));
-    setFollowingPosts((p) => p.filter((post) => post._id !== postId));
-    try {
-      await request(postId);
-    } catch {
-      setPosts(prevPosts);
-      setFollowingPosts(prevFollowing);
-    }
-  };
-
-  const handleDeletePost = (postId) => removeFromFeeds(postId, deletePost);
-
-  const handleArchivePost = (postId) => removeFromFeeds(postId, toggleArchivePost);
-
-  // Let this throw — EditPostModal owns the error UI for the edit form.
-  const handleEditPost = async (postId, updates) => {
-    const updated = await editPost(postId, updates);
-    const replace = (list) => list.map((p) => (p._id === postId ? updated : p));
-    setPosts(replace);
-    setFollowingPosts(replace);
-    return updated;
   };
 
   const handleToggleSave = async (postId) => {
-    setSavedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(postId)) next.delete(postId);
-      else next.add(postId);
-      return next;
-    });
+    const flip = () =>
+      setSavedIds((ids) => {
+        const next = new Set(ids);
+        if (!next.delete(postId)) next.add(postId);
+        return next;
+      });
+    flip();
     try {
       await toggleSavePost(postId);
     } catch {
-      // Revert on failure
-      setSavedIds((prev) => {
-        const next = new Set(prev);
-        if (next.has(postId)) next.delete(postId);
-        else next.add(postId);
-        return next;
-      });
+      flip();
     }
   };
 
-  const myPostsCount = posts.filter((p) => p.userId?._id?.toString() === user?.id).length;
-  const myTotalLikes = posts.reduce((s, p) => {
-    if (p.userId?._id?.toString() === user?.id) return s + (p.likes?.length || 0);
-    return s;
-  }, 0);
+  // Deleting and archiving both take the post out of the feed
+  const removeWith = (request) => async (postId) => {
+    const before = lists;
+    updateLists((posts) => posts.filter((p) => p._id !== postId));
+    try {
+      await request(postId);
+    } catch {
+      setLists(before);
+    }
+  };
+
+  // Throws on failure; the edit dialog shows the error
+  const handleEdit = async (postId, updates) => {
+    const updated = await editPost(postId, updates);
+    updateLists((posts) => posts.map((p) => (p._id === postId ? updated : p)));
+  };
+
+  const handleFollow = async (id) => {
+    const flip = () =>
+      setFollowed((ids) => {
+        const next = new Set(ids);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      });
+    flip();
+    try {
+      await toggleFollow(id);
+    } catch {
+      flip();
+    }
+  };
+
+  const suggested = { people, followed, onToggle: handleFollow };
+  const [emptyTitle, emptyBody] = EMPTY[tab];
 
   return (
     <Layout>
-      <section className="w-full px-4 sm:px-8 lg:px-12 py-6 sm:py-8">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_300px] gap-6">
-
-          {/* Left rail — desktop only */}
-          <aside className="hidden lg:block space-y-5 lg:sticky lg:top-20 self-start">
-            <div className="card p-5">
-              <div className="flex items-center gap-3 mb-3">
-                <Avatar name={user?.name} src={user?.profilePicture} size="md" />
-                <div className="min-w-0">
-                  <p className="font-semibold text-ink-900 truncate">{user?.name}</p>
-                  <p className="text-xs text-ink-500 truncate">{user?.email}</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 mt-4">
-                <div className="text-center bg-cream-100 rounded-xl p-3">
-                  <p className="font-display text-xl font-bold text-ink-900">{myPostsCount}</p>
-                  <p className="text-[10px] uppercase text-ink-500 tracking-wider">Posts</p>
-                </div>
-                <div className="text-center bg-cream-100 rounded-xl p-3">
-                  <p className="font-display text-xl font-bold text-blossom-500">{myTotalLikes}</p>
-                  <p className="text-[10px] uppercase text-ink-500 tracking-wider">Likes</p>
-                </div>
-              </div>
+      <div className="w-full max-w-page mx-auto px-5 sm:px-8 pt-8 pb-16 grid grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_300px] gap-7 items-start">
+        <aside className="hidden lg:block sticky top-[96px] space-y-5">
+          <MiniProfile user={user} tripCount={tripCount} />
+          <nav aria-label="Feed" className="space-y-1">
+            {TABS.map((t) => (
               <button
-                onClick={() => navigate(`/profile/${user.id}`)}
-                className="mt-4 w-full text-sm font-medium text-forest-700 hover:text-forest-800"
+                key={t.id}
+                type="button"
+                aria-current={tab === t.id ? "page" : undefined}
+                onClick={() => openTab(t.id)}
+                className={`w-full min-h-[44px] flex items-center gap-3 px-4 rounded-field text-sm font-semibold text-left transition ${
+                  tab === t.id ? "bg-raised text-text" : "text-text-2 hover:bg-surface hover:text-text"
+                }`}
               >
-                View my profile →
+                <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${labelClasses(t.color).dot}`} />
+                {t.label}
               </button>
-            </div>
+            ))}
+          </nav>
+          <Button as={Link} to="/planner" icon={Plus} className="w-full">
+            Plan a trip
+          </Button>
+        </aside>
 
-            <div className="card p-5">
-              <p className="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-3">Quick actions</p>
-              <button
-                onClick={() => navigate('/planner')}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-cream-100 transition text-left"
-              >
-                <span className="w-8 h-8 rounded-lg bg-forest-50 text-forest-700 flex items-center justify-center">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 7l-6 2-3-3-2 1 2 3-3 1-2-2-1 1 2 2-2 5 1 1 5-2 2 2 1-1-2-2 1-3 3 2 1-2-3-3 2-6z"/></svg>
-                </span>
-                <span className="text-sm font-medium text-ink-800">Plan a trip</span>
-              </button>
-              <button
-                onClick={() => navigate('/trips')}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-cream-100 transition text-left"
-              >
-                <span className="w-8 h-8 rounded-lg bg-terracotta-50 text-terracotta-700 flex items-center justify-center">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4"/></svg>
-                </span>
-                <span className="text-sm font-medium text-ink-800">My trips</span>
-              </button>
-              <button
-                onClick={() => navigate('/')}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-cream-100 transition text-left"
-              >
-                <span className="w-8 h-8 rounded-lg bg-cream-200 text-ink-700 flex items-center justify-center">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20"/></svg>
-                </span>
-                <span className="text-sm font-medium text-ink-800">Explore</span>
-              </button>
-            </div>
-          </aside>
+        <div className="min-w-0 space-y-5">
+          <div>
+            <h1 className="font-display text-[32px] sm:text-[40px] font-bold leading-[1.1] tracking-[-0.02em] text-text">{copy.headline}</h1>
+            <p className="mt-2 text-text-2">{copy.subtitle}</p>
+          </div>
 
-          {/* Center column — feed */}
-          <div className="min-w-0">
+          <div className="lg:hidden -mx-5 px-5 sm:mx-0 sm:px-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <Tabs variant="pill" label="Feed" tabs={TABS} value={tab} onChange={openTab} className="!flex-nowrap w-max" />
+          </div>
 
-            <div className="flex items-center justify-between mb-5">
-              <div>
-                <h1 className="font-display text-3xl sm:text-[2.1rem] font-semibold text-ink-900 leading-tight">
-                  {headline.before}<em className="italic text-blossom-500">{headline.accent}</em>
-                </h1>
-                <p className="text-ink-500 text-sm mt-1">{subtitle}</p>
-              </div>
-            </div>
+          <Composer user={user} placeholder={fillName(copy.prompt, user?.name?.split(" ")[0])} onCreate={handleCreate} />
 
-            {/* Filter pills */}
-            <div className="bg-white border border-cream-300 rounded-full p-1 flex gap-1 mb-5 overflow-x-auto">
-              {FILTER_TABS.map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => setTab(t.id)}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap ${
-                    tab === t.id
-                      ? 'bg-forest-600 text-white shadow-soft'
-                      : 'text-ink-700 hover:bg-cream-100'
-                  }`}
+          {list === null ? (
+            <Skeleton />
+          ) : list === "error" ? (
+            <Message
+              title="Couldn't load posts"
+              body="Check your connection and try again."
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setLists((l) => ({ ...l, [source]: null }));
+                    load(source);
+                  }}
                 >
-                  <span>{t.icon}</span>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Composer */}
-            <div className="card p-5 mb-6">
-              <div className="flex items-start gap-3">
-                <Avatar name={user?.name} src={user?.profilePicture} size="sm" />
-                <div className="flex-1 space-y-3">
-                  <textarea
-                    placeholder={composerPrompt}
-                    value={caption}
-                    onChange={(e) => setCaption(e.target.value)}
-                    onFocus={() => setComposerExpanded(true)}
-                    rows={composerExpanded ? 3 : 1}
-                    className={`w-full border border-cream-300 px-4 py-2.5 text-sm text-ink-900 placeholder-ink-400 resize-none focus:outline-none focus:ring-2 focus:ring-forest-500 transition-all ${
-                      composerExpanded ? 'rounded-xl' : 'rounded-full bg-cream-100 hover:bg-cream-200 cursor-text'
-                    }`}
-                  />
-
-                  {composerExpanded && (
-                    <>
-                      <input
-                        type="text"
-                        placeholder="📍 Destination tag (e.g. Rome, Italy)"
-                        value={destinationTag}
-                        onChange={(e) => setDestinationTag(e.target.value)}
-                        className="w-full border border-cream-300 rounded-xl px-3 py-2 text-sm text-ink-900 placeholder-ink-400 focus:outline-none focus:ring-2 focus:ring-forest-500"
-                      />
-
-                      <ImageUpload value={imageUrl} onChange={setImageUrl} />
-
-                      {postError && <p className="text-coral-600 text-sm">{postError}</p>}
-
-                      <div className="flex items-center justify-between pt-1">
-                        <p className="text-[11px] text-ink-500">Post visible to everyone in the feed.</p>
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => {
-                              setComposerExpanded(false);
-                              setCaption('');
-                              setDestinationTag('');
-                              setImageUrl('');
-                              setPostError('');
-                            }}
-                            className="btn-ghost text-sm"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            onClick={handleCreatePost}
-                            disabled={submitting}
-                            className="btn-primary px-5 py-2 text-sm"
-                          >
-                            {submitting ? 'Posting…' : 'Post'}
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
+                  Try again
+                </Button>
+              }
+            />
+          ) : visible.length === 0 ? (
+            <>
+              <Message
+                title={emptyTitle}
+                body={emptyBody}
+                action={
+                  source !== "all" && (
+                    <Button variant="secondary" onClick={() => openTab("latest")}>
+                      Browse latest posts
+                    </Button>
+                  )
+                }
+              />
+              <div className="xl:hidden">
+                <SuggestedVoyagers {...suggested} row />
               </div>
-            </div>
-
-            {/* Feed */}
-            {loadingFeed ? (
-              <div className="space-y-4">
-                {[...Array(3)].map((_, i) => (
-                  <div key={i} className="card p-5 animate-pulse">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="w-10 h-10 rounded-full bg-cream-200" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-3 bg-cream-200 rounded w-1/4" />
-                        <div className="h-2 bg-cream-200 rounded w-1/6" />
-                      </div>
-                    </div>
-                    <div className="h-3 bg-cream-200 rounded w-full mb-2" />
-                    <div className="h-3 bg-cream-200 rounded w-3/4 mb-3" />
-                    <div className="h-48 bg-cream-200 rounded-xl" />
-                  </div>
-                ))}
-              </div>
-            ) : error ? (
-              <div className="card p-8 text-center">
-                <p className="text-coral-600 text-sm">{error}</p>
-              </div>
-            ) : tab === 'following' && !followingLoaded ? (
-              <p className="text-ink-500 text-sm">Loading posts from people you follow…</p>
-            ) : visiblePosts.length === 0 ? (
-              <div className="card p-12 text-center">
-                <p className="text-5xl mb-3">{tab === 'following' ? '👥' : '✈️'}</p>
-                <h3 className="font-display text-xl font-bold text-ink-900 mb-1">
-                  {tab === 'following' ? 'Nothing here yet.' : "It's quiet here."}
-                </h3>
-                <p className="text-ink-500 text-sm mb-4">
-                  {tab === 'following'
-                    ? 'Follow other voyagers to see their posts here.'
-                    : 'Be the first to share a travel moment.'}
-                </p>
-                <button
-                  onClick={() => (tab === 'following' ? setTab('latest') : setComposerExpanded(true))}
-                  className="btn-primary px-5 py-2 text-sm"
-                >
-                  {tab === 'following' ? 'Browse latest posts' : 'Write a post'}
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {visiblePosts.map((post, i) => (
-                  <div
-                    key={post._id}
-                    className="rise-in"
-                    style={{ animationDelay: `${Math.min(i, 6) * 70}ms` }}
-                  >
+            </>
+          ) : (
+            <>
+              {visible.map((post, i) => (
+                <Fragment key={post._id}>
+                  <div className="rise-in" style={{ animationDelay: `${Math.min(i, 6) * 70}ms` }}>
                     <PostCard
                       post={post}
                       user={user}
                       onLike={handleLike}
                       saved={savedIds.has(post._id)}
                       onToggleSave={handleToggleSave}
-                      onEdit={handleEditPost}
-                      onDelete={handleDeletePost}
-                      onArchive={handleArchivePost}
+                      onEdit={handleEdit}
+                      onDelete={removeWith(deletePost)}
+                      onArchive={removeWith(toggleArchivePost)}
                       highlight={highlightId === post._id}
                     />
                   </div>
-                ))}
-
-                {/* End-of-feed marker */}
-                <div className="flex flex-col items-center gap-1 py-10 text-center">
-                  <span className="text-2xl">🌍</span>
-                  <p className="font-display italic text-ink-700">You've reached the end of the trail.</p>
-                  <p className="text-xs text-ink-400">
-                    That's every post{tab === 'following' ? ' from your voyagers' : ''} for now — go make some new memories.
-                  </p>
-                </div>
+                  {/* No room for the right column: suggestions go between posts */}
+                  {i === Math.min(1, visible.length - 1) && (
+                    <div className="xl:hidden">
+                      <SuggestedVoyagers {...suggested} row />
+                    </div>
+                  )}
+                </Fragment>
+              ))}
+              <div className="py-8 text-center">
+                <p className="font-display text-lg font-semibold text-text">You've reached the end of the trail</p>
+                <p className="mt-1 text-sm text-text-muted">That's every post for now. Go and make the next one.</p>
               </div>
-            )}
-          </div>
-
-          {/* Right rail — desktop only */}
-          <aside className="hidden lg:block space-y-5 lg:sticky lg:top-20 self-start">
-            <div className="card p-5">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-xs uppercase tracking-wider text-ink-400 font-semibold">Trending destinations</p>
-                <span className="text-[10px] text-coral-600">🔥</span>
-              </div>
-              {trendingDests.length === 0 ? (
-                <p className="text-xs text-ink-400">Loading…</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {trendingDests.map((d) => (
-                    <button
-                      key={d.id}
-                      onClick={() => navigate('/')}
-                      className="w-full flex items-center gap-3 group"
-                    >
-                      <img
-                        src={d.imageUrl}
-                        alt=""
-                        className="w-12 h-12 rounded-xl object-cover shrink-0"
-                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                      />
-                      <div className="text-left min-w-0">
-                        <p className="text-sm font-semibold text-ink-900 truncate group-hover:text-forest-700 transition">{d.name}</p>
-                        <p className="text-[11px] text-ink-500 truncate">{d.country}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="card p-5 bg-gradient-to-br from-forest-700 via-terracotta-600 to-blossom-500 border-0 text-white">
-              <p className="text-xs uppercase tracking-[0.14em] text-white/80 font-semibold mb-2">Tip of the day</p>
-              <p className="text-[15px] leading-relaxed font-display italic">"{dailyTip}"</p>
-            </div>
-
-            <div className="card p-5">
-              <p className="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-2">Saved posts</p>
-              <p className="text-sm text-ink-600 mb-3">Bookmark posts with the 🔖 icon to find them later.</p>
-              <button
-                onClick={() => navigate(`/profile/${user.id}?tab=saved`)}
-                className="w-full text-sm font-medium text-forest-700 hover:text-forest-800 text-left"
-              >
-                View saved posts →
-              </button>
-            </div>
-          </aside>
+            </>
+          )}
         </div>
-      </section>
+
+        <aside className="hidden xl:block sticky top-[96px] space-y-5">
+          <SuggestedVoyagers {...suggested} />
+          <TrendingPlaces places={places} />
+          <TipCard tip={tip} />
+        </aside>
+      </div>
     </Layout>
   );
 }

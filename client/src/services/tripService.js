@@ -53,6 +53,15 @@ export const getTrips = async () => {
   return response.data;
 };
 
+// Titles, places and dates only (no itineraries), for pickers and counts
+export const getTripSummaries = async () => {
+  const response = await axios.get(BASE, {
+    params: { summary: 1 },
+    headers: getAuthHeader(),
+  });
+  return response.data.trips;
+};
+
 export const deleteTripById = async (id) => {
   const response = await axios.delete(`${BASE}/${id}`, {
     headers: getAuthHeader(),

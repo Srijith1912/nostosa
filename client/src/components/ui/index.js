@@ -13,4 +13,5 @@ export { default as Segmented } from "./Segmented";
 export { default as Tabs } from "./Tabs";
 export { default as Wordmark, CompassMark } from "./Wordmark";
 export { default as useTheme } from "./useTheme";
+export { default as Dialog, ConfirmDialog } from "./Dialog";
 export * from "./labels";

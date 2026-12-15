@@ -1,4 +1,3 @@
-const crypto = require("crypto");
 const Trip = require("../models/Trip");
 const OpenAI = require("openai");
 const { getPins } = require("./geoController");
@@ -288,9 +287,10 @@ const saveTrip = async (req, res) => {
 // @access  Private
 const getTrips = async (req, res) => {
   try {
-    const trips = await Trip.find({ userId: req.user.id }).sort({
-      createdAt: -1,
-    });
+    // ?summary=1 leaves out the itineraries and notes, for pickers and counts
+    const trips = await Trip.find({ userId: req.user.id })
+      .select(req.query.summary ? "title destination duration startDate shareId" : "")
+      .sort({ createdAt: -1 });
     res.status(200).json({ trips });
   } catch (error) {
     console.error("getTrips error:", error);
@@ -409,8 +409,7 @@ const setSharing = async (req, res) => {
       return res.status(403).json({ message: "Not authorized to share this trip" });
     }
     if (req.body?.enabled) {
-      // 12 random bytes → a 16-character, unguessable id
-      if (!trip.shareId) trip.shareId = crypto.randomBytes(12).toString("base64url");
+      trip.enableSharing();
     } else {
       trip.shareId = undefined;
     }

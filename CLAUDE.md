@@ -28,10 +28,11 @@ Environment variables are documented in `client/.env.example` and `server/.env.e
 client/src/
   pages/        ExplorePage (public landing at /), TripPlannerPage, TripDetailPage, SavedTripsPage,
                 FeedPage, UserProfilePage, SettingsPage, Login/Signup, Contact, Privacy
-  components/   Navbar, Layout, PostCard, MapView, PlannerChat, ItineraryEditor, PackingList,
+  components/   ui/ (the design kit), itinerary/, feed/ (composer, post popup, carousel, side columns),
+                Navbar, Layout, PostCard, MapView, PlannerChat, ItineraryEditor, PackingList,
                 WeatherStrip, DestinationInput, SmartImage, ImageUpload, Avatar, GoogleSignInButton
   services/     one Axios module per API area (auth, trip, post, user, explore, geo, weather)
-  contexts/     AuthContext → useAuth()
+  contexts/     AuthContext (the provider) and useAuth.js (the hook; import it from here)
   utils/        copy.js (rotating headlines + HERO_PHOTOS), photo.js / wikiPhoto.js, passwordRules.js,
                 cloudinary.js, geocode.js
   index.css     theme variables (R G B triplets) + component classes; tailwind.config.js maps them
@@ -51,6 +52,8 @@ Routes: `/` Explore (public), `/login`, `/signup`, `/contact`, `/privacy`, `/t/:
 - **Destination dropdown** (`utils/geocode.js`): Mapbox (or the server's Open-Meteo search without a token) merged with Wikipedia prefix search, called from the browser. Wikipedia adds natural places and local names; its top place leads unless the geocoder has an exact name match. Wikipedia results are kept only when their short description reads like a place.
 - **Map pins:** the client sends places to `POST /api/geo/pins`. The server looks them up on Wikipedia first, then Nominatim (a global 1 req/s queue), with name and distance checks, cached in `GeoCache`. Leaving a pin off is better than placing it wrong.
 - **Photos:** `<SmartImage query=…>` tries Pexels (server proxy), then Wikipedia, then curated fallbacks. Don't use `source.unsplash.com`; it's dead.
+- **Posts** leave the API through `toPublicPost` (`server/utils/posts.js`): `images` is always filled in (old posts only have `imageUrl`), and `trip` is there only while that trip's public link is on. Attaching a trip turns its link on. Never populate an author's email.
+- **Popups** use `Dialog` / `ConfirmDialog` from `components/ui` (focus, Escape and scroll lock are handled), not `window.confirm`.
 - **Likes and follows** are optimistic UI. Archived posts are visible only to their owner.
 - **Theming:** colours come from CSS variables through Tailwind keys, so one class on `<html>` re-themes everything. Photo heroes need explicit white headings (a base `h1–h4` colour rule once overrode `text-white`). Tailwind also generates `group-hover:` variants for custom `@layer` rules; watch for dark-on-dark bugs.
 - **localStorage keys** use the `nostosa:` prefix.

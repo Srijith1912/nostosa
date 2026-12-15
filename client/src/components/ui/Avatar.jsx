@@ -57,10 +57,10 @@ export default function Avatar({ name, src, seed, size = "sm", ring = false, cla
 
   const color = labelClasses(colorForSeed(seed || name || "?"));
   return (
-    <div
+    <span
       className={`${sizeClass} ${ringClass} ${color.solid} rounded-full font-display font-bold flex items-center justify-center select-none shrink-0 ${className}`}
     >
       {initialsFor(name)}
-    </div>
+    </span>
   );
 }

@@ -65,8 +65,21 @@ export const COMPOSER_PROMPTS = [
   "Tell us about the detour, {name} — those are the best parts…",
 ];
 
+// ---- Travel tip of the day (feed), one per day in order ----
+export const TRAVEL_TIPS = [
+  "Download the offline map before you leave the hotel Wi-Fi.",
+  "Carry a small power bank on full sightseeing days. Maps and photos drain a phone by mid-afternoon.",
+  "Learn three phrases in the local language: hello, thank you and sorry. They go a long way.",
+  "Photograph your passport and keep the picture somewhere you can reach without your phone.",
+  "Eat where the menu is short and the queue is local.",
+  "Keep the first day light. Jet lag always takes more than you planned for.",
+  "Tell your bank you're travelling, and carry a second card in a different bag.",
+];
+
 export const fillName = (template, name) =>
   template.replaceAll("{name}", name || "traveler");
+
+export const tipOfTheDay = () => TRAVEL_TIPS[Math.floor(Date.now() / 86400000) % TRAVEL_TIPS.length];
 
 // ---- Rotating hero photos (landing / login / signup) ----
 // Direct images.unsplash.com asset URLs (the search endpoint is deprecated; these

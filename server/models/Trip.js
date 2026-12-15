@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const mongoose = require("mongoose");
 
 const tripSchema = new mongoose.Schema(
@@ -65,5 +66,11 @@ const tripSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+// Turn the public link on. Keeps the existing link if there is one; a new id is
+// 12 random bytes, so 16 characters that can't be guessed.
+tripSchema.methods.enableSharing = function enableSharing() {
+  if (!this.shareId) this.shareId = crypto.randomBytes(12).toString("base64url");
+};
 
 module.exports = mongoose.model("Trip", tripSchema);

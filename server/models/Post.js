@@ -41,9 +41,21 @@ const postSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    // The first photo. Kept alongside `images` for places that show just one.
     imageUrl: {
       type: String,
       default: "",
+    },
+    // All the photos, in order. Empty on posts from before Dec 2026.
+    images: {
+      type: [String],
+      default: [],
+    },
+    // A trip the author attached; shown while its public link is on.
+    trip: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Trip",
+      default: null,
     },
     likes: [
       {

@@ -1,32 +1,56 @@
+const mongoose = require("mongoose");
 const Post = require("../models/Post");
 const User = require("../models/User");
+const Trip = require("../models/Trip");
+const { POST_POPULATE, toPublicPost, cleanImages } = require("../utils/posts");
 
-const POPULATE_FIELDS = "name email profilePicture";
+// The trip to attach, if it's yours. Attaching one turns its public link on,
+// since everyone who sees the post can open it. Returns undefined when the id
+// isn't one of your trips.
+const attachableTrip = async (tripId, userId) => {
+  if (!mongoose.isValidObjectId(tripId)) return undefined;
+  const trip = await Trip.findOne({ _id: tripId, userId });
+  if (!trip) return undefined;
+  if (!trip.shareId) {
+    trip.enableSharing();
+    await trip.save();
+  }
+  return trip._id;
+};
+
 const COMMENT_POPULATE = { path: "comments.userId", select: "name profilePicture" };
 
 // @desc    Create a new post
-// @route   POST /api/posts
+// @route   POST /api/posts   body { caption, destinationTag?, images?, tripId? }
 // @access  Protected
 const createPost = async (req, res) => {
   try {
-    const { caption, destinationTag, imageUrl } = req.body;
+    const { caption, destinationTag, imageUrl, images, tripId } = req.body;
 
-    if (!caption || caption.trim() === "") {
+    if (typeof caption !== "string" || caption.trim() === "") {
       return res.status(400).json({ message: "Caption is required" });
+    }
+
+    const photos = cleanImages(images || [imageUrl]);
+    const trip = tripId ? await attachableTrip(tripId, req.user.id) : null;
+    if (trip === undefined) {
+      return res.status(404).json({ message: "Trip not found" });
     }
 
     const post = await Post.create({
       userId: req.user.id,
       caption,
       destinationTag: destinationTag || "",
-      imageUrl: imageUrl || "",
+      imageUrl: photos[0] || "",
+      images: photos,
+      trip,
       likes: [],
       comments: [],
     });
 
-    const populated = await post.populate("userId", POPULATE_FIELDS);
+    await post.populate(POST_POPULATE);
 
-    res.status(201).json({ post: populated });
+    res.status(201).json({ post: toPublicPost(post) });
   } catch (error) {
     console.error("Create post error:", error);
     res.status(500).json({ message: "Server error creating post" });
@@ -39,11 +63,10 @@ const createPost = async (req, res) => {
 const getPosts = async (req, res) => {
   try {
     const posts = await Post.find({ isArchived: { $ne: true } })
-      .populate("userId", POPULATE_FIELDS)
-      .populate(COMMENT_POPULATE)
+      .populate(POST_POPULATE)
       .sort({ createdAt: -1 });
 
-    res.status(200).json({ posts });
+    res.status(200).json({ posts: posts.map(toPublicPost) });
   } catch (error) {
     console.error("Get posts error:", error);
     res.status(500).json({ message: "Server error fetching posts" });
@@ -65,11 +88,10 @@ const getPostsByUser = async (req, res) => {
       userId,
       isArchived: wantArchived ? true : { $ne: true },
     })
-      .populate("userId", POPULATE_FIELDS)
-      .populate(COMMENT_POPULATE)
+      .populate(POST_POPULATE)
       .sort({ createdAt: -1 });
 
-    res.status(200).json({ posts });
+    res.status(200).json({ posts: posts.map(toPublicPost) });
   } catch (error) {
     console.error("Get user posts error:", error);
     res.status(500).json({ message: "Server error fetching user posts" });
@@ -218,24 +240,22 @@ const getSavedPosts = async (req, res) => {
     const user = await User.findById(req.user.id).populate({
       path: "savedPosts",
       match: { isArchived: { $ne: true } },
-      populate: [
-        { path: "userId", select: POPULATE_FIELDS },
-        COMMENT_POPULATE,
-      ],
+      populate: POST_POPULATE,
       options: { sort: { createdAt: -1 } },
     });
 
     // Filter out any bookmarks whose post has since been deleted or archived
     // (the populate `match` above leaves those as null).
     const posts = (user.savedPosts || []).filter(Boolean);
-    res.status(200).json({ posts });
+    res.status(200).json({ posts: posts.map(toPublicPost) });
   } catch (error) {
     console.error("Get saved posts error:", error);
     res.status(500).json({ message: "Server error fetching saved posts" });
   }
 };
 
-// @desc    Edit own post's caption, image and/or destination tag
+// @desc    Edit own post. Only the fields sent are changed; tripId: null takes
+//          the trip off (its public link stays as it was).
 // @route   PATCH /api/posts/:id
 // @access  Protected
 const editPost = async (req, res) => {
@@ -248,16 +268,25 @@ const editPost = async (req, res) => {
       return res.status(403).json({ message: "Not allowed to edit this post" });
     }
 
-    const { caption, imageUrl, destinationTag } = req.body;
+    const { caption, imageUrl, images, destinationTag, tripId } = req.body;
 
     if (caption !== undefined) {
-      if (!caption || caption.trim() === "") {
+      if (typeof caption !== "string" || caption.trim() === "") {
         return res.status(400).json({ message: "Caption cannot be empty" });
       }
       post.caption = caption.trim();
     }
-    if (imageUrl !== undefined) {
-      post.imageUrl = imageUrl; // "" removes the image
+    if (images !== undefined || imageUrl !== undefined) {
+      const photos = cleanImages(images ?? [imageUrl]); // [] or "" removes them
+      post.images = photos;
+      post.imageUrl = photos[0] || "";
+    }
+    if (tripId !== undefined) {
+      const trip = tripId ? await attachableTrip(tripId, req.user.id) : null;
+      if (trip === undefined) {
+        return res.status(404).json({ message: "Trip not found" });
+      }
+      post.trip = trip;
     }
     if (destinationTag !== undefined) {
       post.destinationTag = destinationTag.trim(); // "" removes the tag
@@ -265,10 +294,9 @@ const editPost = async (req, res) => {
     post.editedAt = new Date();
 
     await post.save();
-    await post.populate("userId", POPULATE_FIELDS);
-    await post.populate(COMMENT_POPULATE);
+    await post.populate(POST_POPULATE);
 
-    res.status(200).json({ post });
+    res.status(200).json({ post: toPublicPost(post) });
   } catch (error) {
     console.error("Edit post error:", error);
     res.status(500).json({ message: "Server error editing post" });

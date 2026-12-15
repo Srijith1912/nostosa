@@ -2,8 +2,7 @@ const User = require("../models/User");
 const Post = require("../models/Post");
 
 const PUBLIC_FIELDS = "name profilePicture bio homeCountry travelInterests createdAt";
-const POST_AUTHOR_FIELDS = "name email profilePicture";
-const COMMENT_POPULATE = { path: "comments.userId", select: "name profilePicture" };
+const { POST_POPULATE, toPublicPost } = require("../utils/posts");
 
 // @desc    Public profile for any user (+ follow counts and relationship to viewer)
 // @route   GET /api/users/:id
@@ -135,18 +134,72 @@ const getFollowingFeed = async (req, res) => {
       userId: { $in: authorIds },
       isArchived: { $ne: true },
     })
-      .populate("userId", POST_AUTHOR_FIELDS)
-      .populate(COMMENT_POPULATE)
+      .populate(POST_POPULATE)
       .sort({ createdAt: -1 });
 
-    res.status(200).json({ posts });
+    res.status(200).json({ posts: posts.map(toPublicPost) });
   } catch (error) {
     console.error("Get following feed error:", error);
     res.status(500).json({ message: "Server error fetching following feed" });
   }
 };
 
+const SUGGESTION_LIMIT = 3;
+
+// @desc    People to follow: not followed yet, most shared travel interests
+//          first. If there aren't enough, people who posted recently fill in.
+// @route   GET /api/users/me/suggested
+// @access  Protected
+const getSuggestedUsers = async (req, res) => {
+  try {
+    const me = await User.findById(req.user.id).select("following travelInterests");
+    if (!me) return res.status(404).json({ message: "User not found" });
+
+    const skip = [me._id, ...me.following];
+    const mine = new Set(me.travelInterests);
+    const fields = "name profilePicture travelInterests";
+
+    const similar = mine.size
+      ? await User.find({ _id: { $nin: skip }, travelInterests: { $in: [...mine] } })
+          .select(fields)
+          .sort({ createdAt: -1 })
+          .limit(100)
+          .lean()
+      : [];
+    const users = similar
+      .map((u) => ({ ...u, shared: u.travelInterests.filter((i) => mine.has(i)) }))
+      .sort((a, b) => b.shared.length - a.shared.length)
+      .slice(0, SUGGESTION_LIMIT);
+
+    if (users.length < SUGGESTION_LIMIT) {
+      const recent = await Post.aggregate([
+        { $match: { isArchived: { $ne: true }, userId: { $nin: [...skip, ...users.map((u) => u._id)] } } },
+        { $group: { _id: "$userId", last: { $max: "$createdAt" } } },
+        { $sort: { last: -1 } },
+        { $limit: 10 },
+      ]);
+      const ids = recent.map((r) => r._id.toString());
+      const authors = await User.find({ _id: { $in: ids } }).select(fields).lean();
+      authors.sort((a, b) => ids.indexOf(a._id.toString()) - ids.indexOf(b._id.toString()));
+      users.push(...authors.slice(0, SUGGESTION_LIMIT - users.length).map((u) => ({ ...u, shared: [] })));
+    }
+
+    res.status(200).json({
+      users: users.map((u) => ({
+        id: u._id,
+        name: u.name,
+        profilePicture: u.profilePicture || "",
+        sharedInterests: u.shared,
+      })),
+    });
+  } catch (error) {
+    console.error("Get suggested users error:", error);
+    res.status(500).json({ message: "Server error fetching suggestions" });
+  }
+};
+
 module.exports = {
+  getSuggestedUsers,
   getUserProfile,
   toggleFollow,
   getFollowers,
