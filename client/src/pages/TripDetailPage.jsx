@@ -279,6 +279,7 @@ export default function TripDetailPage() {
               <ShareCard
                 tripId={trip._id}
                 shareId={trip.shareId}
+                title={trip.title}
                 onChange={(shareId) => setTrip({ ...trip, shareId: shareId || undefined })}
               />
             </div>

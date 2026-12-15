@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, Compass, Loader2, MapPin, Sparkles } from "lucide-react";
 import { getSharedTrip } from "../services/tripService";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../contexts/useAuth";
 import Layout from "../components/Layout";
 import MapView from "../components/MapView";
 import PackingList from "../components/PackingList";

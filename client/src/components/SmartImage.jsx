@@ -31,29 +31,28 @@ export default function SmartImage({
   ...rest
 }) {
   const fallback = fallbackFor(query || src || alt);
-  const [current, setCurrent] = useState(src || fallback);
+  const lookupKey = !src && query ? `${query}|${size}` : null;
+  // The looked-up photo, tagged with the query it answers, so a new query
+  // shows its own fallback instead of the previous photo.
+  const [found, setFound] = useState({ key: null, url: null });
+  const [failedUrl, setFailedUrl] = useState(null);
+
+  const wanted = src || (lookupKey && found.key === lookupKey && found.url) || fallback;
+  const current = wanted === failedUrl ? fallback : wanted;
 
   useEffect(() => {
-    setCurrent(src || fallback);
-    if (src) return; // direct URL wins; skip lookups
-    if (!query) return;
+    if (!lookupKey) return; // direct URL wins; skip lookups
     let active = true;
     // Prefer Pexels (attractive travel photography); fall back to Wikipedia
-    // (great for landmarks) and finally the curated fallback already set.
+    // (great for landmarks) and finally the curated fallback above.
     (async () => {
-      const pexels = await getPexelsPhoto(query, size);
-      if (!active) return;
-      if (pexels) {
-        setCurrent(pexels);
-        return;
-      }
-      const wiki = await getWikiPhoto(query, size);
-      if (active && wiki) setCurrent(wiki);
+      const url = (await getPexelsPhoto(query, size)) || (active && (await getWikiPhoto(query, size)));
+      if (active && url) setFound({ key: lookupKey, url });
     })();
     return () => {
       active = false;
     };
-  }, [src, query, size, fallback]);
+  }, [lookupKey, query, size]);
 
   return (
     <img
@@ -62,7 +61,7 @@ export default function SmartImage({
       className={className}
       referrerPolicy="no-referrer"
       onError={(e) => {
-        if (current !== fallback) setCurrent(fallback);
+        if (current !== fallback) setFailedUrl(current);
         if (onError) onError(e);
       }}
       {...rest}

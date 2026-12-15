@@ -32,10 +32,7 @@ export default function DestinationInput({
   useEffect(() => {
     if (!userTypedRef.current) return;
     const q = (value || "").trim();
-    if (q.length < 2) {
-      setSuggestions([]);
-      return;
-    }
+    if (q.length < 2) return;
     if (q === lastFetchedFor.current) return;
     // A slower reply for an earlier keystroke must not replace a newer one
     let current = true;
@@ -63,6 +60,17 @@ export default function DestinationInput({
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
+
+  const handleInput = (e) => {
+    const next = e.target.value;
+    userTypedRef.current = true;
+    if (next.trim().length < 2) {
+      // Too short to search: drop the old list, and let the same text search again later
+      lastFetchedFor.current = "";
+      setSuggestions([]);
+    }
+    onChange(next);
+  };
 
   const handleSelect = (s) => {
     userTypedRef.current = false;
@@ -97,10 +105,7 @@ export default function DestinationInput({
             id={id}
             type="text"
             value={value}
-            onChange={(e) => {
-              userTypedRef.current = true;
-              onChange(e.target.value);
-            }}
+            onChange={handleInput}
             onFocus={() => suggestions.length > 0 && setOpen(true)}
             onKeyDown={handleKey}
             placeholder={placeholder}
@@ -119,10 +124,7 @@ export default function DestinationInput({
           id={id}
           type="text"
           value={value}
-          onChange={(e) => {
-            userTypedRef.current = true;
-            onChange(e.target.value);
-          }}
+          onChange={handleInput}
           onFocus={() => suggestions.length > 0 && setOpen(true)}
           onKeyDown={handleKey}
           placeholder={placeholder}

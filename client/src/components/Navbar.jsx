@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, Menu, Moon, Settings, Sun, User, X } from "lucide-react";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../contexts/useAuth";
 import Avatar from "./ui/Avatar";
 import Wordmark from "./ui/Wordmark";
 import useTheme from "./ui/useTheme";

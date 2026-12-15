@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { getDestinations, getTrending } from '../services/exploreService';
 import { getPosts } from '../services/postService';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import Layout from '../components/Layout';
 import DestinationInput from '../components/DestinationInput';
 import DestinationCard from '../components/DestinationCard';

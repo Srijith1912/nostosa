@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import { pickOne, HERO_PHOTOS, HERO_FALLBACK, heroPhoto } from '../utils/copy';
 

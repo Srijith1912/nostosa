@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../contexts/useAuth";
 import * as authService from "../services/authService";
 import Layout from "../components/Layout";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
