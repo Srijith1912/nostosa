@@ -51,6 +51,7 @@ export default function MapView({ destination, itinerary, height = 450, shareId 
   const [fetched, setFetched] = useState({ key: null }); // { key, data } or { key, error }
   const [activeDay, setActiveDay] = useState(null); // null = all days
   const [selectedKey, setSelectedKey] = useState(null);
+  const [refused, setRefused] = useState(false); // Mapbox turned the token away
 
   // Every activity that names a mappable place.
   const visits = useMemo(() => {
@@ -182,6 +183,7 @@ export default function MapView({ destination, itinerary, height = 450, shareId 
             mapStyle="mapbox://styles/mapbox/streets-v12"
             mapboxAccessToken={MAPBOX_TOKEN}
             style={{ width: "100%", height: "100%" }}
+            onError={(e) => [401, 403].includes(e.error?.status) && setRefused(true)}
           >
             {shown.map((marker) => (
               <Marker
@@ -228,6 +230,17 @@ export default function MapView({ destination, itinerary, height = 450, shareId 
                   ))}
                 </div>
               </Popup>
+            )}
+
+            {refused && (
+              // Without this, a refused token looks like a blank white map
+              <div role="alert" className="absolute inset-x-3 top-3 flex justify-center pointer-events-none">
+                <span className="text-[13px] bg-[#1A1F33] text-[#FFFFFF] px-3.5 py-2 rounded-xl shadow-float text-center">
+                  {import.meta.env.DEV
+                    ? `Mapbox won't draw the map on ${window.location.origin}. Add this address to the token's allowed URLs, or use http://localhost:5173.`
+                    : "The map background can't load right now. The pins are still in the right places."}
+                </span>
+              </div>
             )}
 
             {markers.length === 0 && (

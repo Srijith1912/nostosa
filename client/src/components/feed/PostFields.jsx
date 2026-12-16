@@ -33,10 +33,10 @@ function PhotoStrip({ draft }) {
       {draft.photos.map((p, i) => (
         <li key={p.id} className={`relative w-24 h-24 shrink-0 rounded-xl overflow-hidden border bg-raised ${p.error ? "border-coral" : "border-line"}`}>
           {p.url ? (
-            <img src={p.url} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+            <img src={p.url} alt={`Photo ${i + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
           ) : (
             <span role={p.error ? "alert" : undefined} className="absolute inset-0 flex items-end p-2 text-[13px] leading-tight text-text-2">
-              {p.error || `Uploading ${p.progress}%`}
+              {p.error || (p.checking ? "Checking…" : `Uploading ${p.progress}%`)}
             </span>
           )}
           <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => draft.removePhoto(p.id)} className="absolute right-0 top-0 w-11 h-11 flex items-start justify-end p-1">
@@ -53,18 +53,34 @@ function PhotoStrip({ draft }) {
 function PhotoLink({ draft }) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
-  const add = () => {
-    if (!url.trim()) return;
-    const problem = draft.addLink(url);
+  const [checking, setChecking] = useState(false);
+  // Added on paste, Enter, Add, or leaving the box, so a link is never left
+  // behind in the box when the post goes out
+  const add = async (link) => {
+    if (!link.trim() || checking) return;
+    setChecking(true);
+    setError("");
+    const problem = await draft.addLink(link);
     setError(problem);
     if (!problem) setUrl("");
+    setChecking(false);
   };
   return (
     <div>
       <div className="flex gap-2">
         <input
-          type="url"
+          type="text"
+          inputMode="url"
           value={url}
+          readOnly={checking}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData("text").trim();
+            if (url.trim() || !pasted) return; // editing what's there
+            e.preventDefault();
+            setUrl(pasted);
+            add(pasted);
+          }}
+          onBlur={() => !error && add(url)}
           onChange={(e) => {
             setUrl(e.target.value);
             setError("");
@@ -72,15 +88,15 @@ function PhotoLink({ draft }) {
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              add();
+              add(url);
             }
           }}
           aria-label="Image link"
           placeholder={cloudinaryConfigured ? "Or paste an image link" : "Paste an image link"}
           className={FIELD}
         />
-        <Button variant="secondary" onClick={add} disabled={!url.trim()}>
-          Add
+        <Button variant="secondary" onClick={() => add(url)} disabled={!url.trim() || checking}>
+          {checking ? "Checking…" : "Add"}
         </Button>
       </div>
       {error && (

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { uploadToCloudinary } from "../../utils/cloudinary";
-import { MAX_PHOTOS, isProbablyImageUrl, postPhotos } from "../../utils/posts";
+import { MAX_PHOTOS, checkImageLink, postPhotos } from "../../utils/posts";
 
 const BLANK = { caption: "", place: "", trip: null, photos: [] };
 
@@ -15,7 +15,8 @@ const fromPost = (post) => ({
 });
 
 // What's being written in the post form: a new post, or the one being edited.
-// A photo is { id, url, progress, error }; url is empty while it uploads.
+// A photo is { id, url, progress, error }; url is empty while it uploads (or,
+// for a pasted link, while it's being checked).
 export default function usePostDraft(post) {
   const [draft, setDraft] = useState(() => (post ? fromPost(post) : BLANK));
   const [cleared, setCleared] = useState(null); // what Reset removed, for Undo
@@ -41,12 +42,21 @@ export default function usePostDraft(post) {
     });
   };
 
-  // Returns an error message, or "" when the link was added
-  const addLink = (raw) => {
-    const url = raw.trim();
-    if (!isProbablyImageUrl(url)) return "That isn't a direct image link. It should end in .jpg, .png, .gif or .webp.";
-    if (draft.photos.some((p) => p.url === url)) return "That photo is already added.";
-    set({ photos: [...draft.photos, photoItem({ url })] });
+  const dropPhoto = (id) => setDraft((d) => ({ ...d, photos: d.photos.filter((p) => p.id !== id) }));
+
+  // Resolves to an error message, or "" when the link was added. The photo takes
+  // its place straight away, so a post can't go out while its link is checked.
+  const addLink = async (raw) => {
+    const item = photoItem({ checking: true });
+    setCleared(null);
+    setDraft((d) => ({ ...d, photos: [...d.photos, item] }));
+    const { url, error } = await checkImageLink(raw);
+    const repeat = draft.photos.some((p) => p.url === url);
+    if (error || repeat) {
+      dropPhoto(item.id);
+      return error || "That photo is already added.";
+    }
+    setPhoto(item.id, { url });
     return "";
   };
 

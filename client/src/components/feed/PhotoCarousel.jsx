@@ -40,14 +40,15 @@ export default function PhotoCarousel({ photos, label, onOpen, contain = false, 
     const alt = many ? `${label}, photo ${i + 1} of ${shown.length}` : label;
     return contain ? (
       <>
-        <img src={src} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-150 blur-2xl brightness-50" />
-        <img src={src} alt={alt} onError={() => drop(src)} className="relative w-full h-full object-contain" />
+        <img src={src} alt="" referrerPolicy="no-referrer" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-150 blur-2xl brightness-50" />
+        <img src={src} alt={alt} referrerPolicy="no-referrer" onError={() => drop(src)} className="relative w-full h-full object-contain" />
       </>
     ) : (
       <img
         src={src}
         alt={alt}
         loading="lazy"
+        referrerPolicy="no-referrer"
         onError={() => drop(src)}
         className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/photos:scale-[1.03]"
       />
