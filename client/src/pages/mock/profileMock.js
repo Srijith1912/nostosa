@@ -1,0 +1,74 @@
+// Sample data for the Profile mockups (/mock/profile, dev only). Every person,
+// trip and number here is made up; nothing is read from or written to the API.
+
+const uns = (id) => `https://images.unsplash.com/photo-${id}?w=1200&q=80&auto=format&fit=crop`;
+const wiki = (path) => `https://upload.wikimedia.org/wikipedia/commons/thumb/${path}`;
+
+const PHOTOS = {
+  kyoto: uns("1493976040374-85c8e12f0c0e"),
+  santorini: uns("1570077188670-e3a8d69ac5ff"),
+  capeTown: uns("1580060839134-75a5edca2e99"),
+  marrakech: uns("1539020140153-e479b8c22e70"),
+  cinqueTerre: uns("1516483638261-f4dbaf036963"),
+  venice: uns("1523906834658-6e24ef2386f9"),
+  iceland: uns("1476610182048-b716b8518aae"),
+  banff: wiki("c/c5/Moraine_Lake_17092005.jpg/960px-Moraine_Lake_17092005.jpg"),
+  lisbon: wiki("9/9e/Lisbon_in_a_day_-_Tram_28_Alfama_%2839271341600%29.jpg/960px-Lisbon_in_a_day_-_Tram_28_Alfama_%2839271341600%29.jpg"),
+  amalfi: wiki("9/9b/Positano_Sunset.JPG/960px-Positano_Sunset.JPG"),
+};
+
+export const PERSON = {
+  id: "me",
+  name: "Sam Rivera",
+  home: "Phoenix, USA",
+  since: "May 2024",
+  bio: "Slow mornings, long walks, too many photos of doors. Usually somewhere with a good bakery and no plan after 3pm.",
+  interests: ["Food", "Nature", "Art", "History"],
+  voyagers: 42,
+  following: 27,
+};
+
+// What the person looking at the profile likes (for "You both like…")
+export const VIEWER_INTERESTS = ["Food", "Nature", "Nightlife"];
+
+// `ends` decides whether a trip is done (a stamp) or still to come
+export const TRIPS = [
+  { id: "t1", title: "Four days in Lisbon", place: "Lisbon", country: "Portugal", lat: 38.72, lng: -9.14, starts: "2027-03-13", ends: "2027-03-16", days: 4, photo: PHOTOS.lisbon, color: "amber", shape: "oval", shown: false },
+  { id: "t2", title: "Italy, top to toe", place: "Positano", country: "Italy", lat: 40.63, lng: 14.48, starts: "2026-09-04", ends: "2026-09-15", days: 12, photo: PHOTOS.amalfi, color: "coral", shape: "circle", shown: true },
+  { id: "t3", title: "Five slow days in Kyoto", place: "Kyoto", country: "Japan", lat: 35.01, lng: 135.77, starts: "2026-04-02", ends: "2026-04-06", days: 5, photo: PHOTOS.kyoto, color: "violet", shape: "gate", shown: true },
+  { id: "t4", title: "Banff before the crowds", place: "Banff", country: "Canada", lat: 51.18, lng: -115.57, starts: "2025-09-17", ends: "2025-09-22", days: 6, photo: PHOTOS.banff, color: "teal", shape: "peak", shown: true },
+  { id: "t5", title: "Iceland's south coast", place: "Vík", country: "Iceland", lat: 63.42, lng: -19.01, starts: "2025-02-08", ends: "2025-02-13", days: 6, photo: PHOTOS.iceland, color: "sky", shape: "oval", shown: false },
+  { id: "t6", title: "A week in Marrakech", place: "Marrakech", country: "Morocco", lat: 31.63, lng: -7.99, starts: "2024-11-01", ends: "2024-11-07", days: 7, photo: PHOTOS.marrakech, color: "blossom", shape: "box", shown: true },
+];
+
+export const POSTS = [
+  { id: "p1", date: "2026-09-14", place: "Positano, Italy", photos: [PHOTOS.amalfi, PHOTOS.cinqueTerre, PHOTOS.venice], likes: 131, comments: 14, trip: "t2", caption: "Twelve days, four trains, one lost sandal. Positano for the sunset, Venice for getting properly lost." },
+  { id: "p2", date: "2026-04-03", place: "Kyoto, Japan", photos: [PHOTOS.kyoto], likes: 48, comments: 6, trip: "t3", caption: "Got to Yasaka at 6:10am and had the whole lane to myself for eleven minutes. Then one very polite cat arrived and took over." },
+  { id: "p3", date: "2026-03-20", place: "Kyoto, Japan", photos: [], likes: 12, comments: 9, caption: "Cherry blossom forecast says April 1st. My flight says April 2nd. Nobody talk to me." },
+  { id: "p4", date: "2025-09-19", place: "Banff, Canada", photos: [PHOTOS.banff], likes: 87, comments: 11, caption: "Moraine Lake really is that colour. I checked twice." },
+  { id: "p5", date: "2025-06-11", place: "Santorini, Greece", photos: [PHOTOS.santorini], likes: 64, comments: 5, caption: "Every photo of this place is a cliché and I took all of them." },
+  { id: "p6", date: "2025-02-10", place: "Vík, Iceland", photos: [PHOTOS.iceland], likes: 39, comments: 3, caption: "Wind: 1. Umbrella: 0." },
+  { id: "p7", date: "2024-11-03", place: "Marrakech, Morocco", photos: [PHOTOS.marrakech], likes: 52, comments: 8, caption: "Agreed to one mint tea. Left three hours later with a rug and an invitation to a wedding." },
+  { id: "p8", date: "2024-08-22", place: "Cape Town, South Africa", photos: [PHOTOS.capeTown], likes: 71, comments: 7, caption: "Walked up, took the cable car down. Knees have filed a complaint." },
+];
+
+export const SAVED_IDS = ["p5", "p8"];
+export const ARCHIVED_IDS = ["p6"];
+
+export const VOYAGERS = [
+  { id: "maya", name: "Maya Rao", home: "Bengaluru, India", following: true },
+  { id: "elif", name: "Elif Kaya", home: "Izmir, Türkiye", following: false },
+  { id: "leo", name: "Leo Martin", home: "Lyon, France", following: true },
+  { id: "hana", name: "Hana Suzuki", home: "Osaka, Japan", following: false },
+];
+
+const asDate = (iso) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+export const isDone = (trip, now) => asDate(trip.ends).getTime() < now;
+export const daysUntil = (trip, now) => Math.ceil((asDate(trip.starts).getTime() - now) / 86400000);
+export const monthYear = (iso) => asDate(iso).toLocaleDateString("en", { month: "short", year: "numeric" });
+export const yearOf = (iso) => iso.slice(0, 4);
+export const dayMonth = (iso) => asDate(iso).toLocaleDateString("en", { month: "short", day: "numeric" });
+export const countriesSeen = (trips, now) => new Set(trips.filter((t) => isDone(t, now)).map((t) => t.country)).size;

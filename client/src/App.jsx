@@ -19,6 +19,8 @@ import PrivacyPage from './pages/PrivacyPage';
 
 // Dev-only style guide for the redesign (/ui). Vite drops it from production builds.
 const UiPreviewPage = import.meta.env.DEV ? lazy(() => import('./pages/UiPreviewPage')) : null;
+// Dev-only Profile mockups (/mock/profile/pick, /a, /b, /c), removed once a layout is built.
+const ProfileMockPage = import.meta.env.DEV ? lazy(() => import('./pages/mock/ProfileMockPage')) : null;
 
 const ProtectedRoute = ({ children }) => {
   const { user, isLoadingAuth } = useAuth();
@@ -76,6 +78,9 @@ function App() {
 
           {UiPreviewPage && (
             <Route path="/ui" element={<Suspense fallback={null}><UiPreviewPage /></Suspense>} />
+          )}
+          {ProfileMockPage && (
+            <Route path="/mock/profile/:layout?" element={<Suspense fallback={null}><ProfileMockPage /></Suspense>} />
           )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
