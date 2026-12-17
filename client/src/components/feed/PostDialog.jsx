@@ -106,8 +106,9 @@ function useShape(known, src) {
 // A post opened large: its photos, or its words on a colour, beside the story
 // and its comments (a sheet from the bottom on phones). `comments` comes from
 // usePostComments, kept by whatever opened this. `ownerActions` are the owner
-// menu's handlers; `shape` is the first photo's, when it's already known.
-export default function PostDialog({ post, user, mine, startPhoto = 0, shape, focusComment = false, saved, onLike, onToggleSave, comments, ownerActions, onClose }) {
+// menu's handlers; `shape` is the first photo's, when it's already
+// known. `color` is the label colour behind the words.
+export default function PostDialog({ post, user, mine, startPhoto = 0, shape, color, focusComment = false, saved, onLike, onToggleSave, comments, ownerActions, onClose }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -152,7 +153,7 @@ export default function PostDialog({ post, user, mine, startPhoto = 0, shape, fo
       ) : (
         <div
           style={box.stacked ? undefined : { width: 480, height: Math.min(box.height, 600) }}
-          className={`flex shrink-0 overflow-y-auto scrollbar-thin p-7 pt-16 sm:p-10 ${labelClasses(colorForSeed(post._id)).tint}`}
+          className={`flex shrink-0 overflow-y-auto scrollbar-thin p-7 pt-16 sm:p-10 ${labelClasses(color || colorForSeed(post._id)).tint}`}
         >
           <p className={`m-auto w-full font-display font-semibold whitespace-pre-wrap break-words ${long ? "text-lg sm:text-xl leading-relaxed" : "text-2xl sm:text-[32px] leading-snug sm:leading-[1.25]"}`}>
             {post.caption}

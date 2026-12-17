@@ -12,6 +12,9 @@ const { tripPhase } = require("../utils/trips");
 // @access  Protected
 const getUserProfile = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "User not found" });
+    }
     const user = await User.findById(req.params.id).select(
       PUBLIC_FIELDS + " followers following",
     );

@@ -5,16 +5,14 @@ import { useAuth } from "../contexts/useAuth";
 import Layout from "../components/Layout";
 import PostCard from "../components/PostCard";
 import Composer from "../components/feed/Composer";
+import usePostActions from "../components/feed/usePostActions";
 import { MiniProfile, SuggestedVoyagers, TipCard, TrendingPlaces } from "../components/feed/FeedRails";
 import { Button, Card, Tabs, labelClasses } from "../components/ui";
-import {
-  createPost, deletePost, editPost, getPosts, getSavedPosts, likePost, toggleArchivePost, toggleSavePost,
-} from "../services/postService";
+import { createPost, getPosts, getSavedPosts } from "../services/postService";
 import { getFollowingFeed, getSuggestedUsers, toggleFollow } from "../services/userService";
 import { getDestinations, getTrending } from "../services/exploreService";
 import { getTripSummaries } from "../services/tripService";
 import { COMPOSER_PROMPTS, FEED_HEADLINES, FEED_SUBTITLES, fillName, pickOne, tipOfTheDay } from "../utils/copy";
-import { toggleId } from "../utils/posts";
 
 const TABS = [
   { id: "latest", label: "Latest", color: "amber" },
@@ -77,7 +75,7 @@ export default function FeedPage() {
   // Posts per source. null = not loaded yet, "error" = couldn't load.
   // Latest and Trending are the same list in a different order.
   const [lists, setLists] = useState({ all: null, following: null, saved: null });
-  const [savedIds, setSavedIds] = useState(() => new Set(user?.savedPosts || []));
+  const { savedIds, setSavedIds, ...postActions } = usePostActions(user, lists, setLists);
   const [highlightId, setHighlightId] = useState(null);
   const [places, setPlaces] = useState([]);
   const [people, setPeople] = useState([]);
@@ -100,7 +98,7 @@ export default function FeedPage() {
       })
       // Keep what's already on screen if only a refresh failed
       .catch(() => setLists((l) => ({ ...l, [source]: Array.isArray(l[source]) ? l[source] : "error" })));
-  }, []);
+  }, [setSavedIds]);
 
   useEffect(() => {
     load("all");
@@ -143,56 +141,10 @@ export default function FeedPage() {
     return tab === "trending" ? [...list].sort((a, b) => trendingScore(b) - trendingScore(a)) : list;
   }, [list, tab]);
 
-  // Change posts wherever they're loaded. fn returns the new list.
-  const updateLists = (fn) =>
-    setLists((l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, Array.isArray(v) ? fn(v) : v])));
-
   const handleCreate = async (values) => {
     const post = await createPost(values);
     setLists((l) => ({ ...l, all: [post, ...(Array.isArray(l.all) ? l.all : [])] }));
     setTab("latest");
-  };
-
-  const handleLike = async (postId) => {
-    const flip = () => updateLists((posts) => posts.map((p) => (p._id === postId ? { ...p, likes: toggleId(p.likes, user.id) } : p)));
-    flip();
-    try {
-      await likePost(postId);
-    } catch {
-      flip();
-    }
-  };
-
-  const handleToggleSave = async (postId) => {
-    const flip = () =>
-      setSavedIds((ids) => {
-        const next = new Set(ids);
-        if (!next.delete(postId)) next.add(postId);
-        return next;
-      });
-    flip();
-    try {
-      await toggleSavePost(postId);
-    } catch {
-      flip();
-    }
-  };
-
-  // Deleting and archiving both take the post out of the feed
-  const removeWith = (request) => async (postId) => {
-    const before = lists;
-    updateLists((posts) => posts.filter((p) => p._id !== postId));
-    try {
-      await request(postId);
-    } catch {
-      setLists(before);
-    }
-  };
-
-  // Throws on failure; the edit dialog shows the error
-  const handleEdit = async (postId, updates) => {
-    const updated = await editPost(postId, updates);
-    updateLists((posts) => posts.map((p) => (p._id === postId ? updated : p)));
   };
 
   const handleFollow = async (id) => {
@@ -294,12 +246,8 @@ export default function FeedPage() {
                     <PostCard
                       post={post}
                       user={user}
-                      onLike={handleLike}
                       saved={savedIds.has(post._id)}
-                      onToggleSave={handleToggleSave}
-                      onEdit={handleEdit}
-                      onDelete={removeWith(deletePost)}
-                      onArchive={removeWith(toggleArchivePost)}
+                      {...postActions}
                       highlight={highlightId === post._id}
                     />
                   </div>

@@ -40,7 +40,7 @@ export default function DaySky({ cx, cy, d, side, hidden, motion }) {
   // On narrow screens the sky stays near the globe, off the text below it
   const fade = side ? null : `linear-gradient(to bottom, #000 ${cy + r * 0.7}px, transparent ${cy + r + 40}px)`;
   const mask = fade ? `${cut}, ${fade}` : cut;
-  const play = { animationPlayState: motion ? "running" : "paused" };
+  const play = motion ? "running" : "paused";
   return (
     <div
       aria-hidden="true"
@@ -62,7 +62,7 @@ export default function DaySky({ cx, cy, d, side, hidden, motion }) {
         }}
       />
       {CLOUDS.map((c) => (
-        <span key={c.y} className="absolute" style={{ top: `${c.y}%`, opacity: c.o, animation: `sky-cloud ${c.time}s linear ${c.at * c.time}s infinite`, ...play }}>
+        <span key={c.y} className="absolute" style={{ top: `${c.y}%`, opacity: c.o, animation: `sky-cloud ${c.time}s linear ${c.at * c.time}s infinite ${play}` }}>
           <Cloud w={side ? c.w : c.w * 0.5} />
         </span>
       ))}
@@ -71,12 +71,12 @@ export default function DaySky({ cx, cy, d, side, hidden, motion }) {
         <span
           key={i}
           className="absolute rounded-full"
-          style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.r, height: s.r, background: s.color, opacity: s.o, animation: `sky-float ${s.time}s ease-in-out ${s.wait}s infinite`, ...play }}
+          style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.r, height: s.r, background: s.color, opacity: s.o, animation: `sky-float ${s.time}s ease-in-out ${s.wait}s infinite ${play}` }}
         />
       ))}
       <svg
         className="absolute"
-        style={{ left: side ? cx - r * 1.12 : cx + r * 0.62, top: cy - r * (side ? 0.86 : 1.02), animation: "sky-birds 14s ease-in-out infinite", ...play }}
+        style={{ left: side ? cx - r * 1.12 : cx + r * 0.62, top: cy - r * (side ? 0.86 : 1.02), animation: `sky-birds 14s ease-in-out infinite ${play}` }}
         width={side ? 92 : 46}
         viewBox="0 0 92 46"
         fill="none"
