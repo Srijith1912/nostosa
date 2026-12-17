@@ -168,7 +168,7 @@ The photo stays dark in both themes, so hero text is always white. The h1 keeps 
 
 ### 5.2 The dusk illustration
 
-Not used on Explore. Use it as the 150px banner on the Profile header, the left panel of Login and Signup, and in empty states. It's built as the `DuskScene` component in `components/ui/DuskScene.jsx` (`aria-hidden`, absolutely positioned behind the content). The last path is filled with the page ground colour, `rgb(var(--bg))`, so the scene melts into the page in both themes.
+Not used on Explore. Use it on the left panel of Login and Signup, in empty states, and where the Profile globe can't load. It's built as the `DuskScene` component in `components/ui/DuskScene.jsx` (`aria-hidden`, absolutely positioned behind the content). The last path is filled with the page ground colour, `rgb(var(--bg))`, so the scene melts into the page in both themes.
 
 ```jsx
 <svg aria-hidden="true" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full">
@@ -231,19 +231,25 @@ Every page uses the App navbar (Explore uses the Public one), the 1280px contain
 Three columns (they stack on mobile; the side rails stay sticky on desktop):
 
 - **Left rail (≈230px):** a mini profile card (avatar 48, name, home city, trip and Voyager counts), then the feed nav as a vertical list with coloured dots: Latest (amber), Trending (coral), Voyagers you follow (blossom), Saved (sky). The ids `latest` / `trending` / `following` stay the same; only the icons change. Below it, a full-width amber "Plan a trip" button.
-- **Centre:** h1 "Stories from the road" (keep the rotating feed headline), subline, then the **composer** (avatar + pill input with the personalised prompt; Photo as a sky tint chip and Place as a coral tint chip, which open `ImageUpload` and the destination tag; amber "Post" button), then `PostCard`s.
+- **Centre:** h1 "Stories from the road" (keep the rotating feed headline), subline, then the **composer** (avatar + pill input with the personalised prompt; Photo as a sky tint chip and Place as a coral tint chip, which open the file picker and the destination tag; amber "Post" button), then `PostCard`s.
 - **Right rail (≈280px):** "Trending this week" (rank tiles 1–4 in tint colours plus name and country), a **Travel tip of the day** card (violet-tinted surface `#2E2A55` with border `#463F7A`, amber eyebrow), and "Voyagers to follow" (avatar, name, one-line interest, blossom-outline Follow button). That last block is new: suggest users with overlapping `travelInterests` whom you don't already follow.
 - Keep the share-link scroll-and-highlight, the "end of the trail" footer, archive/edit/delete and likeable comments.
 
 - *As built (Dec 15, 2026):* chosen from three clickable mockups (three columns, a photo gallery, a trail). The composer is always open: a text box that grows, then Photo, Place and Trip pills (36px pills in 44px targets) and Post. There is no Cancel; **Reset** appears once there's something to clear, with an Undo. Photo takes several files at once (Cloudinary) or a pasted link. Trip lists your saved trips, and says that attaching one turns on its public link. Saved is a feed tab now. The right column shows from 1280px; below that, "Voyagers to follow" sits between posts. "Trending this week" uses Explore's weekly picks, falling back to the curated list, and opens the Planner.
 
-### 6.4 Profile (`/profile/:userId`, `UserProfilePage.jsx`)
+### 6.4 Profile (`/profile/:userId`, `UserProfilePage.jsx`), as built
 
-- **Header card** (32px radius): a 150px `DuskScene` banner across the top. The avatar (120px, 6px `surface` ring) overlaps the banner by 56px. Next to it: the name (h1 34px), "home city · country", Edit profile (secondary pill) and a Settings icon button (own profile only; Follow / Following for others), the bio (max 60ch), then interest chips in label colours.
-- **Stats strip** under a divider: 4 equal cells (Trips amber · Posts sky · Voyagers blossom · Following teal), big numbers in Space Grotesk. The Voyagers and Following cells open the existing follower modals.
-- **Pill tabs:** Posts · Trips · Saved · Archived (lock icon, owner only).
-- **Posts tab:** a square-tile grid (auto-fit, min 260px) with a destination tag chip in the corner. The owner's own posts still open full `PostCard`s with the ⋮ menu.
-- **Recent trips** row: compact horizontal cards (88×72 thumbnail, title, "Month Year · style") and an "All trips →" link to `/trips`.
+Parts are in `components/profile/`.
+
+- **Hero** (`ProfileGlobe` with `ProfileIntro` inside it): the person and a whole, slowly turning globe as one scene, filling the first screen from 1024px. Below that the globe sits on top. No cards or boxes; the map's sky is the page ground, so it has no edge.
+- **The person:** avatar (108px, 84px on phones), name, home and "Voyager since", bio, interest chips (a check marks the ones you share), four coloured numbers (they open a tab or a list), Edit profile and Settings or Follow, the next trip (own profile only), then the **Dream passport**.
+- **Dream passport:** a row of small ink stamps, one for every saved trip. A dated trip shows its month ("Apr 2026"), one without dates says "Someday". No trip has to have happened.
+- **Globe:** photo pins for trips and posts, whole towns or regions only. Ring colours: past teal, coming up amber, someday violet, posts only sky. Controls: Spin (lands on one of the places in `spinPlaces.js`), Reset, Pause or Play, zoom. It waits while it's being used, then carries on. It starts still when the device asks for less motion, and Play overrides that.
+- **Sky:** stars at night; a morning sky with clouds, birds and coloured specks in Daybreak (`DaySky`).
+- **Place card:** photo, trip, dates, and "Open trip", "Plan a trip here" or the posts from there. Fixed to the bottom of the screen on phones.
+- **Pill tabs:** Posts · Trips · Saved · Archived (the last two are owner only), kept in `?tab=`.
+- **Posts:** square tiles, 2 to 4 across, with the place, and likes and comments on hover. Posts without a photo show their words on a label colour. A tile opens the same popup as the Feed, with the owner's menu.
+- **Trips:** 4:3 photo tiles. Your own have a "show on profile" switch, off by default.
 
 ### 6.5 My trips (`/trips`, `SavedTripsPage.jsx`)
 

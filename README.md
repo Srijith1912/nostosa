@@ -35,7 +35,8 @@ An AI-powered travel planning web app where users generate personalized itinerar
 
 ### Account
 - **Authentication** — Email/password (JWT) with strong password rules (≥8 chars, uppercase, number, special char) and live validation, plus **Sign in with Google** (OAuth).
-- **Unified Profile** — Account hub with bio, location, travel-interest chips, profile picture, posts, saved trips, bookmarks, a private **Archived** tab, follow stats, and quick actions.
+- **Profile with a globe** — You beside a slowly turning globe with your places as photo pins, and a **Dream passport** with a stamp for every trip you've saved. Spin it to land somewhere worth going. Posts, trips, bookmarks and a private **Archived** tab sit below.
+- **Trips on your profile, if you want** — Each trip has its own switch, off by default. Others only see a dated trip once it's over, so nobody can tell when you're away.
 - **Settings** — Change password and email (both require current-password confirmation).
 - **Public Explore landing** — Browse 20 curated destinations + a weekly AI-cached "Trending this week" strip without an account; sign up only when you want to plan or post.
 - **Contact page** — A form (name/email/message) wired to Formspree, with an email fallback.
@@ -166,7 +167,6 @@ nostosa/
 │   │   │   ├── Avatar.jsx               # Image-or-initials gradient avatar
 │   │   │   ├── DestinationInput.jsx     # Debounced Mapbox autocomplete
 │   │   │   ├── GoogleSignInButton.jsx   # Sign in with Google (GIS)
-│   │   │   ├── ImageUpload.jsx          # Cloudinary upload + URL-paste fallback
 │   │   │   ├── ItineraryEditor.jsx      # Manual day/activity/tip editor
 │   │   │   ├── Layout.jsx / Navbar.jsx  # Navbar has the dark/light toggle
 │   │   │   ├── MapView.jsx              # Mapbox map, labeled pins + day filter
@@ -220,6 +220,7 @@ nostosa/
 | GET | `/api/trips` · `/api/trips/:id` | List / get trips | Yes |
 | PUT | `/api/trips/:id` | Save edits: title, notes and/or the full edited itinerary | Yes |
 | DELETE | `/api/trips/:id` | Delete a trip | Yes |
+| PUT | `/api/trips/:id/profile` | Show the trip on your profile or hide it (`{ show }`); showing it turns its public link on | Yes |
 | PUT | `/api/trips/:id/share` | Turn the public read-only link on or off (`{ enabled }` → `{ shareId }`) | Yes |
 | GET | `/api/trips/shared/:shareId` | A shared trip, read-only (no notes) | No |
 | GET | `/api/trips/shared/:shareId/pins` · `/weather` | Map pins and weather for a shared trip, from its own places and dates | No |
@@ -243,6 +244,7 @@ nostosa/
 | Method | Endpoint | Description | Auth |
 | --- | --- | --- | --- |
 | GET | `/api/users/:id` | Public profile + follow counts + isFollowing | Yes |
+| GET | `/api/users/:id/trips` | All your own trips, or the ones someone shows on their profile (never one that's ahead or under way) | Yes |
 | POST | `/api/users/:id/follow` | Toggle follow | Yes |
 | GET | `/api/users/:id/followers` · `/following` | Follower / following lists | Yes |
 | GET | `/api/users/me/feed` | Posts from people you follow | Yes |
@@ -256,6 +258,7 @@ nostosa/
 | GET | `/api/weather?city=&start=&days=` | Forecast: the trip's dates when within ~16 days, else the next 5 days (Open-Meteo) | Yes |
 | GET | `/api/photos?query=` | Best landscape photo (Pexels proxy) | No |
 | POST | `/api/geo/pins` | Coordinates for a trip's named places (Wikipedia → Nominatim, cached) | Yes |
+| POST | `/api/geo/spots` | Coordinates and country for whole places, for the profile globe (cached) | Yes |
 | GET | `/api/geo/suggest?q=` | Place suggestions with region and country (Open-Meteo, cached) | No |
 
 ---

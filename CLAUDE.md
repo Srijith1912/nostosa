@@ -29,8 +29,9 @@ client/src/
   pages/        ExplorePage (public landing at /), TripPlannerPage, TripDetailPage, SavedTripsPage,
                 FeedPage, UserProfilePage, SettingsPage, Login/Signup, Contact, Privacy
   components/   ui/ (the design kit), itinerary/, feed/ (composer, post popup, carousel, side columns),
+                profile/ (globe, intro, stamps, tiles, dialogs),
                 Navbar, Layout, PostCard, MapView, PlannerChat, ItineraryEditor, PackingList,
-                WeatherStrip, DestinationInput, SmartImage, ImageUpload, Avatar, GoogleSignInButton
+                WeatherStrip, DestinationInput, SmartImage, Avatar, GoogleSignInButton
   services/     one Axios module per API area (auth, trip, post, user, explore, geo, weather)
   contexts/     AuthContext (the provider) and useAuth.js (the hook; import it from here)
   utils/        copy.js (rotating headlines + HERO_PHOTOS), photo.js / wikiPhoto.js, passwordRules.js,
@@ -54,6 +55,8 @@ Routes: `/` Explore (public), `/login`, `/signup`, `/contact`, `/privacy`, `/t/:
 - **Dev port:** the client always runs on 5173 (`strictPort`). The Mapbox token only allows that address and the live site; anywhere else the tiles come back 403 and the map is blank.
 - **Photos:** `<SmartImage query=…>` tries Pexels (server proxy), then Wikipedia, then curated fallbacks. Don't use `source.unsplash.com`; it's dead.
 - **Posts** leave the API through `toPublicPost` (`server/utils/posts.js`): `images` is always filled in (old posts only have `imageUrl`), and `trip` is there only while that trip's public link is on. Attaching a trip turns its link on. Never populate an author's email.
+- **Trips on a profile** are off by default (`showOnProfile`). Switching one on turns its public link on; turning the link off takes it off the profile. Others never get a trip that's ahead or under way (`tripPhase` in `server/utils/trips.js`), so nobody can tell when someone is away.
+- **Profile globe:** `POST /api/geo/spots` finds its places (names with a comma through Nominatim, single names through Wikipedia); an unsure one gets no pin. Mapbox draws the globe in perspective, so its zoom is worked out from the map's height (`place` in `ProfileGlobe.jsx`). Mapbox doesn't notice the hero changing height; call `map.resize()`. Full-page screenshots squash the globe: check it with a normal one.
 - **Pasted photo links** are checked by loading the picture (`checkImageLink` in `utils/posts.js`), not by what the address looks like.
 - **Popups** use `Dialog` / `ConfirmDialog` from `components/ui` (focus, Escape and scroll lock are handled), not `window.confirm`.
 - **Likes and follows** are optimistic UI. Archived posts are visible only to their owner.
