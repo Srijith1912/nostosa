@@ -86,7 +86,7 @@ export const POST_PLACES = {
   "Cape Town": { lat: -33.92, lng: 18.42 },
 };
 
-// Places to discover: in the real page these are the 20 Explore destinations
+// Where Spin can land: in the real page, the Explore and trending destinations
 export const IDEAS = [
   { id: "i1", kind: "idea", name: "Patagonia", country: "Argentina and Chile", hook: "Granite towers and big skies", lat: -50.34, lng: -72.26 },
   { id: "i2", kind: "idea", name: "Queenstown", country: "New Zealand", hook: "Lakes, peaks and a bit of adrenaline", lat: -45.03, lng: 168.66 },
@@ -98,6 +98,20 @@ export const IDEAS = [
   { id: "i8", kind: "idea", name: "Serengeti", country: "Tanzania", hook: "The great migration", lat: -2.33, lng: 34.83 },
   { id: "i9", kind: "idea", name: "Prague", country: "Czechia", hook: "Spires, bridges and late trams", lat: 50.08, lng: 14.44 },
   { id: "i10", kind: "idea", name: "Oaxaca", country: "Mexico", hook: "Markets, mole and mezcal", lat: 17.07, lng: -96.73 },
+  { id: "i11", kind: "idea", name: "Petra", country: "Jordan", hook: "A city cut into rose-red rock", lat: 30.33, lng: 35.44 },
+  { id: "i12", kind: "idea", name: "Luang Prabang", country: "Laos", hook: "Temples where two rivers meet", lat: 19.89, lng: 102.14 },
+  { id: "i13", kind: "idea", name: "Lofoten", country: "Norway", hook: "Red cabins under sharp peaks", lat: 68.15, lng: 13.6 },
+  { id: "i14", kind: "idea", name: "Zanzibar", country: "Tanzania", hook: "Spice, dhows and white sand", lat: -6.16, lng: 39.2 },
+  { id: "i15", kind: "idea", name: "Jaipur", country: "India", hook: "Pink walls and hilltop forts", lat: 26.91, lng: 75.79 },
+  { id: "i16", kind: "idea", name: "Dubrovnik", country: "Croatia", hook: "Walk the walls above the Adriatic", lat: 42.65, lng: 18.09 },
+  { id: "i17", kind: "idea", name: "Galápagos", country: "Ecuador", hook: "Animals that aren't afraid of you", lat: -0.74, lng: -90.31 },
+  { id: "i18", kind: "idea", name: "Quebec City", country: "Canada", hook: "Cobbles, snow and good bread", lat: 46.81, lng: -71.21 },
+  { id: "i19", kind: "idea", name: "Havana", country: "Cuba", hook: "Old cars and loud music", lat: 23.11, lng: -82.37 },
+  { id: "i20", kind: "idea", name: "Edinburgh", country: "Scotland", hook: "Castles, closes and rain worth it", lat: 55.95, lng: -3.19 },
+  { id: "i21", kind: "idea", name: "Cappadocia", country: "Türkiye", hook: "Balloons over stone chimneys", lat: 38.64, lng: 34.83 },
+  { id: "i22", kind: "idea", name: "Jeju", country: "South Korea", hook: "A volcano, waterfalls and tangerines", lat: 33.38, lng: 126.55 },
+  { id: "i23", kind: "idea", name: "Tasmania", country: "Australia", hook: "Wild coast at the end of the map", lat: -42, lng: 146.6 },
+  { id: "i24", kind: "idea", name: "Kotor", country: "Montenegro", hook: "A fjord, nearly, with stone towns", lat: 42.42, lng: 18.77 },
 ];
 
 export const COMMENTS = [

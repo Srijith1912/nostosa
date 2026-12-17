@@ -1,25 +1,26 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Map, { AttributionControl, Marker } from "react-map-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { ArrowRight, ChevronLeft, ChevronRight, Globe2, Minus, Plus, Shuffle, X } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Minus, Pause, Play, Plus, RotateCcw, Shuffle, X } from "lucide-react";
 import SmartImage from "../../components/SmartImage";
 import { Button } from "../../components/ui";
+import DaySky from "./DaySky";
 import { dayMonth, yearOf } from "./profileMock";
 
-// The interactive cover of the Profile mockup: a themed globe (or flat map) with
-// the person's places as photo pins. Nothing here is saved or sent anywhere.
+// The hero of the Profile mockup: the person (children) beside a themed globe
+// with their places as photo pins. Nothing here is saved or sent anywhere.
 
 // Both themes' map colours. `space` is the page ground, so the map has no edge.
 const LOOK = {
   night: {
     style: "mapbox://styles/mapbox/dark-v11",
-    land: "#3C4670", water: "#1B203B", line: "#4A5480", label: "#C3C7DA", halo: "#1A1F33",
-    fog: { color: "#5A4684", "high-color": "#2E2858", "space-color": "#1A1F33", "horizon-blend": 0.06, "star-intensity": 0.35 },
+    land: "#3C4670", water: "#1B203B", line: "#56618F", road: "#4E5985", building: "#465080", label: "#D0D4E4", halo: "#1A1F33",
+    fog: { color: "#5A4684", "high-color": "#2E2858", "space-color": "#1A1F33", "horizon-blend": 0.06, "star-intensity": 0.45 },
   },
   day: {
     style: "mapbox://styles/mapbox/light-v11",
-    land: "#FBF7F0", water: "#C9D8DE", line: "#CDBFA9", label: "#555B73", halo: "#FBF7F0",
-    fog: { color: "#F3D9BE", "high-color": "#E9DCCB", "space-color": "#EEE7DB", "horizon-blend": 0.05, "star-intensity": 0 },
+    land: "#FFF3DA", water: "#8CC4DF", line: "#D3A56C", road: "#E8C592", building: "#F6DFB8", label: "#2F3550", halo: "#FFF8EA",
+    fog: { color: "rgba(255, 196, 140, 0.55)", "high-color": "#FFC08A", "space-color": "#EEE7DB", "horizon-blend": 0.03, "star-intensity": 0 },
   },
 };
 
@@ -36,7 +37,10 @@ function paint(map, look) {
   for (const { id, type } of map.getStyle().layers) {
     if (type === "background") map.setPaintProperty(id, "background-color", look.land);
     else if (id === "water") map.setPaintProperty(id, "fill-color", look.water);
+    else if (id === "waterway") map.setPaintProperty(id, "line-color", look.water);
+    else if (id === "building") map.setPaintProperty(id, "fill-color", look.building);
     else if (id.startsWith("admin")) map.setPaintProperty(id, "line-color", look.line);
+    else if (type === "line") map.setPaintProperty(id, "line-color", look.road);
     else if (type === "fill") map.setPaintProperty(id, "fill-opacity", 0.25);
     else if (type === "symbol") {
       map.setPaintProperty(id, "text-color", look.label);
@@ -45,14 +49,42 @@ function paint(map, look) {
   }
 }
 
+// Where the globe goes in a hero of w × h: beside the profile on wide screens,
+// above it on narrow ones, always whole. d is its diameter on screen.
+function place({ w, h }, barHeight) {
+  const side = w >= 1024;
+  const phone = w < 640;
+  const left = side ? Math.max((w - 1280) / 2, 0) + (w >= 1280 ? 540 : 470) : 0;
+  const right = phone ? 56 : 0; // the buttons stand beside the globe on phones
+  const tall = side ? Math.min(h, window.innerHeight - 72) - barHeight : phone ? 276 : 420;
+  const top = phone ? 18 : 66;
+  const bottom = side ? 26 : 22;
+  const d = Math.min(tall - top - bottom, (w - left - right) * 0.88);
+  // Mapbox draws the globe in perspective, so its size depends on the map's height
+  const r = d / 2;
+  const far = 1.5 * h;
+  const globe = (r * r) / far + Math.sqrt((r * r / far) ** 2 + r * r);
+  return {
+    side, left, tall, d,
+    cx: left + (w - left - right) / 2,
+    cy: top + (tall - top - bottom) / 2,
+    zoom: Math.log2(globe / 115.2),
+    padding: { top, right, left, bottom: Math.max(0, h - tall) + bottom },
+  };
+}
+
+const HOME = { lng: 12, lat: 24 };
+const MAX_ZOOM = 13;
 const ease = (t) => 1 - (1 - t) ** 3;
 const RING = { done: "border-teal", next: "border-amber", post: "border-sky" };
+const NAME = "pointer-events-none absolute whitespace-nowrap rounded-full bg-[#1A1F33]/90 px-2.5 py-1 text-[13px] font-semibold text-[#FFFFFF] transition";
 
 function Pin({ stop, on, onPick, i }) {
   return (
     <Marker longitude={stop.lng} latitude={stop.lat} occludedOpacity={0} style={{ zIndex: on ? 3 : 2 }}>
       <button
         type="button"
+        data-pin
         aria-label={`${stop.name}, ${stop.country}`}
         aria-pressed={on}
         onClick={(e) => {
@@ -60,207 +92,275 @@ function Pin({ stop, on, onPick, i }) {
           onPick(stop);
         }}
         style={{ animationDelay: `${i * 70}ms` }}
-        className="pf-drop group/pin relative flex h-14 w-14 items-center justify-center"
+        className="pf-drop group/pin relative flex h-12 w-12 items-center justify-center"
       >
         {on && <span aria-hidden="true" className="pf-ripple absolute inset-0 rounded-full border-2 border-accent" />}
-        <img src={stop.photo} alt="" draggable="false" className={`pf-wobble h-11 w-11 rounded-full border-[3px] object-cover shadow-float transition-transform duration-300 group-hover/pin:scale-125 group-active/pin:scale-95 ${RING[stop.kind]} ${on ? "scale-125" : ""}`} />
-        <span className={`pointer-events-none absolute top-[58px] whitespace-nowrap rounded-full bg-[#1A1F33]/90 px-2.5 py-1 text-[13px] font-semibold text-[#FFFFFF] transition ${on ? "opacity-100" : "opacity-0 group-hover/pin:opacity-100 group-focus-visible/pin:opacity-100"}`}>
-          {stop.name}
-        </span>
+        <img src={stop.photo} alt="" draggable="false" className={`pf-wobble h-10 w-10 rounded-full border-[3px] object-cover shadow-float transition-transform duration-300 group-hover/pin:scale-125 group-active/pin:scale-95 ${RING[stop.kind]} ${on ? "scale-125" : ""}`} />
+        <span className={`${NAME} top-[52px] ${on ? "opacity-100" : "opacity-0 group-hover/pin:opacity-100 group-focus-visible/pin:opacity-100"}`}>{stop.name}</span>
       </button>
     </Marker>
   );
 }
 
-// Places the person hasn't been to: small dots that open a "plan it" card
-function IdeaDot({ idea, on, onPick }) {
+// Where Spin landed, or the country or city that was clicked
+function Found({ spot }) {
   return (
-    <Marker longitude={idea.lng} latitude={idea.lat} occludedOpacity={0} style={{ zIndex: on ? 3 : 1 }}>
-      <button type="button" aria-label={`Explore ${idea.name}, ${idea.country}`} aria-pressed={on} onClick={(e) => { e.stopPropagation(); onPick(idea); }} className="group/dot relative flex h-11 w-11 items-center justify-center">
-        <span className={`block rounded-full bg-accent transition-all duration-300 group-hover/dot:h-5 group-hover/dot:w-5 ${on ? "h-5 w-5" : "h-2.5 w-2.5 opacity-80"}`} />
-        <span className={`pointer-events-none absolute top-9 whitespace-nowrap rounded-full bg-[#1A1F33]/90 px-2.5 py-1 text-[13px] font-semibold text-[#FFFFFF] transition ${on ? "opacity-100" : "opacity-0 group-hover/dot:opacity-100"}`}>{idea.name}</span>
-      </button>
+    <Marker longitude={spot.lng} latitude={spot.lat} occludedOpacity={0} style={{ zIndex: 3, pointerEvents: "none" }}>
+      <span className="relative flex h-12 w-12 items-center justify-center">
+        <span className="pf-ripple absolute inset-0 rounded-full border-2 border-accent" />
+        <span className="h-5 w-5 rounded-full border-[3px] border-[#FFFFFF] bg-accent shadow-float" />
+        <span className={`${NAME} top-[42px]`}>{spot.name}</span>
+      </span>
     </Marker>
   );
 }
 
-function PlaceCard({ stop, own, onStep, at, total, onClose, onShowPosts }) {
+function PlaceCard({ stop, own, onStep, at, total, onClose, onShowPosts, style }) {
   const { trip, posts = [] } = stop;
   const line = trip
     ? `${dayMonth(trip.starts)} to ${dayMonth(trip.ends)}, ${yearOf(trip.ends)}`
     : stop.kind === "post"
       ? "Posted from here"
-      : stop.hook || "Somewhere new";
+      : stop.hook;
   const arrow = "inline-flex h-11 w-11 items-center justify-center rounded-full text-text-2 hover:bg-raised hover:text-text transition";
   return (
-    <section aria-label={stop.name} aria-live="polite" className="pf-card absolute inset-x-4 bottom-12 z-10 flex overflow-hidden rounded-[24px] bg-surface/95 shadow-float backdrop-blur sm:inset-x-auto sm:bottom-auto sm:right-[max(32px,calc((100vw-1280px)/2+32px))] sm:top-20 sm:block sm:w-[300px]">
-      <div className="relative w-28 shrink-0 overflow-hidden bg-raised sm:h-44 sm:w-full">
+    <section data-chrome aria-label={stop.name} aria-live="polite" style={style} className="pf-card fixed inset-x-3 z-20 mx-auto flex max-w-[420px] lg:absolute lg:inset-x-auto overflow-hidden rounded-[22px] bg-surface/95 shadow-float backdrop-blur">
+      <div className="relative w-24 shrink-0 overflow-hidden bg-raised sm:w-32">
         <SmartImage key={stop.id} src={stop.photo} query={`${stop.name} ${stop.country}`.trim()} alt="" size={700} className="absolute inset-0 h-full w-full object-cover" />
       </div>
-      <button type="button" aria-label="Close this place" onClick={onClose} className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1A1F33]/80 text-[#FFFFFF]"><X size={16} aria-hidden="true" /></span>
-      </button>
-      <div className="min-w-0 flex-1 p-3.5 sm:p-4">
-        <p className="truncate pr-9 font-display text-lg font-semibold leading-tight sm:pr-0 sm:text-xl">{stop.name}</p>
-        <p className="mt-0.5 truncate text-[13px] text-text-muted">{trip ? trip.title : stop.country}</p>
-        <p className="mt-0.5 text-[13px] text-text-2">{line}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-x-1">
+      <div className="min-w-0 flex-1 py-3 pl-4 pr-2">
+        <p className="truncate pr-9 font-display text-lg font-semibold leading-tight">{stop.name}</p>
+        <p className="mt-0.5 truncate pr-9 text-[13px] text-text-muted">{trip ? trip.title : stop.country}</p>
+        <p className="truncate text-[13px] text-text-2">{line}</p>
+        <div className="mt-1 flex items-center">
           {trip ? (
-            <Button variant="ghost" iconRight={ArrowRight} className="!px-3 -ml-3">{own ? "Open trip" : "See the trip"}</Button>
+            <Button variant="ghost" className="!px-2.5 -ml-2.5">{own ? "Open trip" : "See trip"}</Button>
           ) : (
-            stop.kind !== "post" && <Button className="!px-4">Plan a trip here</Button>
+            stop.kind !== "post" && <Button iconRight={ArrowRight} className="!px-4">Plan a trip here</Button>
           )}
           {posts.length > 0 && (
-            <Button variant="ghost" className={trip ? "!px-3" : "!px-3 -ml-3"} onClick={() => onShowPosts(stop)}>
+            <Button variant="ghost" className={trip ? "!px-2.5" : "!px-2.5 -ml-2.5"} onClick={() => onShowPosts(stop)}>
               {posts.length} {posts.length === 1 ? "post" : "posts"}
             </Button>
           )}
+          {at >= 0 && total > 1 && (
+            <span className="ml-auto flex items-center">
+              <button type="button" aria-label="Previous place" onClick={() => onStep(-1)} className={arrow}><ChevronLeft size={20} aria-hidden="true" /></button>
+              <button type="button" aria-label="Next place" onClick={() => onStep(1)} className={arrow}><ChevronRight size={20} aria-hidden="true" /></button>
+            </span>
+          )}
         </div>
-        {onStep && (
-          <div className="-mx-2 flex items-center sm:mt-1 sm:border-t sm:border-line-soft sm:pt-1">
-            <button type="button" aria-label="Previous place" onClick={() => onStep(-1)} className={arrow}><ChevronLeft size={20} aria-hidden="true" /></button>
-            <span className="flex-1 text-center text-[13px] text-text-muted">{at < 0 ? "Back to the pins" : `${at + 1} of ${total}`}</span>
-            <button type="button" aria-label="Next place" onClick={() => onStep(1)} className={arrow}><ChevronRight size={20} aria-hidden="true" /></button>
-          </div>
-        )}
       </div>
+      <button type="button" aria-label="Close this place" onClick={onClose} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-text-2 hover:text-text">
+        <X size={18} aria-hidden="true" />
+      </button>
     </section>
   );
 }
 
 const CONTROL = "inline-flex h-11 min-w-[44px] items-center justify-center gap-2 rounded-full bg-surface/90 px-3 text-sm font-semibold text-text shadow-float backdrop-blur hover:bg-raised active:scale-95 transition";
 
-export default function ProfileMap({ stops, ideas, selected, onSelect, onShowPosts, own, globe, motion }) {
+export default function ProfileMap({ stops, ideas, selected, onSelect, onShowPosts, own, motion, barHeight = 0, children }) {
   const theme = useSyncExternalStore(watchTheme, readTheme);
   const look = LOOK[theme];
-  const [phone] = useState(() => window.innerWidth < 640);
   const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 640);
-  const [ready, setReady] = useState(null); // the key of the map that has loaded
-  const [touched, setTouched] = useState(false); // stops the idle turning for good
+  const [box, setBox] = useState(() => ({ w: document.documentElement.clientWidth, h: window.innerHeight - 72 }));
+  const [ready, setReady] = useState(null); // the theme whose map has loaded
+  const [near, setNear] = useState(false); // zoomed in: the map runs under the profile
+  const [paused, setPaused] = useState(false);
+  const loaded = ready === theme;
+  const at = place(box, barHeight);
+
+  const hero = useRef(null);
   const ref = useRef(null);
   const frame = useRef(0);
+  const spinning = useRef(false);
   const drag = useRef(null);
-  const mapKey = `${theme}-${globe}`;
-  const loaded = ready === mapKey;
-  const home = globe
-    ? { longitude: 5, latitude: 24, zoom: phone ? 1.05 : 1.95 }
-    : { longitude: phone ? 8 : 12, latitude: 34, zoom: phone ? 0.1 : 1.35 };
-  const base = useRef(home);
+  const last = useRef({ down: false, time: 0 }); // the visitor's last touch
+  const recent = useRef([]); // where Spin landed lately, so it doesn't repeat
+  const hadCard = useRef(false);
+  const now = useRef(at);
   useEffect(() => {
-    base.current = home;
+    now.current = at;
   });
 
-  // Go to the chosen place, leaving room for its card
-  useEffect(() => {
-    const map = ref.current?.getMap();
-    if (!map || !loaded || !selected) return;
-    cancelAnimationFrame(frame.current);
-    map.flyTo({
-      center: [selected.lng, selected.lat],
-      zoom: Math.max(map.getZoom() > 6 ? 6 : map.getZoom(), phone ? 2.4 : 3.3),
-      offset: phone ? [0, -70] : [-120, -10],
-      duration: motion ? 1600 : 0,
-      essential: true,
-    });
-  }, [selected, loaded, motion, phone]);
+  const mapOf = () => ref.current?.getMap();
 
-  // Until someone touches it, the globe turns slowly
   useEffect(() => {
-    const map = ref.current?.getMap();
-    if (!map || !loaded || !globe || !motion || touched || selected) return undefined;
-    let last = performance.now();
-    let id = requestAnimationFrame(function turn(now) {
-      const c = map.getCenter();
-      map.jumpTo({ center: [c.lng + (now - last) * 0.0035, c.lat] });
-      last = now;
+    const seen = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }));
+    seen.observe(hero.current);
+    return () => seen.disconnect();
+  }, []);
+
+  // Keep the globe in its spot when the window changes size
+  useEffect(() => {
+    if (loaded) mapOf()?.jumpTo({ zoom: now.current.zoom, padding: now.current.padding });
+  }, [box.w, box.h, barHeight, loaded]);
+
+  // A chosen place: fly in. When its card closes: back out, and keep turning.
+  useEffect(() => {
+    const map = mapOf();
+    if (!map || !loaded) return;
+    if (selected) {
+      hadCard.current = true;
+      map.flyTo({
+        center: [selected.lng, selected.lat],
+        zoom: Math.min(Math.max(map.getZoom(), now.current.zoom + 1.5), 6),
+        padding: now.current.padding,
+        offset: [0, now.current.side ? -60 : 0],
+        duration: motion ? 1600 : 0,
+        essential: true,
+      });
+    } else if (hadCard.current) {
+      hadCard.current = false;
+      if (spinning.current) return;
+      map.easeTo({ center: [map.getCenter().lng, HOME.lat], zoom: now.current.zoom, padding: now.current.padding, duration: motion ? 1200 : 0, essential: true });
+    }
+  }, [selected, loaded, motion]);
+
+  // The globe turns by itself. It waits while someone is using it, has a pin
+  // under the pointer or has zoomed in close, then carries on and levels itself.
+  useEffect(() => {
+    const map = mapOf();
+    if (!map || !loaded || !motion || paused || selected) return undefined;
+    let before = performance.now();
+    let id = requestAnimationFrame(function turn(time) {
+      const dt = Math.min(time - before, 50);
+      before = time;
       id = requestAnimationFrame(turn);
+      const { zoom } = now.current;
+      if (spinning.current || last.current.down || time - last.current.time < 1800 || map.isMoving()) return;
+      const zoomed = map.getZoom() - zoom;
+      if (zoomed > 2.2 || hero.current?.querySelector("[data-pin]:hover")) return;
+      const c = map.getCenter();
+      if (zoomed > 0.6) {
+        // A light zoom keeps its place and turns more slowly
+        map.jumpTo({ center: [c.lng + (dt * 0.0045) / 2 ** (zoomed + 0.5), c.lat] });
+        return;
+      }
+      const back = Math.min(1, dt * 0.0012);
+      map.jumpTo({ center: [c.lng + dt * 0.0045, c.lat + (HOME.lat - c.lat) * back], zoom: map.getZoom() - zoomed * back });
     });
     return () => cancelAnimationFrame(id);
-  }, [loaded, globe, motion, touched, selected]);
+  }, [loaded, motion, paused, selected]);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  const stopIdle = () => {
-    setTouched(true);
+  const stopSpin = () => {
+    spinning.current = false;
     cancelAnimationFrame(frame.current);
   };
 
-  // Two full turns, slowing down, then it lands on somewhere new
+  // Two full turns, slowing down, then it lands on somewhere good
   const spin = () => {
-    const map = ref.current?.getMap();
+    const map = mapOf();
     if (!map) return;
-    stopIdle();
-    onSelect(null);
-    const options = ideas.filter((i) => i.id !== selected?.id);
+    stopSpin();
+    const options = ideas.filter((i) => !recent.current.includes(i.id));
     const to = options[Math.floor(Math.random() * options.length)];
-    if (!motion || !globe) return onSelect(to);
+    recent.current = [...recent.current, to.id].slice(-8);
+    if (!motion) {
+      onSelect(to);
+      return;
+    }
+    spinning.current = true;
+    onSelect(null);
     const from = map.getCenter();
     const z = map.getZoom();
     const turn = ((to.lng - from.lng + 540) % 360) - 180 + 720;
     const start = performance.now();
-    const step = (now) => {
-      const t = ease(Math.min(1, (now - start) / 2600));
-      map.jumpTo({ center: [from.lng + turn * t, from.lat + (to.lat - from.lat) * t], zoom: z + (base.current.zoom - z) * Math.min(1, t * 2) });
-      if (now - start < 2600) frame.current = requestAnimationFrame(step);
-      else onSelect(to);
+    const step = (time) => {
+      const raw = Math.min(1, Math.max(0, time - start) / 2600);
+      const t = ease(raw);
+      map.jumpTo({ center: [from.lng + turn * t, from.lat + (to.lat - from.lat) * t], zoom: z + (now.current.zoom - z) * Math.min(1, t * 2), padding: now.current.padding });
+      if (raw < 1) frame.current = requestAnimationFrame(step);
+      else {
+        spinning.current = false;
+        onSelect(to);
+      }
     };
     frame.current = requestAnimationFrame(step);
   };
 
   const zoomBy = (d) => {
-    stopIdle();
-    ref.current?.getMap().easeTo({ zoom: ref.current.getMap().getZoom() + d, duration: motion ? 350 : 0, essential: true });
+    stopSpin();
+    const map = mapOf();
+    const around = selected ? [selected.lng, selected.lat] : undefined; // keep an open place in view
+    map?.easeTo({ zoom: map.getZoom() + d, around, duration: motion ? 350 : 0, essential: true });
   };
-  const seeAll = () => {
-    stopIdle();
+  const reset = () => {
+    stopSpin();
+    hadCard.current = false;
+    setPaused(false);
     onSelect(null);
-    ref.current?.getMap().flyTo({ center: [home.longitude, home.latitude], zoom: home.zoom, duration: motion ? 1400 : 0, essential: true });
+    last.current = { down: false, time: 0 };
+    const { zoom, padding } = now.current;
+    mapOf()?.flyTo({ center: [HOME.lng, HOME.lat], zoom, padding, bearing: 0, pitch: 0, duration: motion ? 1400 : 0, essential: true });
   };
 
   // Clicking a country, city or mountain on the map itself opens a card for it
   const pickLabel = (e) => {
     const { x, y } = e.point;
-    const near = e.target.queryRenderedFeatures([[x - 28, y - 22], [x + 28, y + 22]], { layers: LABELS.filter((l) => e.target.getLayer(l)) });
-    const hit = near.find((f) => f.geometry.type === "Point");
-    if (!hit) return onSelect(null);
+    const spots = e.target.queryRenderedFeatures([[x - 28, y - 22], [x + 28, y + 22]], { layers: LABELS.filter((l) => e.target.getLayer(l)) });
+    const hit = spots.find((f) => f.geometry.type === "Point");
+    if (!hit) {
+      onSelect(null);
+      return;
+    }
     const [lng, lat] = hit.geometry.coordinates;
     const name = hit.properties.name_en || hit.properties.name;
-    const isCountry = hit.layer.id === "country-label";
-    onSelect({ id: `label-${name}`, kind: "label", name, country: "", hook: isCountry ? "A whole country to pick from" : "Not on this profile yet", lat, lng });
+    const country = hit.layer.id === "country-label";
+    onSelect({ id: `label-${name}`, kind: "label", name, country: "", hook: country ? "A whole country to pick from" : "Not on this profile yet", lat, lng });
   };
 
-  // On touch screens a sideways drag turns the map and a vertical one still
-  // scrolls the page, so the cover can't trap you.
+  // On touch screens a sideways drag turns the globe and a vertical one still
+  // scrolls the page, so the hero can't trap you.
   const onPointerDown = (e) => {
-    stopIdle();
-    if (!touch || e.target.closest("[data-chrome]")) return;
-    drag.current = { x: e.clientX, v: 0, at: e.timeStamp };
+    if (e.target.closest("[data-chrome]")) return;
+    stopSpin();
+    last.current = { down: true, time: performance.now() };
+    // A second finger means a pinch, which the map handles
+    drag.current = touch && e.isPrimary ? { x: e.clientX, v: 0, at: e.timeStamp } : null;
   };
-  const perPx = () => 360 / (512 * 2 ** ref.current.getMap().getZoom());
+  const perPx = () => 360 / (512 * 2 ** mapOf().getZoom());
   const onPointerMove = (e) => {
-    if (!drag.current || e.pointerType === "mouse") return;
-    const map = ref.current.getMap();
+    if (!drag.current || e.pointerType === "mouse" || !mapOf()) return;
+    const map = mapOf();
     const dx = e.clientX - drag.current.x;
     drag.current = { x: e.clientX, v: dx / Math.max(1, e.timeStamp - drag.current.at), at: e.timeStamp };
     const c = map.getCenter();
     map.jumpTo({ center: [c.lng - dx * perPx(), c.lat] });
   };
   const onPointerEnd = () => {
+    if (!last.current.down) return;
+    last.current = { down: false, time: performance.now() };
     const v = drag.current?.v || 0;
     drag.current = null;
     if (!motion || Math.abs(v) < 0.15) return;
-    const map = ref.current.getMap();
+    const map = mapOf();
     const c = map.getCenter();
     map.easeTo({ center: [c.lng - v * 420 * perPx(), c.lat], duration: 1100, easing: ease, essential: true });
   };
+  useEffect(() => {
+    // A drag can end outside the hero
+    const up = () => {
+      if (last.current.down) last.current = { down: false, time: performance.now() };
+    };
+    window.addEventListener("pointerup", up);
+    return () => window.removeEventListener("pointerup", up);
+  }, []);
 
-  const at = stops.findIndex((s) => s.id === selected?.id);
-  const step = stops.length > 1 ? (d) => onSelect(stops[(Math.max(at, d > 0 ? -1 : 0) + d + stops.length) % stops.length]) : null;
+  const index = stops.findIndex((s) => s.id === selected?.id);
+  const step = (d) => onSelect(stops[(index + d + stops.length) % stops.length]);
+  const cardStyle = at.side ? { left: at.cx - 200, bottom: 48 + barHeight, width: 400 } : { bottom: 12 + (barHeight || 56) };
 
   return (
-    <div
+    <section
+      ref={hero}
+      aria-label="Profile"
       data-motion={motion ? "on" : "off"}
-      className="pf-map relative h-[440px] w-full overflow-hidden bg-bg sm:h-[min(620px,72vh)] sm:min-h-[480px]"
+      style={{ minHeight: at.side ? "calc(100svh - 72px)" : undefined }}
+      className="pf-map relative w-full overflow-hidden bg-bg lg:flex lg:flex-col"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -268,6 +368,7 @@ export default function ProfileMap({ stops, ideas, selected, onSelect, onShowPos
     >
       <style>{`
         .pf-map .mapboxgl-canvas-container, .pf-map .mapboxgl-canvas { touch-action: pan-y !important; }
+        @media (min-width: 1024px) { .pf-map .mapboxgl-ctrl-top-left { top: auto; left: auto; right: 12px; bottom: ${barHeight + 8}px; display: flex; align-items: center; } .pf-map .mapboxgl-ctrl-top-left .mapboxgl-ctrl { margin: 0 0 0 8px; } }
         .pf-map[data-motion=on] .pf-drop { animation: pf-drop .6s both cubic-bezier(.3,1.5,.5,1); }
         .pf-map[data-motion=on] .pf-drop:hover .pf-wobble { animation: pf-wobble .7s ease-out; }
         .pf-map[data-motion=on] .pf-ripple { animation: pf-ripple 1.6s infinite ease-out; }
@@ -277,53 +378,78 @@ export default function ProfileMap({ stops, ideas, selected, onSelect, onShowPos
         @keyframes pf-ripple { from { scale: .85; opacity: .9 } to { scale: 1.7; opacity: 0 } }
         @keyframes pf-card { from { translate: 0 14px; opacity: 0 } }
       `}</style>
-      <div className="isolate h-full w-full">
-      <Map
-        key={mapKey}
-        ref={ref}
-        initialViewState={home}
-        mapStyle={look.style}
-        mapboxAccessToken={import.meta.env.VITE_MAPBOX_TOKEN}
-        projection={{ name: globe ? "globe" : "mercator" }}
-        fog={globe ? look.fog : undefined}
-        minZoom={phone ? 0 : 0.8}
-        maxZoom={9}
-        scrollZoom={false}
-        dragPan={!touch}
-        dragRotate={false}
-        touchPitch={false}
-        doubleClickZoom
-        attributionControl={false}
-        logoPosition="top-left"
-        onLoad={(e) => {
-          paint(e.target, look);
-          setReady(mapKey);
-        }}
-        onClick={pickLabel}
-        onError={() => {}}
-        style={{ width: "100%", height: "100%" }}
-      >
-        <AttributionControl compact position="top-left" />
-        {ideas.map((i) => <IdeaDot key={i.id} idea={i} on={selected?.id === i.id} onPick={onSelect} />)}
-        {stops.map((s, i) => <Pin key={s.id} stop={s} i={i} on={selected?.id === s.id} onPick={onSelect} />)}
-      </Map>
+
+      <div className="absolute inset-0 isolate">
+        <Map
+          key={theme}
+          ref={ref}
+          initialViewState={{ longitude: HOME.lng, latitude: HOME.lat, zoom: at.zoom, padding: at.padding }}
+          mapStyle={look.style}
+          mapboxAccessToken={import.meta.env.VITE_MAPBOX_TOKEN}
+          projection={{ name: "globe" }}
+          fog={look.fog}
+          minZoom={0}
+          maxZoom={MAX_ZOOM}
+          scrollZoom={false}
+          dragPan={!touch}
+          dragRotate={false}
+          touchPitch={false}
+          attributionControl={false}
+          logoPosition="top-left"
+          onLoad={(e) => {
+            paint(e.target, look);
+            setReady(theme);
+          }}
+          onMove={(e) => setNear(e.viewState.zoom > now.current.zoom + 0.5)}
+          onClick={pickLabel}
+          onError={() => {}}
+          style={{ width: "100%", height: "100%" }}
+        >
+          {/* Inside the map, so the pins and Mapbox's logo stay above the sky */}
+          {theme === "day" && <DaySky cx={at.cx} cy={at.cy} d={at.d} side={at.side} hidden={near} motion={motion && !paused} />}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg to-transparent" />
+          <AttributionControl compact position="top-left" />
+          {stops.map((s, i) => <Pin key={s.id} stop={s} i={i} on={selected?.id === s.id} onPick={onSelect} />)}
+          {selected && index < 0 && <Found key={selected.id} spot={selected} />}
+        </Map>
       </div>
 
-      {/* The map melts into the page instead of ending */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-bg to-transparent sm:h-40" />
+      {/* Zoomed in, the map would run under the words: the page colour covers it there */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${near ? "opacity-100" : "opacity-0"}`}
+        style={{
+          background: at.side
+            ? `linear-gradient(to right, rgb(var(--bg)) ${at.left - 70}px, transparent ${at.left + 90}px)`
+            : `linear-gradient(to bottom, transparent ${at.tall - 90}px, rgb(var(--bg)) ${at.tall}px)`,
+        }}
+      />
+      <div data-chrome className="absolute right-3 top-3 z-20 flex flex-col gap-1.5 sm:top-4 sm:flex-row sm:right-[max(32px,calc((100vw-1280px)/2+32px))] sm:gap-2">
+        <button type="button" onClick={spin} aria-label="Spin to a random place" className={`${CONTROL} sm:!px-4`}><Shuffle size={18} aria-hidden="true" /><span className="hidden sm:inline">Spin</span></button>
+        <button type="button" onClick={reset} aria-label="Reset the globe" title="Back to the start" className={`${CONTROL} sm:!px-4`}><RotateCcw size={18} aria-hidden="true" /><span className="hidden sm:inline">Reset</span></button>
+        {motion && (
+          <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Keep the globe turning" : "Stop the globe turning"} className={CONTROL}>
+            {paused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
+          </button>
+        )}
+        <button type="button" onClick={() => zoomBy(-1)} aria-label="Zoom out" className={CONTROL}><Minus size={18} aria-hidden="true" /></button>
+        <button type="button" onClick={() => zoomBy(1)} aria-label="Zoom in" className={CONTROL}><Plus size={18} aria-hidden="true" /></button>
+      </div>
 
-      <div data-chrome className="absolute right-4 top-4 z-10 flex gap-2 sm:right-[max(32px,calc((100vw-1280px)/2+32px))]">
-        <button type="button" onClick={spin} className={`${CONTROL} !px-4`}><Shuffle size={18} aria-hidden="true" />{globe ? "Spin" : "Surprise me"}</button>
-        <button type="button" onClick={seeAll} aria-label="See the whole map" className={CONTROL}><Globe2 size={18} aria-hidden="true" /></button>
-        <button type="button" onClick={() => zoomBy(-1)} aria-label="Zoom out" className={`${CONTROL} hidden sm:inline-flex`}><Minus size={18} aria-hidden="true" /></button>
-        <button type="button" onClick={() => zoomBy(1)} aria-label="Zoom in" className={`${CONTROL} hidden sm:inline-flex`}><Plus size={18} aria-hidden="true" /></button>
+      {/* Empty space here belongs to the globe, so only the content takes clicks */}
+      <div
+        className="pointer-events-none relative z-10 mx-auto w-full max-w-page px-5 sm:px-8 lg:flex lg:flex-1 lg:flex-col lg:justify-center"
+        style={at.side ? { paddingTop: 20, paddingBottom: 20 + barHeight } : { paddingTop: at.tall }}
+      >
+        <div data-chrome className="pointer-events-auto lg:w-[430px] xl:w-[490px]">{children}</div>
       </div>
 
       {selected && (
-        <div data-chrome>
-          <PlaceCard stop={selected} own={own} onStep={step} at={at} total={stops.length} onClose={() => onSelect(null)} onShowPosts={onShowPosts} />
-        </div>
+        <PlaceCard stop={selected} own={own} onStep={step} at={index} total={stops.length} onClose={() => onSelect(null)} onShowPosts={(s) => {
+          onShowPosts(s);
+          if (!at.side) onSelect(null);
+        }} style={cardStyle} />
       )}
-    </div>
+    </section>
   );
 }

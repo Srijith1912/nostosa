@@ -11,16 +11,12 @@ import {
 } from "./profileMock";
 
 // Round 2 of the Profile mockups (/mock/profile/v2, dev only): the map is the
-// cover, and the page is laid out openly instead of in cards.
+// hero together with the person, and the page is laid out openly, without cards.
 
 const VIEWS = [
   { value: "own", label: "You" },
   { value: "visitor", label: "Visitor" },
   { value: "new", label: "New" },
-];
-const MAPS = [
-  { value: "globe", label: "Globe" },
-  { value: "flat", label: "Flat" },
 ];
 const NEW_PERSON = { ...PERSON, home: "", bio: "", interests: [], voyagers: 0, following: 0 };
 const ALL_POSTS = [...POSTS, ...TEXT_POSTS].sort((a, b) => b.date.localeCompare(a.date));
@@ -244,7 +240,7 @@ function useProfile(view) {
   };
 }
 
-function Page({ view, globe, motion, notes }) {
+function Page({ view, motion, notes, barHeight }) {
   const p = useProfile(view);
   const [tab, setTab] = useState("posts");
   const [place, setPlace] = useState(null); // only posts from here
@@ -287,7 +283,7 @@ function Page({ view, globe, motion, notes }) {
 
   return (
     <>
-      <div ref={top} className="scroll-mt-20">
+      <div ref={top} className="scroll-mt-[72px]">
         <ProfileMap
           stops={p.stops}
           ideas={IDEAS}
@@ -299,90 +295,80 @@ function Page({ view, globe, motion, notes }) {
             glide(tabsRef.current);
           }}
           own={p.own}
-          globe={globe}
           motion={motion}
-        />
-      </div>
-
-      <div className={`${wide} relative`}>
-        {/* Who */}
-        <section aria-label="Profile" className="relative z-10 -mt-10 sm:-mt-16">
-          <Note on={notes} title="The map cover" isNew>Drag it, spin it, or click a photo pin to fly there. Amber dots are places to discover; any country or city name can be clicked too. Pins are towns, never exact spots. Teal ring: been there. Amber ring: next trip, only you see it. Blue ring: posts only.</Note>
-          <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
-            <Avatar name={person.name} seed={person.id} size={120} className="ring-[6px] ring-bg sm:!h-[136px] sm:!w-[136px]" />
-            <div className="min-w-0 flex-1 basis-[260px] sm:pb-1">
-              <h1 className="font-display text-[36px] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[52px]">{person.name}</h1>
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-muted">
+          barHeight={barHeight}
+        >
+          <Note on={notes} title="The hero" isNew>Everything about the person and the whole globe, together on one screen. The globe keeps turning by itself, waits while you use it, then carries on. Pins are towns, never exact spots. Teal ring: been there. Amber ring: next trip, only you see it. Blue ring: posts only.</Note>
+          <div className="flex items-center gap-4 sm:gap-5">
+            <Avatar name={person.name} seed={person.id} size={120} className="!h-[84px] !w-[84px] !text-3xl ring-4 ring-bg sm:!h-[108px] sm:!w-[108px] sm:!text-4xl" />
+            <div className="min-w-0">
+              <h1 className="font-display text-[30px] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[42px]">{person.name}</h1>
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm text-text-2">
                 {person.home && <span className="inline-flex items-center gap-1.5"><MapPin size={16} aria-hidden="true" className="text-coral" />{person.home}</span>}
                 <span>Voyager since {person.since}</span>
               </p>
             </div>
-            <div className="sm:pb-2"><HeaderActions own={p.own} following={p.followed} onFollow={p.follow} onEdit={() => setPopup({ edit: true })} /></div>
           </div>
 
-          <div className="mt-6 grid gap-x-14 gap-y-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-            <div className="space-y-4">
-              {person.bio ? (
-                <p className="max-w-[58ch] text-[17px] leading-relaxed text-text-2">{person.bio}</p>
-              ) : (
-                p.own && <button type="button" onClick={() => setPopup({ edit: true })} className={`min-h-[44px] font-semibold underline underline-offset-4 ${labelClasses("amber").text}`}>Add a short bio and what you travel for</button>
-              )}
-              <InterestChips person={person} shared={p.shared} />
-              {p.shared.length > 0 && <p className="text-sm text-text-2">You both travel for {p.shared.join(" and ").toLowerCase()}.</p>}
-            </div>
-            <div className="-mx-3 flex flex-wrap sm:gap-x-3">
+          <div className="mt-4 space-y-3">
+            {person.bio ? (
+              <p className="max-w-[52ch] leading-relaxed text-text-2">{person.bio}</p>
+            ) : (
+              p.own && <button type="button" onClick={() => setPopup({ edit: true })} className={`min-h-[44px] font-semibold underline underline-offset-4 ${labelClasses("amber").text}`}>Add a short bio and what you travel for</button>
+            )}
+            <InterestChips person={person} shared={p.shared} />
+            {p.shared.length > 0 && <p className="text-sm text-text-2">You both travel for {p.shared.join(" and ").toLowerCase()}.</p>}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+            <div className="-mx-2.5 flex flex-1">
               {stats.map((s) => (
-                <button key={s.label} type="button" onClick={() => (s.tab ? goTab(s.tab) : setPopup({ people: s.people }))} className="min-h-[44px] flex-1 rounded-2xl px-3 py-1 text-left transition hover:bg-surface">
-                  <span className={`block font-display text-[30px] font-semibold leading-none sm:text-[38px] ${labelClasses(s.color).text}`}>{s.n}</span>
-                  <span className="mt-1.5 block text-[13px] text-text-muted">{s.label}</span>
+                <button key={s.label} type="button" onClick={() => (s.tab ? goTab(s.tab) : setPopup({ people: s.people }))} className="min-h-[44px] flex-1 rounded-2xl px-2.5 py-1 text-left transition hover:bg-raised/60">
+                  <span className={`block font-display text-[26px] font-semibold leading-none sm:text-[30px] ${labelClasses(s.color).text}`}>{s.n}</span>
+                  <span className="mt-1 block text-[13px] text-text-2">{s.label}</span>
                 </button>
               ))}
             </div>
+            <HeaderActions own={p.own} following={p.followed} onFollow={p.follow} onEdit={() => setPopup({ edit: true })} />
           </div>
-        </section>
 
-        {/* What's next, and the small passport */}
-        {(p.next || stamps.length > 0 || p.fresh) && (
-          <div className="mt-10 grid items-center gap-x-14 gap-y-8 lg:grid-cols-[auto_minmax(0,1fr)]">
-            {p.next && (
-              <section aria-label="Next trip">
-                <Note on={notes} title="Next trip">Your nearest upcoming trip. Nobody else sees it.</Note>
-                <button type="button" onClick={() => showOnMap(p.stops.find((s) => s.id === p.next.id))} className="group/next flex items-center gap-4 text-left">
-                  <span className="relative h-24 w-32 shrink-0 overflow-hidden rounded-[18px] sm:h-28 sm:w-44">
-                    <img src={p.next.photo} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover/next:scale-[1.05]" />
-                  </span>
-                  <span>
-                    <span className={`block text-sm font-semibold ${labelClasses("amber").text}`}>Next trip, in {count(daysUntil(p.next, p.now), "day", "days")}</span>
-                    <span className="mt-1 block font-display text-xl font-semibold leading-snug sm:text-2xl">{p.next.title}</span>
-                    <span className="mt-1 flex items-center gap-1.5 text-[13px] text-text-muted">{dayMonth(p.next.starts)} to {dayMonth(p.next.ends)}<ArrowRight size={14} aria-hidden="true" className="transition-transform group-hover/next:translate-x-1" /></span>
-                  </span>
-                </button>
-              </section>
-            )}
-            {stamps.length > 0 ? (
-              <section aria-label="Passport stamps" className="min-w-0">
-                <Note on={notes} title="Small passport">One stamp per finished trip, straight on the page. Click one and the map flies there.</Note>
-                <ul className="-my-2 flex items-center gap-1 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-2 lg:justify-end">
-                  {stamps.map((t, i) => (
-                    <li key={t.id} className="shrink-0">
-                      <button type="button" onClick={() => showOnMap(p.stops.find((s) => s.id === t.id))} aria-label={`Show ${t.place} on the map`} className="group/stamp block rounded-2xl p-1 transition-transform duration-300 hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-                        <Stamp trip={t} index={i} size={88} />
-                      </button>
-                    </li>
-                  ))}
-                  <li className="shrink-0 pl-3 text-[13px] leading-tight text-text-muted"><b className="block font-display text-xl text-text">{countriesSeen(p.trips, p.now)}</b>{countriesSeen(p.trips, p.now) === 1 ? "country" : "countries"}</li>
-                </ul>
-              </section>
-            ) : (
-              p.fresh && (
-                <p className="flex flex-wrap items-center gap-x-4 gap-y-3 text-text-2"><span>Your map is empty for now. Spin the globe, or pick an amber dot to plan your first trip.</span><Button>Plan a trip</Button></p>
-              )
-            )}
-          </div>
-        )}
+          {p.next && (
+            <button type="button" aria-label={`Next trip: ${p.next.title}. Show it on the globe`} onClick={() => showOnMap(p.stops.find((s) => s.id === p.next.id))} className="group/next mt-5 flex items-center gap-4 text-left">
+              <span className="relative h-[72px] w-28 shrink-0 overflow-hidden rounded-2xl">
+                <img src={p.next.photo} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover/next:scale-[1.06]" />
+              </span>
+              <span>
+                <span className={`block text-[13px] font-semibold ${labelClasses("amber").text}`}>Next trip, in {count(daysUntil(p.next, p.now), "day", "days")}</span>
+                <span className="block font-display text-lg font-semibold leading-snug">{p.next.title}</span>
+                <span className="flex items-center gap-1.5 text-[13px] text-text-2">{dayMonth(p.next.starts)} to {dayMonth(p.next.ends)}<ArrowRight size={14} aria-hidden="true" className="transition-transform group-hover/next:translate-x-1" /></span>
+              </span>
+            </button>
+          )}
 
+          {stamps.length > 0 && (
+            <ul aria-label="Passport stamps" className="-mx-1 mt-3 flex items-center overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {stamps.map((t, i) => (
+                <li key={t.id} className="shrink-0">
+                  <button type="button" onClick={() => showOnMap(p.stops.find((s) => s.id === t.id))} aria-label={`Show ${t.place} on the globe`} className="group/stamp block rounded-2xl p-0.5 transition-transform duration-300 hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                    <Stamp trip={t} index={i} size={70} />
+                  </button>
+                </li>
+              ))}
+              <li className="shrink-0 pl-2 text-[13px] leading-tight text-text-2"><b className="block font-display text-lg text-text">{countriesSeen(p.trips, p.now)}</b>{countriesSeen(p.trips, p.now) === 1 ? "country" : "countries"}</li>
+            </ul>
+          )}
+          {p.fresh && (
+            <div className="mt-5">
+              <p className="max-w-[46ch] text-text-2">Your globe is empty for now. Spin it to find somewhere good, or plan your first trip.</p>
+              <Button className="mt-3">Plan a trip</Button>
+            </div>
+          )}
+        </ProfileMap>
+      </div>
+
+      <div className={wide}>
         {/* Posts and trips */}
-        <div ref={tabsRef} className="scroll-mt-24 pb-12 pt-12">
+        <div ref={tabsRef} className="scroll-mt-24 pb-12 pt-8">
           <div className="mb-6 flex flex-wrap items-center gap-3">
             <Tabs variant="pill" label="Profile sections" tabs={tabs} value={tab} onChange={(t) => { setTab(t); setPlace(null); }} />
             {place && tab === "posts" && (
@@ -434,20 +420,24 @@ function Page({ view, globe, motion, notes }) {
 
 export default function ProfileV2Mock() {
   const [view, setView] = useState("own");
-  const [map, setMap] = useState("globe");
   const [motion, setMotion] = useState(true);
   const [notes, setNotes] = useState(false);
+  const [bar, setBar] = useState(() => window.innerWidth >= 640);
   return (
     <Layout>
-      <div className="pb-28 sm:pb-16"><Page key={view} view={view} globe={map === "globe"} motion={motion} notes={notes} /></div>
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-3 py-2 backdrop-blur">
-        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-center gap-x-2 gap-y-2 sm:gap-x-4">
-          <Segmented className="w-[126px] sm:w-[160px]" label="Map" options={MAPS} value={map} onChange={setMap} />
-          <Segmented className="w-[215px] sm:w-[250px]" label="Seen by" options={VIEWS} value={view} onChange={setView} />
-          <Chip variant="filter" selected={motion} onClick={() => setMotion((m) => !m)}>Motion</Chip>
-          <Chip variant="filter" selected={notes} onClick={() => setNotes((n) => !n)}>Explain</Chip>
+      <div className="pb-16"><Page key={view} view={view} motion={motion} notes={notes} barHeight={bar ? 60 : 0} /></div>
+      {bar ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-3 py-1 backdrop-blur">
+          <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:gap-x-4">
+            <Segmented className="w-[215px] sm:w-[250px]" label="Seen by" options={VIEWS} value={view} onChange={setView} />
+            <Chip variant="filter" selected={motion} onClick={() => setMotion((m) => !m)}>Motion</Chip>
+            <Chip variant="filter" selected={notes} onClick={() => setNotes((n) => !n)}>Explain</Chip>
+            <Button variant="ghost" iconOnly icon={X} aria-label="Hide the mockup bar" onClick={() => setBar(false)} />
+          </div>
         </div>
-      </div>
+      ) : (
+        <Button variant="light" className="fixed bottom-3 right-3 z-40 shadow-float" onClick={() => setBar(true)}>Options</Button>
+      )}
     </Layout>
   );
 }
