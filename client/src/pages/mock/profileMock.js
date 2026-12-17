@@ -48,7 +48,7 @@ export const POSTS = [
   { id: "p4", date: "2025-09-19", place: "Banff, Canada", photos: [PHOTOS.banff], likes: 87, comments: 11, caption: "Moraine Lake really is that colour. I checked twice." },
   { id: "p5", date: "2025-06-11", place: "Santorini, Greece", photos: [PHOTOS.santorini], likes: 64, comments: 5, caption: "Every photo of this place is a cliché and I took all of them." },
   { id: "p6", date: "2025-02-10", place: "Vík, Iceland", photos: [PHOTOS.iceland], likes: 39, comments: 3, caption: "Wind: 1. Umbrella: 0." },
-  { id: "p7", date: "2024-11-03", place: "Marrakech, Morocco", photos: [PHOTOS.marrakech], likes: 52, comments: 8, caption: "Agreed to one mint tea. Left three hours later with a rug and an invitation to a wedding." },
+  { id: "p7", date: "2024-11-03", place: "Marrakech, Morocco", photos: [`${PHOTOS.marrakech}&h=1500`], likes: 52, comments: 8, caption: "Agreed to one mint tea. Left three hours later with a rug and an invitation to a wedding." },
   { id: "p8", date: "2024-08-22", place: "Cape Town, South Africa", photos: [PHOTOS.capeTown], likes: 71, comments: 7, caption: "Walked up, took the cable car down. Knees have filed a complaint." },
 ];
 
@@ -72,3 +72,36 @@ export const monthYear = (iso) => asDate(iso).toLocaleDateString("en", { month: 
 export const yearOf = (iso) => iso.slice(0, 4);
 export const dayMonth = (iso) => asDate(iso).toLocaleDateString("en", { month: "short", day: "numeric" });
 export const countriesSeen = (trips, now) => new Set(trips.filter((t) => isDone(t, now)).map((t) => t.country)).size;
+
+// ---- Round 2 (/mock/profile/v2) ----
+
+export const TEXT_POSTS = [
+  { id: "q1", date: "2026-08-30", place: "Phoenix, USA", photos: [], likes: 33, comments: 12, caption: "Packing rule: if it needs ironing, it stays home." },
+  { id: "q2", date: "2025-10-02", place: "Banff, Canada", photos: [], likes: 21, comments: 4, caption: "Bear spray is not bug spray. Ask me how I know." },
+];
+
+// Where the places that only have posts are
+export const POST_PLACES = {
+  Santorini: { lat: 36.39, lng: 25.46 },
+  "Cape Town": { lat: -33.92, lng: 18.42 },
+};
+
+// Places to discover: in the real page these are the 20 Explore destinations
+export const IDEAS = [
+  { id: "i1", kind: "idea", name: "Patagonia", country: "Argentina and Chile", hook: "Granite towers and big skies", lat: -50.34, lng: -72.26 },
+  { id: "i2", kind: "idea", name: "Queenstown", country: "New Zealand", hook: "Lakes, peaks and a bit of adrenaline", lat: -45.03, lng: 168.66 },
+  { id: "i3", kind: "idea", name: "Ubud", country: "Bali, Indonesia", hook: "Rice terraces and slow mornings", lat: -8.51, lng: 115.26 },
+  { id: "i4", kind: "idea", name: "Cartagena", country: "Colombia", hook: "Colour, heat and the Caribbean", lat: 10.39, lng: -75.48 },
+  { id: "i5", kind: "idea", name: "Cusco", country: "Peru", hook: "The way up to Machu Picchu", lat: -13.53, lng: -71.97 },
+  { id: "i6", kind: "idea", name: "Hoi An", country: "Vietnam", hook: "Lantern streets by the river", lat: 15.88, lng: 108.33 },
+  { id: "i7", kind: "idea", name: "Tbilisi", country: "Georgia", hook: "Wine, baths and wooden balconies", lat: 41.72, lng: 44.79 },
+  { id: "i8", kind: "idea", name: "Serengeti", country: "Tanzania", hook: "The great migration", lat: -2.33, lng: 34.83 },
+  { id: "i9", kind: "idea", name: "Prague", country: "Czechia", hook: "Spires, bridges and late trams", lat: 50.08, lng: 14.44 },
+  { id: "i10", kind: "idea", name: "Oaxaca", country: "Mexico", hook: "Markets, mole and mezcal", lat: 17.07, lng: -96.73 },
+];
+
+export const COMMENTS = [
+  { id: "maya", name: "Maya Rao", text: "The cat is the real local guide." },
+  { id: "hana", name: "Hana Suzuki", text: "Try the tofu place two doors down, it opens at 8!" },
+  { id: "leo", name: "Leo Martin", text: "Saving this for spring." },
+];
