@@ -1,8 +1,11 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const Post = require("../models/Post");
+const Trip = require("../models/Trip");
 
 const PUBLIC_FIELDS = "name profilePicture bio homeCountry travelInterests createdAt";
 const { POST_POPULATE, toPublicPost } = require("../utils/posts");
+const { tripPhase } = require("../utils/trips");
 
 // @desc    Public profile for any user (+ follow counts and relationship to viewer)
 // @route   GET /api/users/:id
@@ -37,6 +40,31 @@ const getUserProfile = async (req, res) => {
   } catch (error) {
     console.error("Get user profile error:", error);
     res.status(500).json({ message: "Server error fetching profile" });
+  }
+};
+
+// @desc    The trips on a profile, newest first, without itineraries or notes.
+//          You get all of yours. Others get the ones you chose to show, and
+//          never one that's still ahead or under way: that would tell people
+//          when you're away from home.
+// @route   GET /api/users/:id/trips
+// @access  Protected
+const getUserTrips = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    const own = req.params.id === req.user.id;
+    const found = await Trip.find({ userId: req.params.id, ...(own ? {} : { showOnProfile: true }) })
+      .select("title destination duration startDate shareId showOnProfile createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const trips = found.map((t) => ({ ...t, phase: tripPhase(t) }));
+    res.status(200).json({ trips: own ? trips : trips.filter((t) => t.phase !== "ahead") });
+  } catch (error) {
+    console.error("Get user trips error:", error);
+    res.status(500).json({ message: "Server error fetching trips" });
   }
 };
 
@@ -201,6 +229,7 @@ const getSuggestedUsers = async (req, res) => {
 module.exports = {
   getSuggestedUsers,
   getUserProfile,
+  getUserTrips,
   toggleFollow,
   getFollowers,
   getFollowing,

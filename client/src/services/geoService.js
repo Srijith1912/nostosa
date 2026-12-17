@@ -18,3 +18,10 @@ export const getPins = async (destination, places) => {
   );
   return data; // { center, bbox, pins: { [place]: { lat, lng, name, source } | null }, incomplete }
 };
+
+// One pin per destination, for the globe on a profile. `incomplete` means some
+// are still being looked up: ask again in a few seconds.
+export const getSpots = async (places) => {
+  const { data } = await axios.post(`${BASE}/spots`, { places }, { headers: getAuthHeader() });
+  return data; // { spots: { [place]: { lat, lng, name, country } | null }, incomplete }
+};

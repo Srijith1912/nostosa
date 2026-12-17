@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const {
   getUserProfile,
+  getUserTrips,
   toggleFollow,
   getFollowers,
   getFollowing,
@@ -15,6 +16,7 @@ router.get("/me/feed", protect, getFollowingFeed);
 router.get("/me/suggested", protect, getSuggestedUsers);
 
 router.get("/:id", protect, getUserProfile);
+router.get("/:id/trips", protect, getUserTrips);
 router.post("/:id/follow", protect, toggleFollow);
 router.get("/:id/followers", protect, getFollowers);
 router.get("/:id/following", protect, getFollowing);

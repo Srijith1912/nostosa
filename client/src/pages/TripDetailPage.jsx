@@ -280,7 +280,8 @@ export default function TripDetailPage() {
                 tripId={trip._id}
                 shareId={trip.shareId}
                 title={trip.title}
-                onChange={(shareId) => setTrip({ ...trip, shareId: shareId || undefined })}
+                onProfile={trip.showOnProfile}
+                onChange={(shareId, showOnProfile) => setTrip({ ...trip, shareId: shareId || undefined, showOnProfile })}
               />
             </div>
           )}

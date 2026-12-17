@@ -31,7 +31,7 @@ const sendLinks = (url, text) => {
 // The public link for a saved trip: a switch turns "anyone with the link can
 // view" on or off (off kills the old link), then Copy link and ways to send it.
 // The page the link opens is read-only and leaves the notes out.
-export default function ShareCard({ tripId, shareId, title, onChange }) {
+export default function ShareCard({ tripId, shareId, title, onProfile, onChange }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const inputRef = useRef(null);
@@ -44,8 +44,8 @@ export default function ShareCard({ tripId, shareId, title, onChange }) {
     setBusy(true);
     setMessage("");
     try {
-      const { shareId: next } = await setTripSharing(tripId, !on);
-      onChange(next || null);
+      const { shareId: next, showOnProfile } = await setTripSharing(tripId, !on);
+      onChange(next || null, showOnProfile);
       setMessage(next ? "Sharing is on. Anyone with the link can view this trip." : "Sharing is off. The old link no longer works.");
     } catch {
       setMessage("Couldn't change sharing. Try again.");
@@ -78,7 +78,9 @@ export default function ShareCard({ tripId, shareId, title, onChange }) {
       >
         <span>
           <span className="block text-sm font-semibold text-text">Anyone with the link can view</span>
-          <span className="block text-[13px] text-text-muted">Read-only. Your notes stay private.</span>
+          <span className="block text-[13px] text-text-muted">
+            Read-only. Your notes stay private.{on && onProfile && " It's on your profile too, and turning this off takes it down there."}
+          </span>
         </span>
         <span
           aria-hidden="true"

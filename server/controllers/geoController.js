@@ -122,20 +122,23 @@ function rangeKm(dest) {
 let nominatimQueue = Promise.resolve();
 let lastNominatimAt = 0;
 
-function nominatim(params) {
+let nominatimWaiting = 0;
+
+function nominatim(params, path = "search") {
   const run = async () => {
     const wait = lastNominatimAt + NOMINATIM_GAP_MS - Date.now();
     if (wait > 0) await sleep(wait);
     lastNominatimAt = Date.now();
     const qs = new URLSearchParams({ format: "jsonv2", "accept-language": "en", ...params });
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?${qs}`, {
+    const res = await fetch(`https://nominatim.openstreetmap.org/${path}?${qs}`, {
       headers: { "User-Agent": USER_AGENT },
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) throw new Error(`Nominatim ${res.status}`);
     return res.json();
   };
-  const result = nominatimQueue.then(run);
+  nominatimWaiting++;
+  const result = nominatimQueue.then(run).finally(() => nominatimWaiting--);
   nominatimQueue = result.catch(() => {});
   return result;
 }
@@ -203,6 +206,44 @@ async function fromNominatim(place, destination, want, dest) {
 }
 
 // ---------------------------------------------------------------------------
+// Spots: one pin for a whole destination ("Kyoto, Japan", "Patagonia")
+// ---------------------------------------------------------------------------
+
+// For the globe on a profile. The text may be anything a person typed on a
+// post, so the answer has to carry the name that was asked for.
+async function lookupSpot(text) {
+  const [first, ...rest] = text.split(",").map((p) => p.trim()).filter(Boolean);
+  if (!first) return { found: false };
+  return rest.length ? spotFromNominatim(text, first) : spotFromWikipedia(first);
+}
+
+// With its region or country, Nominatim finds the right one
+async function spotFromNominatim(text, first) {
+  const [r] = await nominatim({ q: text, limit: "1", addressdetails: "1", namedetails: "1" });
+  if (!r) return { found: false };
+  const want = tokens(first);
+  const names = [r.name, ...Object.values(r.namedetails || {}).flatMap((n) => n.split(";"))];
+  if (want.length === 0 || !names.some((n) => namesMatch(want, n) === true)) return { found: false };
+  return { found: true, lat: Number(r.lat), lng: Number(r.lon), name: first, country: r.address?.country || "", source: "nominatim" };
+}
+
+// A name on its own ("Patagonia", "NYC") means the well-known one, which is the
+// one with the plain Wikipedia title. Nominatim would pick a town in Arizona.
+async function spotFromWikipedia(name) {
+  const qs = new URLSearchParams({ action: "query", format: "json", titles: name, redirects: "1", prop: "coordinates" });
+  const res = await fetch(`https://en.wikipedia.org/w/api.php?${qs}`, {
+    headers: { "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Wikipedia ${res.status}`);
+  const [page] = Object.values((await res.json()).query?.pages || {});
+  const at = page?.coordinates?.[0];
+  if (!at) return { found: false };
+  const where = await nominatim({ lat: at.lat, lon: at.lon, zoom: "3" }, "reverse");
+  return { found: true, lat: at.lat, lng: at.lon, name, country: where.address?.country || "", source: "wikipedia" };
+}
+
+// ---------------------------------------------------------------------------
 // Cache
 // ---------------------------------------------------------------------------
 
@@ -222,7 +263,7 @@ async function readCache(keys) {
 // Only definitive answers are cached; a timeout or HTTP error never is.
 function writeCache(key, result) {
   const fields = { found: result.found };
-  for (const f of ["lat", "lng", "name", "source", "bbox"]) {
+  for (const f of ["lat", "lng", "name", "country", "source", "bbox"]) {
     if (result[f] !== undefined) fields[f] = result[f];
   }
   const update = result.found
@@ -355,6 +396,61 @@ const getPins = async (req, res) => {
   }
 };
 
+const SPOTS_WAIT_MS = 5000;
+const MAX_WAITING = 60; // lookups queued across the app before new ones are turned away
+const spotLookups = new Map(); // the ones under way, so asking twice doesn't look twice
+
+function findSpot(key, text) {
+  if (!spotLookups.has(key)) {
+    const job = lookupSpot(text)
+      .then((spot) => {
+        writeCache(key, spot);
+        return spot;
+      })
+      .finally(() => spotLookups.delete(key));
+    job.catch((error) => console.error("Spot lookup error:", error.message));
+    spotLookups.set(key, job);
+  }
+  return spotLookups.get(key);
+}
+
+// @desc    One pin per destination, for the globe on a profile. New places are
+//          looked up one a second, so this answers with what it has after a few
+//          seconds and says `incomplete`; the rest carry on, ready for the next ask.
+// @route   POST /api/geo/spots   body: { places: [String] }
+//          → { spots: { [place]: { lat, lng, name, country } | null }, incomplete }
+// @access  Private
+const getSpots = async (req, res) => {
+  try {
+    const asked = Array.isArray(req.body?.places) ? req.body.places : [];
+    const places = [...new Set(asked.filter((p) => typeof p === "string" && p.trim() && p.length <= 120))].slice(0, MAX_PLACES);
+    const keyOf = (p) => `spot:${p.split(",").map(normalize).filter(Boolean).join("|")}`;
+    const cached = await readCache(places.map(keyOf));
+
+    const spots = Object.create(null); // keyed by what people typed
+    const settle = (place, r) => {
+      spots[place] = r.found ? { lat: r.lat, lng: r.lng, name: r.name, country: r.country || "" } : null;
+    };
+    const pending = [];
+    for (const place of places) {
+      const hit = cached.get(keyOf(place));
+      if (hit) settle(place, hit);
+      else if (!normalize(place.split(",")[0])) spots[place] = null; // nothing in Latin script to match
+      else if (spotLookups.has(keyOf(place)) || nominatimWaiting + pending.length < MAX_WAITING) pending.push(place);
+    }
+    if (pending.length) {
+      await Promise.race([
+        Promise.all(pending.map((p) => findSpot(keyOf(p), p).then((r) => settle(p, r), () => {}))),
+        sleep(SPOTS_WAIT_MS),
+      ]);
+    }
+    res.status(200).json({ spots: { ...spots }, incomplete: places.some((p) => !(p in spots)) });
+  } catch (error) {
+    console.error("getSpots error:", error);
+    res.status(500).json({ message: "Failed to look up places" });
+  }
+};
+
 // @desc    Place suggestions for the destination dropdown (Open-Meteo, free).
 //          Real places only, with region and country so namesakes are clear.
 // @route   GET /api/geo/suggest?q=Hyder
@@ -371,4 +467,4 @@ const suggestPlaces = async (req, res) => {
   }
 };
 
-module.exports = { getPins, suggestPlaces, destinationCenter };
+module.exports = { getPins, getSpots, suggestPlaces, destinationCenter };

@@ -63,6 +63,13 @@ const tripSchema = new mongoose.Schema(
       type: String,
       index: { unique: true, sparse: true },
     },
+    // The owner chose to show this trip on their profile. Others only see it
+    // there once it's over (utils/trips.js). Needs the public link, so turning
+    // this on turns that on, and turning the link off turns this off.
+    showOnProfile: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true },
 );

@@ -412,12 +412,35 @@ const setSharing = async (req, res) => {
       trip.enableSharing();
     } else {
       trip.shareId = undefined;
+      trip.showOnProfile = false; // the profile opens trips through the link
     }
     await trip.save();
-    res.status(200).json({ shareId: trip.shareId || null });
+    res.status(200).json({ shareId: trip.shareId || null, showOnProfile: trip.showOnProfile });
   } catch (error) {
     console.error("setSharing error:", error);
     res.status(500).json({ message: "Server error updating sharing" });
+  }
+};
+
+// @desc    Show a trip on your profile, or take it off. Showing it turns its
+//          public link on; taking it off leaves the link alone, since it may
+//          be in a post or a chat.
+// @route   PUT /api/trips/:id/profile   body { show: boolean }
+// @access  Private (owner)
+const setOnProfile = async (req, res) => {
+  try {
+    const trip = await Trip.findById(req.params.id);
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    if (trip.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: "Not authorized" });
+    }
+    trip.showOnProfile = req.body?.show === true;
+    if (trip.showOnProfile) trip.enableSharing();
+    await trip.save();
+    res.status(200).json({ showOnProfile: trip.showOnProfile, shareId: trip.shareId || null });
+  } catch (error) {
+    console.error("setOnProfile error:", error);
+    res.status(500).json({ message: "Server error updating the trip" });
   }
 };
 
@@ -481,6 +504,7 @@ const sharedWeather = async (req, res) => {
 
 module.exports = {
   setSharing,
+  setOnProfile,
   getSharedTrip,
   sharedPins,
   sharedWeather,

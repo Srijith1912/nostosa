@@ -10,6 +10,7 @@ const {
   refineItinerary,
   suggestDestination,
   setSharing,
+  setOnProfile,
   getSharedTrip,
   sharedPins,
   sharedWeather,
@@ -25,6 +26,7 @@ router.get("/shared/:shareId", getSharedTrip);
 router.get("/shared/:shareId/pins", sharedPins);
 router.get("/shared/:shareId/weather", sharedWeather);
 router.put("/:id/share", protect, setSharing);
+router.put("/:id/profile", protect, setOnProfile);
 router.get("/", protect, getTrips);
 router.get("/:id", protect, getTripById);
 router.delete("/:id", protect, deleteTrip);

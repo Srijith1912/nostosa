@@ -92,6 +92,13 @@ export const setTripSharing = async (id, enabled) => {
   return response.data;
 };
 
+// Show a trip on your profile or take it off. Showing it turns its link on.
+// Returns { showOnProfile, shareId }.
+export const setTripOnProfile = async (id, show) => {
+  const response = await axios.put(`${BASE}/${id}/profile`, { show }, { headers: getAuthHeader() });
+  return response.data;
+};
+
 // The public, read-only versions; no sign-in needed.
 export const getSharedTrip = async (shareId) => {
   const response = await axios.get(`${BASE}/shared/${encodeURIComponent(shareId)}`);

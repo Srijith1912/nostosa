@@ -16,6 +16,15 @@ export const getUserProfile = async (userId) => {
   return data.profile;
 };
 
+// Without itineraries or notes. All of them on your own profile; on someone
+// else's, the ones they chose to show. phase: "someday" | "ahead" | "past"
+export const getUserTrips = async (userId) => {
+  const { data } = await axios.get(`${BASE}/${userId}/trips`, {
+    headers: getAuthHeader(),
+  });
+  return data.trips;
+};
+
 export const toggleFollow = async (userId) => {
   const { data } = await axios.post(
     `${BASE}/${userId}/follow`,
