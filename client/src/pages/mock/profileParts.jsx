@@ -115,7 +115,7 @@ export function PostPopup({ post, person, onClose }) {
     <Dialog label="Post" onClose={onClose} className={post.photos.length ? "max-w-4xl" : "max-w-lg"}>
       <div className={post.photos.length ? "grid md:grid-cols-[1.4fr_1fr]" : ""}>
         {post.photos.length > 0 && (
-          <PhotoCarousel photos={post.photos} label={post.place} contain className="h-[46vh] md:h-[70vh]" />
+          <PhotoCarousel photos={post.photos} label={post.place} frame={1} className="h-[46vh] md:h-[70vh]" />
         )}
         <div className="p-5 sm:p-6">
           <div className="flex items-center gap-3 pr-12">

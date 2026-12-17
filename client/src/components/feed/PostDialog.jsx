@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { Heart, Trash2 } from "lucide-react";
-import { Avatar, Button, ConfirmDialog, Dialog } from "../ui";
+import { Avatar, Button, ConfirmDialog, Dialog, colorForSeed, labelClasses } from "../ui";
+import OwnerMenu from "./OwnerMenu";
 import PhotoCarousel from "./PhotoCarousel";
 import TripPreview from "./TripPreview";
 import { PlaceTag, PostActions, PostAuthor } from "./PostParts";
-import { formatCount, formatPostTime, hasId, postPhotos } from "../../utils/posts";
+import { formatCount, formatPostTime, hasId, photoShape, postPhotos } from "../../utils/posts";
 
 function Comment({ comment, user, canDelete, onLike, onDelete }) {
   const author = comment.userId || {};
@@ -58,15 +59,63 @@ function Comment({ comment, user, canDelete, onLike, onDelete }) {
   );
 }
 
-// A post opened large: photos on the left, the story and its comments on the
-// right (a sheet from the bottom on phones). `comments` is the state and
-// handlers kept by PostCard, so the card's count stays right.
-export default function PostDialog({ post, user, mine, startPhoto = 0, focusComment = false, saved, onLike, onToggleSave, comments, onClose }) {
+const onResize = (cb) => {
+  window.addEventListener("resize", cb);
+  return () => window.removeEventListener("resize", cb);
+};
+const readSize = () => `${window.innerWidth}x${window.innerHeight}`;
+
+const SIDE = 390; // the column with the story and its comments
+const WIDE = 900; // from here it stands beside the photo, below that under it
+
+// The popup is cut to its photo: the height comes from the screen, the width
+// from the photo's shape, so there's nothing to pad. Only very long or very
+// tall photos are trimmed a little.
+function photoBox(size, shape) {
+  const [w, h] = size.split("x").map(Number);
+  if (w < WIDE) {
+    const width = w >= 640 ? w - 48 : w;
+    return { stacked: true, width, height: Math.min(width / shape, h * 0.6) };
+  }
+  const widest = Math.min(w - 48, 1480) - SIDE;
+  let height = Math.min(h * 0.88, 820);
+  let width = height * shape;
+  if (width > widest) {
+    width = widest;
+    height = Math.max(width / shape, Math.min(460, h * 0.88));
+  }
+  return { stacked: false, width: Math.max(width, 400), height };
+}
+
+// The shape of a photo the page hasn't loaded yet
+function useShape(known, src) {
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    if (known || !src) return undefined;
+    const img = new Image();
+    img.referrerPolicy = "no-referrer";
+    img.onload = () => setFound(photoShape(img));
+    img.src = src;
+    return () => {
+      img.onload = null;
+    };
+  }, [known, src]);
+  return known || found || 4 / 3;
+}
+
+// A post opened large: its photos, or its words on a colour, beside the story
+// and its comments (a sheet from the bottom on phones). `comments` comes from
+// usePostComments, kept by whatever opened this. `ownerActions` are the owner
+// menu's handlers; `shape` is the first photo's, when it's already known.
+export default function PostDialog({ post, user, mine, startPhoto = 0, shape, focusComment = false, saved, onLike, onToggleSave, comments, ownerActions, onClose }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(null); // the comment id being confirmed
   const photos = postPhotos(post);
+  const size = useSyncExternalStore(onResize, readSize);
+  const box = photoBox(size, useShape(shape, photos[startPhoto]));
+  const long = post.caption.length > 220;
 
   const send = async (e) => {
     e.preventDefault();
@@ -89,23 +138,42 @@ export default function PostDialog({ post, user, mine, startPhoto = 0, focusComm
     <Dialog
       label={`Post by ${post.userId?.name || "a Voyager"}`}
       onClose={onClose}
-      className={photos.length ? "max-w-5xl md:overflow-hidden md:grid md:grid-cols-[1.25fr_1fr] md:grid-rows-[minmax(0,1fr)] md:h-[min(700px,88dvh)]" : "max-w-xl"}
+      className={`!max-w-none ${box.stacked ? "" : "!w-auto !max-h-none !overflow-hidden flex"}`}
     >
-      {photos.length > 0 && (
+      {photos.length > 0 ? (
         <PhotoCarousel
           photos={photos}
           label={post.destinationTag ? `Photo from ${post.destinationTag}` : "Photo"}
           start={startPhoto}
-          contain
-          className="h-[min(300px,40dvh)] sm:h-[360px] md:h-full"
+          frame={box.width / box.height}
+          style={box.stacked ? { height: box.height } : { width: box.width, height: box.height }}
+          className="shrink-0"
         />
+      ) : (
+        <div
+          style={box.stacked ? undefined : { width: 480, height: Math.min(box.height, 600) }}
+          className={`flex shrink-0 overflow-y-auto scrollbar-thin p-7 pt-16 sm:p-10 ${labelClasses(colorForSeed(post._id)).tint}`}
+        >
+          <p className={`m-auto w-full font-display font-semibold whitespace-pre-wrap break-words ${long ? "text-lg sm:text-xl leading-relaxed" : "text-2xl sm:text-[32px] leading-snug sm:leading-[1.25]"}`}>
+            {post.caption}
+          </p>
+        </div>
       )}
-      <div className="min-h-0 flex flex-col">
-        <div className="min-h-0 flex-1 md:overflow-y-auto scrollbar-thin p-5 pb-3">
-          <div className="pr-12">
-            <PostAuthor post={post} mine={mine} />
+      <div
+        style={box.stacked ? undefined : { width: SIDE, height: photos.length ? box.height : Math.min(box.height, 600) }}
+        className="min-h-0 flex flex-col"
+        onClick={(e) => e.target.closest("a") && onClose()}
+      >
+        <div className={`min-h-0 flex-1 scrollbar-thin p-5 pb-3 ${box.stacked ? "" : "overflow-y-auto"}`}>
+          <div className={`flex items-center gap-1 ${box.stacked ? "" : "pr-11"}`}>
+            <div className="min-w-0 flex-1">
+              <PostAuthor post={post} mine={mine} />
+            </div>
+            <OwnerMenu post={post} {...ownerActions} />
           </div>
-          <p className="mt-3 text-base leading-relaxed text-text whitespace-pre-wrap break-words">{post.caption}</p>
+          {photos.length > 0 && (
+            <p className="mt-3 text-base leading-relaxed text-text whitespace-pre-wrap break-words">{post.caption}</p>
+          )}
           {post.destinationTag && (
             <div className="mt-1.5">
               <PlaceTag place={post.destinationTag} />

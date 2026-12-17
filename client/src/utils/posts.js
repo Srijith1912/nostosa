@@ -67,3 +67,6 @@ export const hasId = (ids, id) => (ids || []).some((x) => x && x.toString() === 
 
 export const toggleId = (ids, id) =>
   hasId(ids, id) ? ids.filter((x) => x && x.toString() !== id) : [...(ids || []), id];
+
+// Width over height of a picture that has loaded, or null
+export const photoShape = (img) => (img?.naturalWidth ? img.naturalWidth / img.naturalHeight : null);

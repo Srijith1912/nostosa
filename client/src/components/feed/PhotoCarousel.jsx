@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { photoShape } from "../../utils/posts";
 
 const ARROW =
   "absolute top-1/2 -translate-y-1/2 w-11 h-11 hidden sm:inline-flex items-center justify-center text-[#1A1F33] " +
@@ -10,13 +11,15 @@ const ARROW_DISC = "w-9 h-9 rounded-full bg-[#F4EFE6]/90 shadow-float inline-fle
 // on hover with a mouse, and dots to show where you are.
 //
 // onOpen(index): makes each photo a button (the feed card opens the post)
-// contain:       show the whole photo over a blurred copy of itself, instead of
-//                cropping it to fill the frame (the open post)
+// frame:         the frame's own shape (width over height), in the open post. A
+//                photo close to it fills the frame; one that isn't is shown
+//                whole, over a blurred copy of itself
 // start:         the photo to begin on
-export default function PhotoCarousel({ photos, label, onOpen, contain = false, start = 0, className = "" }) {
+export default function PhotoCarousel({ photos, label, onOpen, frame = 0, start = 0, className = "", style }) {
   const track = useRef(null);
   const [index, setIndex] = useState(start);
   const [broken, setBroken] = useState([]);
+  const [shapes, setShapes] = useState({}); // src -> width over height
   const shown = photos.filter((src) => !broken.includes(src));
   const many = shown.length > 1;
   const current = Math.min(index, shown.length - 1);
@@ -36,12 +39,15 @@ export default function PhotoCarousel({ photos, label, onOpen, contain = false, 
   };
   const drop = (src) => setBroken((b) => (b.includes(src) ? b : [...b, src]));
 
+  // Filling the frame may trim up to a quarter of a photo, no more
+  const fills = (src) => !shapes[src] || Math.max(shapes[src] / frame, frame / shapes[src]) < 1.34;
+
   const photo = (src, i) => {
     const alt = many ? `${label}, photo ${i + 1} of ${shown.length}` : label;
-    return contain ? (
+    return frame ? (
       <>
         <img src={src} alt="" referrerPolicy="no-referrer" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-150 blur-2xl brightness-50" />
-        <img src={src} alt={alt} referrerPolicy="no-referrer" onError={() => drop(src)} className="relative w-full h-full object-contain" />
+        <img src={src} alt={alt} referrerPolicy="no-referrer" onError={() => drop(src)} onLoad={(e) => setShapes((all) => ({ ...all, [src]: photoShape(e.target) }))} className={`relative w-full h-full ${fills(src) ? "object-cover" : "object-contain"}`} />
       </>
     ) : (
       <img
@@ -56,7 +62,7 @@ export default function PhotoCarousel({ photos, label, onOpen, contain = false, 
   };
 
   return (
-    <div role="group" aria-label={many ? `${shown.length} photos` : undefined} className={`group/photos relative overflow-hidden bg-raised ${className}`}>
+    <div role="group" aria-label={many ? `${shown.length} photos` : undefined} style={style} className={`group/photos relative overflow-hidden bg-raised ${className}`}>
       <div
         ref={track}
         onScroll={onScroll}
