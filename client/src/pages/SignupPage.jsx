@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check } from "lucide-react";
+import { Check, LoaderCircle } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 import AuthLayout, { FormError, PasswordInput } from "../components/AuthLayout";
 import GoogleSignInButton from "../components/GoogleSignInButton";
+import SlowNotice from "../components/SlowNotice";
 import { Button, Field, Input } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
 import { safeNext } from "../utils/nextPath";
@@ -86,8 +87,10 @@ export default function SignupPage() {
           <PasswordInput id="confirmPassword" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={isLoading} />
         </Field>
         <Button type="submit" size="lg" disabled={isLoading || !allRulesPassed || !passwordsMatch} className="mt-2 w-full">
+          {isLoading && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
           {isLoading ? "Creating your account…" : "Create account"}
         </Button>
+        {isLoading && <SlowNotice className="text-center" />}
       </form>
 
       <GoogleSignInButton nextPath={next} onError={setValidationError} />

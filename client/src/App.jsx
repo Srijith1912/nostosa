@@ -17,6 +17,7 @@ import SettingsPage from './pages/SettingsPage';
 import ContactPage from './pages/ContactPage';
 import PrivacyPage from './pages/PrivacyPage';
 import { loginFor } from './utils/nextPath';
+import SlowNotice from './components/SlowNotice';
 
 // Dev-only style guide for the redesign (/ui). Vite drops it from production builds.
 const UiPreviewPage = import.meta.env.DEV ? lazy(() => import('./pages/UiPreviewPage')) : null;
@@ -27,10 +28,11 @@ const ProtectedRoute = ({ children }) => {
 
   if (isLoadingAuth) {
     return (
-      <div role="status" className="min-h-screen flex items-center justify-center bg-bg">
+      <div className="min-h-screen flex items-center justify-center bg-bg px-5">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent mx-auto"></div>
-          <p className="mt-4 text-text-2 text-sm">Loading…</p>
+          <p role="status" className="mt-4 text-text-2 text-sm">Loading…</p>
+          <SlowNotice className="mt-1 min-h-[20px]" />
         </div>
       </div>
     );

@@ -1,11 +1,13 @@
 // client/src/services/authService.js
 
 import axios from "axios";
+import { API_TIMEOUT } from "./serverStatus";
 
 const API = axios.create({
   baseURL: import.meta.env.VITE_API_URL
     ? `${import.meta.env.VITE_API_URL}/api`
     : "/api",
+  timeout: API_TIMEOUT,
 });
 
 API.interceptors.request.use(

@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Eye, EyeOff } from "lucide-react";
+import { wakeServer } from "../services/serverStatus";
 import { DuskScene, Input, Wordmark } from "./ui";
 
 // Login and Signup: a dusk panel beside the form on wide screens, a short dusk
 // band above it on phones (docs/DESIGN_SYSTEM.md §6.6).
 export default function AuthLayout({ title, subtitle, panelTitle, panelText, points = [], children }) {
+  useEffect(wakeServer, []);
+
   return (
     <div className="flex min-h-screen w-full bg-bg text-left text-text">
       <aside className="relative hidden overflow-hidden lg:flex lg:w-1/2">

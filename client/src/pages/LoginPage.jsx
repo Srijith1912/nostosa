@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { LoaderCircle } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 import AuthLayout, { FormError, PasswordInput } from "../components/AuthLayout";
 import GoogleSignInButton from "../components/GoogleSignInButton";
+import SlowNotice from "../components/SlowNotice";
 import { Button, Field, Input } from "../components/ui";
 import { safeNext } from "../utils/nextPath";
 
@@ -43,8 +45,10 @@ export default function LoginPage() {
           <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} />
         </Field>
         <Button type="submit" size="lg" disabled={isLoading} className="mt-2 w-full">
+          {isLoading && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
           {isLoading ? "Logging in…" : "Log in"}
         </Button>
+        {isLoading && <SlowNotice className="text-center" />}
       </form>
 
       <GoogleSignInButton nextPath={next} onError={setLocalError} />

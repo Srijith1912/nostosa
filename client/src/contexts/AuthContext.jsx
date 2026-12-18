@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import * as authService from '../services/authService';
+import { errorText } from '../services/serverStatus';
 import { AuthContext } from './useAuth';
 
 export const AuthProvider = ({ children }) => {
@@ -16,11 +17,17 @@ export const AuthProvider = ({ children }) => {
         try {
           setToken(storedToken);
           const userData = await authService.getCurrentUser(storedToken);
-          setUser(userData);
-        } catch {
-          localStorage.removeItem('token');
-          setToken(null);
-          setUser(null);
+          if (localStorage.getItem('token') === storedToken) setUser(userData);
+        } catch (err) {
+          // Someone may have logged in again while this was waiting
+          if (localStorage.getItem('token') === storedToken) {
+            // Forget the login only when the server turns it down. If the server
+            // is asleep or unreachable, it still works on the next visit.
+            if ([401, 403, 404].includes(err.response?.status)) localStorage.removeItem('token');
+            else setError(errorText(err, "Couldn't load your account. Try again in a minute."));
+            setToken(null);
+            setUser(null);
+          }
         }
       }
       setIsLoadingAuth(false);
@@ -39,7 +46,7 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
       return { success: true };
     } catch (err) {
-      const errorMessage = err.response?.data?.message || 'Login failed';
+      const errorMessage = errorText(err, 'Login failed');
       setError(errorMessage);
       return { success: false, error: errorMessage };
     } finally {
@@ -57,7 +64,7 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
       return { success: true };
     } catch (err) {
-      const errorMessage = err.response?.data?.message || 'Google sign-in failed';
+      const errorMessage = errorText(err, 'Google sign-in failed');
       setError(errorMessage);
       return { success: false, error: errorMessage };
     } finally {
@@ -75,7 +82,7 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
       return { success: true };
     } catch (err) {
-      const errorMessage = err.response?.data?.message || 'Registration failed';
+      const errorMessage = errorText(err, 'Registration failed');
       setError(errorMessage);
       return { success: false, error: errorMessage };
     } finally {
