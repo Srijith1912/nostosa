@@ -31,7 +31,8 @@ client/src/
   components/   ui/ (the design kit), itinerary/, feed/ (composer, post popup, carousel, side columns),
                 profile/ (globe, intro, stamps, tiles, dialogs), trips/ (My trips: next up, cards, menu, year strip),
                 Navbar, Layout, PostCard, MapView, PlannerChat, ItineraryEditor, PackingList,
-                WeatherStrip, DestinationInput, SmartImage, Avatar, GoogleSignInButton
+                WeatherStrip, DestinationInput, SmartImage, Avatar, GoogleSignInButton,
+                AuthLayout (Login/Signup: dusk panel, PasswordInput, FormError)
   services/     one Axios module per API area (auth, trip, post, user, explore, geo, weather)
   contexts/     AuthContext (the provider) and useAuth.js (the hook; import it from here)
   utils/        copy.js (rotating headlines + HERO_PHOTOS), photo.js / wikiPhoto.js, passwordRules.js,

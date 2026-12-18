@@ -136,7 +136,7 @@ Build these once in `client/src/components/ui/` and use them everywhere:
 | `Button` | Variants: **primary** (amber bg, `on-accent` text, 700 weight); **secondary** (transparent, 1px `line` border, `text`); **ghost** (no border, `text-2`); **light** (`#F4EFE6` bg with `bg`-coloured text; use on dark heroes and for selected pills). Sizes: md 44px, lg 52px. Use `rounded-full` standalone and 14px inside form bands. |
 | `Chip` | `category` (Explore categories: tint + icon, solid label colour when selected; no colour = neutral "All trips"), `filter` (pill, 10×18 padding; selected = light, unselected = `surface` + `line` border + coloured dot), `tag` (tint + soft text, 13px 600), `label` (solid colour + dark text, 12–13px 700, used on photos and day pills). |
 | `Card` | `surface` bg, 1px `line` border, 20px radius, overflow hidden. |
-| `Field` / `Input` | Label 13px 600 `text-2` above; input 52px tall, `bg` fill, `line` border, 14px radius, optional leading icon (destination uses a coral map pin). Placeholder `muted`. |
+| `Field` / `Input` / `Textarea` | Label 13px 600 `text-2` above; input 52px tall, `bg` fill, `line` border, 14px radius, optional leading icon (destination uses a coral map pin). Placeholder `muted`. `Textarea` (Dec 18, 2026) has the same look, at least 120px tall, and can be dragged taller. |
 | `Segmented` | 52px track (`bg` + `line` border, 4px padding). Selected segment is light, the rest are `text-2`. Used for "Travelling as". Segments use 6px side padding under 640px so four options fit at 375px. An option can carry a label `color`: selected, it shows that colour's tint with a solid border (Travelling as: Solo teal, Couple blossom, Friends violet, Family coral). |
 | `Tabs` | Two styles: **underline** (planner views: active = `text` + 2px amber bottom border) and **pill** (profile, My trips, feed filters: active = light pill). Use `role="tablist"` and `aria-selected`. The underline row's baseline is an inset shadow (a border plus the tabs' 1px overlap made a stray scrollbar), and it scrolls sideways with no scrollbar. |
 | `Select` | *Added Dec 14, 2026.* A themed dropdown in place of the native `<select>`, whose menu looked like the device. Same props as a native select (`<option>` children, `value`/`defaultValue`, `onChange` gets `{ target: { value, name } }`). The field looks like `Input`; the menu is a `surface` panel with the float shadow, 44px options, `raised` highlight and an amber check on the chosen one. Keyboard: Enter/Space/arrows open, arrows/Home/End move, typing jumps, Escape closes (WAI-ARIA select-only combobox). |
@@ -263,9 +263,16 @@ Parts are in `components/trips/`.
 - **Year view** (`YearStrip`): twelve months from three back, each trip a short bar with its name, clashes on separate rows, someday trips as chips that ask for dates. A one-line list follows.
 - **Empty state:** a `DuskScene`, "No trips yet", Plan your first trip and Find somewhere.
 
-### 6.6 Other pages
+### 6.6 Other pages, as built (Dec 18, 2026)
 
-Login and Signup keep their split layout: the left half becomes a `DuskScene` panel, and the right half is a `surface` form using Field and Button. Settings, Contact and Privacy use the App navbar, a single 720px column and Card sections. 404s still redirect to `/`.
+**Login and Signup** share `AuthLayout` (`components/AuthLayout.jsx`). From 1024px the left half is a `DuskScene` panel (`flight={false}` so the dotted path doesn't cross the heading, `ground={false}` so it stays purple to the bottom) with the wordmark, a 40px heading and a line of text (Signup adds three teal-check points). Below 1024px the panel shrinks to a 160px dusk band above the form. The form column: 32–36px heading, Field and Input, a `PasswordInput` with a 44px Show/Hide button, a coral `FormError` box (`role=alert`), a 52px primary button, the Google button with its "or" line, the switch link (keeps `?next=`) and "Back to Explore". Signup's password rules are a two-column checklist with teal checks.
+
+**Settings, Contact and Privacy** use the App navbar and one 720px column of Cards.
+- Settings: an account card (avatar, name, email, "Your profile"); **Preferences** (Theme Night/Daybreak, Temperature °C/°F, Profile globe Auto/Turns/Still, all saved in this browser under the existing keys); Change password; Change email; Log out. `useTheme` follows the `<html>` class, so the navbar toggle and Settings always agree.
+- Contact: topic chips (Feedback, A bug, An idea, My data; the topic is sent with the message and changes the placeholder), name (optional), email, a `Textarea`, and a sent state. Formspree as before.
+- Privacy: a jump list, then one Card per section. Updated Dec 18, 2026 for trip sharing, showing trips on a profile (off by default, dated trips only once they're over) and the current services (Open-Meteo, not OpenWeather).
+
+404s still redirect to `/`.
 
 ## 7. Build order and done-checklist
 

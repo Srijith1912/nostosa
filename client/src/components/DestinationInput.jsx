@@ -1,3 +1,4 @@
+import { CONTROL } from "./ui/controlStyles";
 import { useEffect, useId, useRef, useState } from "react";
 import { autocompleteDestinations } from "../utils/geocode";
 
@@ -11,7 +12,7 @@ export default function DestinationInput({
   onChange,
   onSelect,
   placeholder,
-  className = "input-field",
+  className = `${CONTROL} px-4`,
   inputClassName,
   id,
   iconLeft,

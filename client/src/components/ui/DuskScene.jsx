@@ -5,6 +5,8 @@ import { useId } from "react";
 // only. Place it inside a `relative` parent; by default it fills that parent.
 // The last hill is filled with the page ground colour, so it melts into the
 // page in both themes.
+// flight={false} leaves out the dotted flight path (when text sits on the sky);
+// ground={false} paints the last hill deep purple instead (a standalone panel).
 
 const STARS = [
   [120, 70, 1.4], [260, 150, 1], [410, 60, 1.6], [560, 190, 1.1], [690, 95, 1.3],
@@ -12,7 +14,7 @@ const STARS = [
   [40, 210, 1.1], [1010, 25, 1],
 ];
 
-export default function DuskScene({ className = "absolute inset-0 h-full w-full" }) {
+export default function DuskScene({ className = "absolute inset-0 h-full w-full", flight = true, ground = true }) {
   // Unique gradient id, so two scenes on one page don't clash.
   const skyId = `dusk-sky-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
@@ -39,16 +41,20 @@ export default function DuskScene({ className = "absolute inset-0 h-full w-full"
         ))}
       </g>
       <circle cx="1060" cy="560" r="96" fill="#FFD08A" opacity=".9" />
-      <path
-        d="M-20 300 C 300 140, 700 160, 1000 260 S 1380 330, 1470 250"
-        fill="none"
-        stroke="#FFE7C2"
-        strokeWidth="2"
-        strokeDasharray="2 10"
-        strokeLinecap="round"
-        opacity=".7"
-      />
-      <path d="M1000 252 l18 6 -18 6 4 -6z" fill="#FFE7C2" />
+      {flight && (
+        <>
+          <path
+            d="M-20 300 C 300 140, 700 160, 1000 260 S 1380 330, 1470 250"
+            fill="none"
+            stroke="#FFE7C2"
+            strokeWidth="2"
+            strokeDasharray="2 10"
+            strokeLinecap="round"
+            opacity=".7"
+          />
+          <path d="M1000 252 l18 6 -18 6 4 -6z" fill="#FFE7C2" />
+        </>
+      )}
       <path
         d="M0 600 L180 470 L300 540 L460 410 L620 560 L760 470 L900 580 L1060 460 L1220 560 L1340 480 L1440 540 L1440 760 L0 760Z"
         fill="#6A4C86"
@@ -59,7 +65,7 @@ export default function DuskScene({ className = "absolute inset-0 h-full w-full"
       />
       <path
         d="M0 700 C 240 660, 480 720, 720 690 S 1200 660, 1440 700 L1440 760 L0 760Z"
-        style={{ fill: "rgb(var(--bg))" }}
+        style={{ fill: ground ? "rgb(var(--bg))" : "#2A2350" }}
       />
     </svg>
   );

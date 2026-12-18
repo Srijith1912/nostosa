@@ -51,7 +51,7 @@ function UnitSwitch({ unit, onChange }) {
             aria-pressed={on}
             aria-label={u === 'C' ? 'Celsius' : 'Fahrenheit'}
             onClick={() => onChange(u)}
-            className="group h-11 w-10 grid place-items-center rounded-full"
+            className="group h-11 w-11 grid place-items-center rounded-full"
           >
             <span
               className={`h-7 w-8 grid place-items-center rounded-full text-[13px] font-semibold transition-colors ${

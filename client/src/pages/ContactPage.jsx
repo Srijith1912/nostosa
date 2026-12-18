@@ -1,109 +1,144 @@
-import { useState } from 'react';
-import Layout from '../components/Layout';
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Bug, Lightbulb, Mail, MessageCircle, Send } from "lucide-react";
+import Layout from "../components/Layout";
+import { FormError } from "../components/AuthLayout";
+import { Button, Card, Chip, Field, Input, Textarea } from "../components/ui";
 
-// ⬇️ Your Formspree endpoint + a direct email. Leave a value blank to hide it.
-const CONTACT_FORM_URL = 'https://formspree.io/f/xzdnblwd';
-const ADMIN_EMAIL = 'mulupurisrijith@gmail.com';
+// The Formspree form and a direct email. Leave a value blank to hide it.
+const CONTACT_FORM_URL = "https://formspree.io/f/xzdnblwd";
+const ADMIN_EMAIL = "mulupurisrijith@gmail.com";
+
+const TOPICS = [
+  { id: "Feedback", icon: MessageCircle },
+  { id: "A bug", icon: Bug },
+  { id: "An idea", icon: Lightbulb },
+  { id: "My data", icon: Mail },
+];
+const BLANK = { name: "", email: "", topic: "Feedback", message: "" };
 
 export default function ContactPage() {
-  const [form, setForm] = useState({ name: '', email: '', message: '' });
-  const [status, setStatus] = useState('idle'); // 'idle' | 'sending' | 'sent' | 'error'
-  const [error, setError] = useState('');
+  const [form, setForm] = useState(BLANK);
+  const [status, setStatus] = useState("idle"); // idle | sending | sent | error
+  const [error, setError] = useState("");
 
   const update = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.email.trim() || !form.message.trim()) {
-      setError('Please add your email and a message.');
+      setError("Add your email and a message.");
       return;
     }
-    setStatus('sending');
-    setError('');
+    setStatus("sending");
+    setError("");
     try {
       const res = await fetch(CONTACT_FORM_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify(form),
       });
       if (res.ok) {
-        setStatus('sent');
+        setStatus("sent");
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data?.errors?.[0]?.message || "That didn't go through — please try again.");
-        setStatus('error');
+        setError(data?.errors?.[0]?.message || "That didn't go through. Try again.");
+        setStatus("error");
       }
     } catch {
-      setError('Network error — please check your connection and try again.');
-      setStatus('error');
+      setError("Couldn't reach the server. Check your connection and try again.");
+      setStatus("error");
     }
   };
 
+  const first = form.name.trim().split(" ")[0];
+
   return (
     <Layout>
-      <section className="w-full px-4 sm:px-8 lg:px-12 py-16">
-        <div className="max-w-xl mx-auto text-center">
-          <span className="text-4xl">📮</span>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-ink-900 mt-4">
-            Say <em className="italic text-blossom-500">hello</em>
-          </h1>
-          <p className="text-ink-600 mt-4 leading-relaxed">
-            Got feedback, a bug, a feature you're dying for, or just want to swap travel stories?
-            I'd genuinely love to hear it — this is a one-person project and every message helps.
-          </p>
+      <div className="mx-auto w-full max-w-[720px] px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
+        <h1 className="font-display text-[34px] font-bold leading-tight tracking-[-0.02em] sm:text-[42px]">Say hello</h1>
+        <p className="mt-2 leading-relaxed text-text-2">
+          A bug, an idea, or a trip story: one person builds Nostosa, and every message gets read.
+        </p>
 
-          <div className="card p-6 sm:p-8 mt-8 text-left">
-            {status === 'sent' ? (
-              <div className="text-center py-6">
-                <span className="text-4xl">🎒</span>
-                <h2 className="font-display text-xl font-semibold text-ink-900 mt-3">Message on its way!</h2>
-                <p className="text-ink-600 mt-2 text-sm">
-                  Thanks for reaching out, {form.name.trim() ? form.name.trim().split(' ')[0] : 'traveler'} — I'll get back to you soon.
-                </p>
-                <button
-                  onClick={() => { setForm({ name: '', email: '', message: '' }); setStatus('idle'); }}
-                  className="btn-ghost text-sm mt-4"
-                >
-                  Send another
-                </button>
+        <Card as="section" aria-label="Send a message" className="mt-8 p-5 sm:p-6">
+          {status === "sent" ? (
+            <div role="status" className="py-6 text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-teal/[0.16] text-teal-soft light:text-teal-deep">
+                <Send size={22} aria-hidden="true" />
+              </span>
+              <h2 className="mt-4 font-display text-xl font-semibold">Message sent</h2>
+              <p className="mt-1.5 text-sm text-text-2">Thanks{first ? `, ${first}` : ""}. You&rsquo;ll hear back within a day or two.</p>
+              <Button
+                variant="ghost"
+                className="mt-4"
+                onClick={() => {
+                  setForm(BLANK);
+                  setStatus("idle");
+                }}
+              >
+                Send another
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              <fieldset>
+                <legend className="mb-2 text-sm font-semibold">What&rsquo;s it about?</legend>
+                <div className="flex flex-wrap gap-2">
+                  {TOPICS.map((t) => (
+                    <Chip
+                      key={t.id}
+                      variant="filter"
+                      icon={t.icon}
+                      selected={form.topic === t.id}
+                      aria-pressed={form.topic === t.id}
+                      onClick={() => setForm((f) => ({ ...f, topic: t.id }))}
+                    >
+                      {t.id}
+                    </Chip>
+                  ))}
+                </div>
+              </fieldset>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="Name" id="name" hint="Optional">
+                  <Input id="name" name="name" autoComplete="name" value={form.name} onChange={update} placeholder="Your name" />
+                </Field>
+                <Field label="Email" id="email">
+                  <Input id="email" name="email" type="email" autoComplete="email" value={form.email} onChange={update} placeholder="you@example.com" />
+                </Field>
               </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="name" className="block text-sm font-medium text-ink-700 mb-1.5">Name</label>
-                    <input id="name" name="name" type="text" value={form.name} onChange={update} placeholder="Your name" className="input-field" />
-                  </div>
-                  <div>
-                    <label htmlFor="email" className="block text-sm font-medium text-ink-700 mb-1.5">Email</label>
-                    <input id="email" name="email" type="email" value={form.email} onChange={update} placeholder="you@example.com" className="input-field" required />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="message" className="block text-sm font-medium text-ink-700 mb-1.5">Message</label>
-                  <textarea id="message" name="message" rows={5} value={form.message} onChange={update} placeholder="What's on your mind?" className="input-field resize-none" required />
-                </div>
+              <Field label="Message" id="message">
+                <Textarea
+                  id="message"
+                  name="message"
+                  rows={6}
+                  value={form.message}
+                  onChange={update}
+                  placeholder={form.topic === "A bug" ? "What happened, and on which page?" : form.topic === "My data" ? "A copy of my data, or delete my account?" : "What's on your mind?"}
+                />
+              </Field>
+              <FormError>{error}</FormError>
+              <Button type="submit" size="lg" icon={Send} disabled={status === "sending"} className="w-full sm:w-auto">
+                {status === "sending" ? "Sending…" : "Send message"}
+              </Button>
+            </form>
+          )}
+        </Card>
 
-                {error && <p className="text-coral-600 text-sm">{error}</p>}
-
-                <button type="submit" disabled={status === 'sending'} className="btn-primary w-full py-3 justify-center">
-                  {status === 'sending' ? 'Sending…' : 'Send message'}
-                </button>
-              </form>
-            )}
-          </div>
-
+        <div className="mt-4 text-sm text-text-2">
           {ADMIN_EMAIL && (
-            <p className="text-sm text-ink-500 mt-6">
-              Prefer email? Reach me at{' '}
-              <a href={`mailto:${ADMIN_EMAIL}`} className="text-forest-700 hover:text-forest-800 font-medium">
+            <p>
+              Rather email? Write to{" "}
+              <a href={`mailto:${ADMIN_EMAIL}`} className="inline-flex min-h-[44px] items-center font-semibold text-text underline underline-offset-4 hover:text-accent">
                 {ADMIN_EMAIL}
               </a>
             </p>
           )}
-          <p className="text-xs text-ink-400 mt-2">Built by Srijith Mulupuri · usually replies within a day or two.</p>
+          <p>
+            How your data is handled: <Link to="/privacy" className="inline-flex min-h-[44px] items-center font-semibold text-text underline underline-offset-4 hover:text-accent">Privacy</Link>
+          </p>
         </div>
-      </section>
+      </div>
     </Layout>
   );
 }

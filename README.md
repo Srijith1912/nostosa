@@ -38,9 +38,9 @@ An AI-powered travel planning web app where users generate personalized itinerar
 - **Profile with a globe** — You beside a slowly turning globe with your places as photo pins, and a **Dream passport** with a stamp for every trip you've saved. Spin it to land somewhere worth going. Posts, trips, bookmarks and a private **Archived** tab sit below.
 - **My trips** — The trip under way or coming next, with a big countdown, packing progress, today's plan and the forecast; tabs for Upcoming, Past and Someday, search, sort and a year view. Duplicate a trip, give a someday trip its dates, post about a past one or plan it again. Deleting asks first and still offers Undo.
 - **Trips on your profile, if you want** — Each trip has its own switch, off by default. Others only see a dated trip once it's over, so nobody can tell when you're away.
-- **Settings** — Change password and email (both require current-password confirmation).
+- **Settings** — Change password and email (both require current-password confirmation), plus theme, temperature unit and profile-globe preferences.
 - **Public Explore landing** — Browse 20 curated destinations + a weekly AI-cached "Trending this week" strip without an account; sign up only when you want to plan or post.
-- **Contact page** — A form (name/email/message) wired to Formspree, with an email fallback.
+- **Contact page** — A form (topic, name, email, message) wired to Formspree, with an email fallback.
 
 ### Look & feel
 - **Warm editorial design** — Fraunces serif headlines over a pine / golden-ochre / blossom palette on warm paper; magenta accents live where people and passions are (likes, destination tags, interests).

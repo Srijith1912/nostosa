@@ -1,116 +1,140 @@
-import { Link } from 'react-router-dom';
-import Layout from '../components/Layout';
+import { Link } from "react-router-dom";
+import Layout from "../components/Layout";
+import { Card } from "../components/ui";
 
-const LAST_UPDATED = 'December 9, 2026';
+const LAST_UPDATED = "December 18, 2026";
+const link = "font-semibold text-text underline underline-offset-4 hover:text-accent";
 
 const sections = [
   {
-    title: 'What Nostosa stores',
+    id: "stores",
+    title: "What Nostosa stores",
     body: (
-      <ul className="list-disc pl-5 space-y-2">
+      <ul className="list-disc space-y-2 pl-5">
         <li>
-          <strong>Your account:</strong> your name and email address. If you sign up with a password, it is
-          stored only as a salted hash. If you sign in with Google, we also store your Google account ID and,
-          if you have one, your Google profile picture.
+          <strong>Your account:</strong> your name and email address. A password is stored only as a salted
+          hash. If you sign in with Google, Nostosa also stores your Google account ID and, if you have one, your
+          Google profile picture.
         </li>
         <li>
           <strong>Your profile:</strong> anything you add, such as a bio, home country, travel interests and
-          profile picture, plus who you follow and who follows you.
+          profile picture, plus the Voyagers you follow and who follows you.
         </li>
         <li>
-          <strong>Your trips:</strong> the destination, dates, budget, duration, interests and travel style you
-          enter, and the itineraries generated or edited for them.
+          <strong>Your trips:</strong> the destination, dates, budget, length, interests and travel style you
+          enter, the plan made for them, and any changes you make to it.
         </li>
         <li>
-          <strong>Your posts:</strong> captions, photos, destination tags, comments, likes and bookmarks.
+          <strong>Your posts:</strong> captions, photos, places, any trip you attach, comments, likes and saves.
         </li>
       </ul>
     ),
   },
   {
-    title: 'Who can see it',
+    id: "who-sees",
+    title: "Who can see it",
     body: (
-      <p>
-        Your trips are private to you. Your profile, posts and comments are visible to other Nostosa users.
-        Archived posts are visible only to you. Your email address and password are never shown to other users.
-      </p>
+      <ul className="list-disc space-y-2 pl-5">
+        <li>
+          <strong>Trips are private</strong> until you choose otherwise. You can share one by link, show it on your
+          profile, or attach it to a post.
+        </li>
+        <li>
+          <strong>A share link</strong> lets anyone who has it view that trip: the plan, dates, budget, map and
+          your name and photo. They can't change it. Turn the link off and it stops working.
+        </li>
+        <li>
+          <strong>Showing a trip on your profile</strong> is off for every trip until you switch it on. Even then,
+          other people only see a dated trip once it&rsquo;s over, so nobody can tell from Nostosa when you&rsquo;re
+          away. Trips without dates can show at any time.
+        </li>
+        <li>
+          <strong>Your profile, posts and comments</strong> are visible to other people using Nostosa. Archived
+          posts are visible only to you.
+        </li>
+        <li>Your email address and password are never shown to anyone.</li>
+      </ul>
     ),
   },
   {
-    title: 'Services that help run Nostosa',
+    id: "services",
+    title: "Services that help run Nostosa",
     body: (
       <>
-        <p>Nostosa sends only what each service needs to do its job:</p>
-        <ul className="list-disc pl-5 space-y-2 mt-3">
-          <li><strong>OpenAI</strong> receives your trip details and planner chat messages to generate and refine itineraries.</li>
-          <li><strong>Mapbox</strong> shows maps and suggests destinations as you type.</li>
-          <li><strong>Wikipedia and OpenStreetMap</strong> receive place names to find their locations on the map.</li>
-          <li><strong>OpenWeather</strong> receives a destination name to show its forecast.</li>
-          <li><strong>Pexels and Wikipedia</strong> receive place names to find photos.</li>
+        <p>Each service gets only what it needs to do its job:</p>
+        <ul className="mt-3 list-disc space-y-2 pl-5">
+          <li><strong>OpenAI</strong> gets your trip details and planner chat messages, to write and change plans.</li>
+          <li><strong>Mapbox</strong> draws the maps and suggests places as you type.</li>
+          <li><strong>Wikipedia and OpenStreetMap</strong> get place names, to find them on the map and find photos.</li>
+          <li><strong>Open-Meteo</strong> gets a place, to show its weather.</li>
+          <li><strong>Pexels</strong> gets place names, to find photos.</li>
           <li><strong>Cloudinary</strong> stores the photos you upload.</li>
           <li><strong>Google</strong> handles sign-in if you choose &ldquo;Continue with Google&rdquo;.</li>
-          <li><strong>Formspree</strong> delivers messages you send through the contact form.</li>
-          <li><strong>MongoDB Atlas, Vercel and Render</strong> host the database, website and server.</li>
+          <li><strong>Formspree</strong> delivers messages you send from the contact page.</li>
+          <li><strong>MongoDB Atlas, Vercel and Render</strong> host the database, the website and the server.</li>
         </ul>
-        <p className="mt-3">Nostosa does not sell your data or show ads.</p>
+        <p className="mt-3">Nostosa doesn&rsquo;t sell your data or show ads.</p>
       </>
     ),
   },
   {
-    title: 'Stored in your browser',
+    id: "browser",
+    title: "Kept in your browser",
     body: (
       <p>
-        Nostosa keeps a few things in your browser&rsquo;s local storage: your sign-in token, your light or dark
-        theme choice, your packing-list checkmarks and a couple of display preferences. There are no tracking or
-        advertising cookies.
+        Some things are kept only in your browser&rsquo;s local storage: your sign-in token, your theme, your
+        temperature unit, your packing-list ticks and a few display choices. They aren&rsquo;t sent to Nostosa.
+        There are no tracking or advertising cookies.
       </p>
     ),
   },
   {
-    title: 'Your choices',
+    id: "choices",
+    title: "Your choices",
     body: (
       <p>
-        You can edit your profile, email and password in Settings, and edit, archive or delete your own posts at
-        any time. To delete your account and everything linked to it, send a request through the{' '}
-        <Link to="/contact" className="text-forest-700 underline underline-offset-2 hover:text-forest-800">
-          contact page
-        </Link>{' '}
-        and it will be removed.
+        You can change your profile, email and password in{" "}
+        <Link to="/settings" className={link}>Settings</Link>, and change, archive or delete your own posts and
+        trips at any time. To delete your account and everything linked to it, or to get a copy of your data, send
+        a request from the <Link to="/contact" className={link}>contact page</Link> and it will be done.
       </p>
     ),
   },
   {
-    title: 'Changes',
-    body: (
-      <p>
-        If this policy changes, the new version will be posted here with a new date at the top.
-      </p>
-    ),
+    id: "changes",
+    title: "Changes",
+    body: <p>If this policy changes, the new version will be posted here with a new date at the top.</p>,
   },
 ];
 
 export default function PrivacyPage() {
   return (
     <Layout>
-      <section className="w-full px-4 sm:px-8 lg:px-12 py-16">
-        <div className="max-w-2xl mx-auto">
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-ink-900">Privacy policy</h1>
-          <p className="text-sm text-ink-500 mt-2">Last updated: {LAST_UPDATED}</p>
-          <p className="text-ink-600 mt-6 leading-relaxed">
-            Nostosa is a travel-planning app built and run by Srijith Mulupuri. This page explains what it
-            stores about you, who can see it, and how to have it removed.
-          </p>
+      <div className="mx-auto w-full max-w-[720px] px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
+        <h1 className="font-display text-[34px] font-bold leading-tight tracking-[-0.02em] sm:text-[42px]">Privacy</h1>
+        <p className="mt-1 text-sm text-text-muted">Last updated {LAST_UPDATED}</p>
+        <p className="mt-5 leading-relaxed text-text-2">
+          Nostosa is a travel planner built and run by one person, Srijith Mulupuri. This page says what it keeps
+          about you, who can see it, and how to have it removed.
+        </p>
 
-          <div className="mt-10 space-y-10 text-ink-700 leading-relaxed">
-            {sections.map((s) => (
-              <div key={s.title}>
-                <h2 className="font-display text-xl font-semibold text-ink-900 mb-3">{s.title}</h2>
-                {s.body}
-              </div>
-            ))}
-          </div>
+        <nav aria-label="On this page" className="mt-6 flex flex-wrap gap-x-5 gap-y-1">
+          {sections.map((s) => (
+            <a key={s.id} href={`#${s.id}`} className="inline-flex min-h-[44px] items-center text-sm text-text-2 underline-offset-4 hover:text-text hover:underline">
+              {s.title}
+            </a>
+          ))}
+        </nav>
+
+        <div className="mt-4 space-y-5">
+          {sections.map((s) => (
+            <Card key={s.id} as="section" id={s.id} aria-labelledby={`${s.id}-title`} className="scroll-mt-24 p-5 leading-relaxed text-text-2 sm:p-6 [&_strong]:text-text">
+              <h2 id={`${s.id}-title`} className="mb-3 font-display text-xl font-semibold text-text">{s.title}</h2>
+              {s.body}
+            </Card>
+          ))}
         </div>
-      </section>
+      </div>
     </Layout>
   );
 }

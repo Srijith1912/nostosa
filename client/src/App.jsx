@@ -27,10 +27,10 @@ const ProtectedRoute = ({ children }) => {
 
   if (isLoadingAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-cream-100">
+      <div role="status" className="min-h-screen flex items-center justify-center bg-bg">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-10 w-10 border-2 border-forest-500 border-t-transparent mx-auto"></div>
-          <p className="mt-4 text-ink-500 text-sm">Loading...</p>
+          <div className="animate-spin rounded-full h-10 w-10 border-2 border-accent border-t-transparent mx-auto"></div>
+          <p className="mt-4 text-text-2 text-sm">Loading…</p>
         </div>
       </div>
     );

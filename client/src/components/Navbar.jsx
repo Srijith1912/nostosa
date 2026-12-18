@@ -82,7 +82,7 @@ export default function Navbar({ variant = "app" }) {
     <header className={header}>
       <div className="max-w-page mx-auto px-5 sm:px-8">
         <div className="h-[72px] flex items-center justify-between gap-4">
-          <Wordmark tone={isPublic ? "white" : "auto"} />
+          <Wordmark tone={isPublic ? "white" : "auto"} className="min-h-[44px]" />
 
           {/* Desktop links */}
           <nav aria-label="Main" className="hidden md:flex items-center gap-1">

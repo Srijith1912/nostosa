@@ -42,3 +42,8 @@ export function Input({ icon: Icon, iconClassName = "text-text-muted", className
     </div>
   );
 }
+
+// A multi-line box with the same look as Input; it grows when dragged.
+export function Textarea({ className = "", rows = 5, ...rest }) {
+  return <textarea rows={rows} className={`${CONTROL} !h-auto min-h-[120px] resize-y px-4 py-3 leading-relaxed ${className}`} {...rest} />;
+}

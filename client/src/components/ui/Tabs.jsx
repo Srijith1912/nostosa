@@ -43,7 +43,7 @@ export default function Tabs({ tabs, value, onChange, variant = "underline", lab
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange?.(t.id)}
             onKeyDown={(e) => handleRovingKeyDown(e, i, tabs.length, (n) => onChange?.(tabs[n].id), "tab")}
-            className={`inline-flex items-center gap-2 shrink-0 text-sm font-semibold transition ${look}`}
+            className={`inline-flex min-w-[44px] items-center justify-center gap-2 shrink-0 text-sm font-semibold transition ${look}`}
           >
             {Icon && <Icon size={16} strokeWidth={2} aria-hidden="true" />}
             {t.label}

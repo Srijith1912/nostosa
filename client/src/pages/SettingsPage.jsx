@@ -1,22 +1,129 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Check, LogOut, Pencil } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 import * as authService from "../services/authService";
 import Layout from "../components/Layout";
+import { PasswordInput } from "../components/AuthLayout";
+import { Avatar, Button, Card, Field, Input, Segmented, useTheme } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
+
+// Settings (docs/DESIGN_SYSTEM.md §6.6): one 720px column of cards.
+
+const read = (key) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const write = (key, value) => {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Storage is off: the choice lasts until the page is left
+  }
+};
+
+function Section({ title, text, children, className = "" }) {
+  return (
+    <Card as="section" className={`p-5 sm:p-6 ${className}`}>
+      <h2 className="font-display text-xl font-semibold">{title}</h2>
+      {text && <p className="mt-1 text-sm text-text-2">{text}</p>}
+      <div className="mt-5">{children}</div>
+    </Card>
+  );
+}
+
+function Message({ msg }) {
+  if (!msg.text) return null;
+  const error = msg.type === "error";
+  return (
+    <p role={error ? "alert" : "status"} className={`text-sm font-medium ${error ? "text-coral-soft light:text-coral-deep" : "text-teal-soft light:text-teal-deep"}`}>
+      {msg.text}
+    </p>
+  );
+}
+
+function Rules({ results }) {
+  return (
+    <ul aria-label="Password rules" className="mt-3 grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2">
+      {results.map((rule) => (
+        <li key={rule.id} className={`flex items-center gap-2 text-[13px] ${rule.passed ? "text-teal-soft light:text-teal-deep" : "text-text-muted"}`}>
+          <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full ${rule.passed ? "bg-teal text-teal-ink" : "border border-line"}`}>
+            {rule.passed && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+          </span>
+          {rule.label}
+          <span className="sr-only">{rule.passed ? ", done" : ", not yet"}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Choices kept in this browser: theme, temperature unit, the profile globe
+function Preferences() {
+  const { theme, setTheme } = useTheme();
+  const [unit, setUnit] = useState(() => (read("nostosa:tempUnit") === "F" ? "F" : "C"));
+  const [globe, setGlobe] = useState(() => read("nostosa:globe") || "auto");
+  const row = "flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between";
+  return (
+    <div className="space-y-5">
+      <div className={row}>
+        <div>
+          <p className="font-semibold">Theme</p>
+          <p className="text-[13px] text-text-2">Night is the default. Daybreak is the light one.</p>
+        </div>
+        <Segmented label="Theme" className="w-full sm:w-[300px]" options={[{ value: "dark", label: "Night" }, { value: "light", label: "Daybreak" }]} value={theme} onChange={setTheme} />
+      </div>
+      <div className={row}>
+        <div>
+          <p className="font-semibold">Temperature</p>
+          <p className="text-[13px] text-text-2">For trip forecasts.</p>
+        </div>
+        <Segmented
+          label="Temperature unit"
+          className="w-full sm:w-[300px]"
+          options={[{ value: "C", label: "°C" }, { value: "F", label: "°F" }]}
+          value={unit}
+          onChange={(v) => {
+            setUnit(v);
+            write("nostosa:tempUnit", v);
+          }}
+        />
+      </div>
+      <div className={row}>
+        <div>
+          <p className="font-semibold">Profile globe</p>
+          <p className="text-[13px] text-text-2">Whether it turns by itself. Auto follows your device's reduce-motion setting.</p>
+        </div>
+        <Segmented
+          label="Profile globe"
+          className="w-full sm:w-[300px]"
+          options={[{ value: "auto", label: "Auto" }, { value: "on", label: "Turns" }, { value: "off", label: "Still" }]}
+          value={globe}
+          onChange={(v) => {
+            setGlobe(v);
+            write("nostosa:globe", v === "auto" ? null : v);
+          }}
+        />
+      </div>
+      <p className="text-[13px] text-text-muted">These are saved in this browser only.</p>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  // Password change
   const [currentPwd, setCurrentPwd] = useState("");
   const [newPwd, setNewPwd] = useState("");
   const [confirmPwd, setConfirmPwd] = useState("");
   const [pwdLoading, setPwdLoading] = useState(false);
   const [pwdMsg, setPwdMsg] = useState({ type: "", text: "" });
 
-  // Email change
   const [emailPwd, setEmailPwd] = useState("");
   const [newEmail, setNewEmail] = useState(user?.email || "");
   const [emailLoading, setEmailLoading] = useState(false);
@@ -30,29 +137,26 @@ export default function SettingsPage() {
     e.preventDefault();
     setPwdMsg({ type: "", text: "" });
     if (!currentPwd || !newPwd || !confirmPwd) {
-      setPwdMsg({ type: "error", text: "Fill all password fields" });
+      setPwdMsg({ type: "error", text: "Fill in all three boxes." });
       return;
     }
     if (!allRulesPassed) {
-      setPwdMsg({ type: "error", text: "New password doesn't meet the requirements" });
+      setPwdMsg({ type: "error", text: "The new password doesn't meet the rules yet." });
       return;
     }
     if (!passwordsMatch) {
-      setPwdMsg({ type: "error", text: "New passwords do not match" });
+      setPwdMsg({ type: "error", text: "The new passwords don't match." });
       return;
     }
     setPwdLoading(true);
     try {
       await authService.changePassword(currentPwd, newPwd);
-      setPwdMsg({ type: "success", text: "Password updated. You'll stay logged in." });
+      setPwdMsg({ type: "success", text: "Password changed. You're still logged in." });
       setCurrentPwd("");
       setNewPwd("");
       setConfirmPwd("");
     } catch (err) {
-      setPwdMsg({
-        type: "error",
-        text: err.response?.data?.message || "Failed to update password",
-      });
+      setPwdMsg({ type: "error", text: err.response?.data?.message || "Couldn't change the password. Try again." });
     } finally {
       setPwdLoading(false);
     }
@@ -62,23 +166,20 @@ export default function SettingsPage() {
     e.preventDefault();
     setEmailMsg({ type: "", text: "" });
     if (!emailPwd || !newEmail) {
-      setEmailMsg({ type: "error", text: "Both password and new email are required" });
+      setEmailMsg({ type: "error", text: "Enter the new email and your password." });
       return;
     }
     if (newEmail === user?.email) {
-      setEmailMsg({ type: "error", text: "That's already your email" });
+      setEmailMsg({ type: "error", text: "That's already your email." });
       return;
     }
     setEmailLoading(true);
     try {
       await authService.changeEmail(emailPwd, newEmail);
-      setEmailMsg({ type: "success", text: "Email updated." });
+      setEmailMsg({ type: "success", text: "Email changed." });
       setEmailPwd("");
     } catch (err) {
-      setEmailMsg({
-        type: "error",
-        text: err.response?.data?.message || "Failed to update email",
-      });
+      setEmailMsg({ type: "error", text: err.response?.data?.message || "Couldn't change the email. Try again." });
     } finally {
       setEmailLoading(false);
     }
@@ -87,171 +188,80 @@ export default function SettingsPage() {
   if (!user) {
     return (
       <Layout>
-        <div className="flex-1 flex items-center justify-center text-ink-500">Loading…</div>
+        <p role="status" className="flex flex-1 items-center justify-center text-text-2">Loading…</p>
       </Layout>
     );
   }
 
   return (
     <Layout>
-      <section className="w-full px-4 sm:px-8 lg:px-12 py-10">
-        <div className="max-w-3xl mx-auto">
-          <p className="text-xs font-semibold tracking-wider uppercase text-forest-700 mb-2">Account</p>
-          <h1 className="font-display text-3xl font-bold text-ink-900 mb-1">Settings</h1>
-          <p className="text-ink-500 mb-8">Manage your login credentials and account preferences.</p>
+      <div className="mx-auto w-full max-w-[720px] px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
+        <h1 className="font-display text-[34px] font-bold leading-tight tracking-[-0.02em] sm:text-[42px]">Settings</h1>
+        <p className="mt-1 text-text-2">Your login, your email and how Nostosa looks.</p>
 
-          {/* Account snapshot */}
-          <div className="card p-5 mb-6 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-wider text-ink-400 font-semibold mb-1">Signed in as</p>
-              <p className="font-semibold text-ink-900">{user.name}</p>
-              <p className="text-sm text-ink-500">{user.email}</p>
+        <div className="mt-8 space-y-5">
+          <Card as="section" aria-label="Your account" className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
+            <Avatar name={user.name} src={user.profilePicture} seed={user.id} size={44} />
+            <div className="min-w-0 flex-1 basis-[170px]">
+              <p className="truncate font-semibold">{user.name}</p>
+              <p className="truncate text-sm text-text-2">{user.email}</p>
             </div>
-            <button
-              onClick={() => navigate(`/profile/${user.id}`)}
-              className="btn-secondary text-sm px-4 py-2"
-            >
-              Edit profile →
-            </button>
-          </div>
+            <Button as={Link} to={`/profile/${user.id}`} variant="secondary" icon={Pencil}>Your profile</Button>
+          </Card>
 
-          {/* Password */}
-          <div className="card p-6 mb-6">
-            <h2 className="font-display text-lg font-bold text-ink-900 mb-1">Change password</h2>
-            <p className="text-sm text-ink-500 mb-5">Choose a strong password you don't use anywhere else.</p>
+          <Section title="Preferences">
+            <Preferences />
+          </Section>
 
-            <form onSubmit={handlePasswordChange} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-ink-700 mb-1.5">Current password</label>
-                <input
-                  type="password"
-                  value={currentPwd}
-                  onChange={(e) => setCurrentPwd(e.target.value)}
-                  className="input-field"
-                  autoComplete="current-password"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-ink-700 mb-1.5">New password</label>
-                <input
-                  type="password"
-                  value={newPwd}
-                  onChange={(e) => setNewPwd(e.target.value)}
-                  className="input-field"
-                  autoComplete="new-password"
-                />
-                {newPwd.length > 0 && (
-                  <ul className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-3">
-                    {ruleResults.map((rule) => (
-                      <li
-                        key={rule.id}
-                        className={`flex items-center gap-2 text-xs ${rule.passed ? "text-forest-700" : "text-ink-500"}`}
-                      >
-                        <span
-                          className={`flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold ${rule.passed ? "bg-forest-500 text-white" : "bg-cream-300 text-ink-500"}`}
-                        >
-                          {rule.passed ? "✓" : "•"}
-                        </span>
-                        {rule.label}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-ink-700 mb-1.5">Confirm new password</label>
-                <input
-                  type="password"
-                  value={confirmPwd}
-                  onChange={(e) => setConfirmPwd(e.target.value)}
-                  className="input-field"
-                  autoComplete="new-password"
-                />
-                {confirmPwd.length > 0 && (
-                  <p className={`mt-2 text-xs ${passwordsMatch ? "text-forest-700" : "text-coral-600"}`}>
-                    {passwordsMatch ? "Passwords match." : "Passwords do not match."}
-                  </p>
-                )}
-              </div>
-
-              {pwdMsg.text && (
-                <p className={`text-sm ${pwdMsg.type === "error" ? "text-coral-600" : "text-forest-700"}`}>
-                  {pwdMsg.text}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={pwdLoading}
-                className="btn-primary px-5 py-2.5"
+          <Section title="Change password" text="Pick one you don't use anywhere else.">
+            <form onSubmit={handlePasswordChange} noValidate className="space-y-4">
+              <Field label="Current password" id="current-password">
+                <PasswordInput id="current-password" autoComplete="current-password" value={currentPwd} onChange={(e) => setCurrentPwd(e.target.value)} />
+              </Field>
+              <Field label="New password" id="new-password">
+                <PasswordInput id="new-password" autoComplete="new-password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} />
+                {newPwd.length > 0 && <Rules results={ruleResults} />}
+              </Field>
+              <Field
+                label="New password again"
+                id="confirm-password"
+                error={confirmPwd.length > 0 && !passwordsMatch ? "The passwords don't match." : ""}
+                hint={confirmPwd.length > 0 && passwordsMatch ? "They match." : ""}
               >
-                {pwdLoading ? "Updating…" : "Update password"}
-              </button>
+                <PasswordInput id="confirm-password" autoComplete="new-password" value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} />
+              </Field>
+              <Message msg={pwdMsg} />
+              <Button type="submit" disabled={pwdLoading}>{pwdLoading ? "Changing…" : "Change password"}</Button>
             </form>
-          </div>
+          </Section>
 
-          {/* Email */}
-          <div className="card p-6 mb-6">
-            <h2 className="font-display text-lg font-bold text-ink-900 mb-1">Change email</h2>
-            <p className="text-sm text-ink-500 mb-5">We'll use this email for account recovery and notifications.</p>
-
-            <form onSubmit={handleEmailChange} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-ink-700 mb-1.5">New email</label>
-                <input
-                  type="email"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  className="input-field"
-                  autoComplete="email"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-ink-700 mb-1.5">Confirm with current password</label>
-                <input
-                  type="password"
-                  value={emailPwd}
-                  onChange={(e) => setEmailPwd(e.target.value)}
-                  className="input-field"
-                  autoComplete="current-password"
-                />
-              </div>
-
-              {emailMsg.text && (
-                <p className={`text-sm ${emailMsg.type === "error" ? "text-coral-600" : "text-forest-700"}`}>
-                  {emailMsg.text}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={emailLoading}
-                className="btn-primary px-5 py-2.5"
-              >
-                {emailLoading ? "Updating…" : "Update email"}
-              </button>
+          <Section title="Change email" text="Used to log in. Confirm it with your password.">
+            <form onSubmit={handleEmailChange} noValidate className="space-y-4">
+              <Field label="New email" id="new-email">
+                <Input id="new-email" type="email" autoComplete="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+              </Field>
+              <Field label="Your password" id="email-password">
+                <PasswordInput id="email-password" autoComplete="current-password" value={emailPwd} onChange={(e) => setEmailPwd(e.target.value)} />
+              </Field>
+              <Message msg={emailMsg} />
+              <Button type="submit" disabled={emailLoading}>{emailLoading ? "Changing…" : "Change email"}</Button>
             </form>
-          </div>
+          </Section>
 
-          {/* Danger / session */}
-          <div className="card p-6 border-coral-100 bg-coral-50/40">
-            <h2 className="font-display text-lg font-bold text-ink-900 mb-1">Session</h2>
-            <p className="text-sm text-ink-500 mb-4">Sign out of this device.</p>
-            <button
+          <Section title="Log out" text="Logs you out on this device. Your trips and posts stay as they are.">
+            <Button
+              variant="secondary"
+              icon={LogOut}
               onClick={() => {
                 logout();
                 navigate("/");
               }}
-              className="bg-coral-600 hover:bg-coral-700 text-white font-semibold px-5 py-2.5 rounded-xl transition"
             >
               Log out
-            </button>
-          </div>
+            </Button>
+          </Section>
         </div>
-      </section>
+      </div>
     </Layout>
   );
 }

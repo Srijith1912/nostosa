@@ -5,7 +5,7 @@ export { default as Button } from "./Button";
 export { default as Card } from "./Card";
 export { default as Chip } from "./Chip";
 export { default as DuskScene } from "./DuskScene";
-export { Field, Input } from "./Field";
+export { Field, Input, Textarea } from "./Field";
 export { default as Select } from "./Select";
 export { default as DatePicker } from "./DatePicker";
 export { default as ScrollRow } from "./ScrollRow";
