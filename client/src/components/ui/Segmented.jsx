@@ -14,7 +14,7 @@ export default function Segmented({ options, value, onChange, label, className =
     <div
       role="radiogroup"
       aria-label={label}
-      className={`flex h-[52px] p-1 gap-1 bg-bg border border-line rounded-field ${className}`}
+      className={`flex h-[54px] p-1 gap-1 bg-bg border border-line rounded-field ${className}`}
     >
       {items.map((o, i) => {
         const selected = i === selectedIndex;

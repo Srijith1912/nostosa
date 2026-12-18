@@ -1,0 +1,159 @@
+import { useEffect } from "react";
+import { Link } from "react-router-dom";
+import { CalendarPlus, Eye, ImagePlus, Plus, Repeat, X } from "lucide-react";
+import SmartImage from "../SmartImage";
+import { Button, Chip, DuskScene } from "../ui";
+import { budgetLabel, formatTripDates, travellersLabel } from "../../utils/tripOptions";
+import TripMenu from "./TripMenu";
+import { countdown, dayOfTrip, phaseOf, plural, whoColor } from "./tripData";
+
+// The pieces of My trips. onAction(kind, trip) is handled by the page.
+
+const dates = (trip) => formatTripDates(trip.startDate, trip.duration) || "No dates yet";
+
+export function PhaseChip({ trip }) {
+  const phase = phaseOf(trip);
+  if (phase === "now") return <Chip variant="label" color="teal">Day {dayOfTrip(trip)} of {trip.duration}</Chip>;
+  if (phase === "ahead") return <Chip variant="label" color="amber">{countdown(trip)}</Chip>;
+  if (phase === "someday") return <Chip variant="label" color="violet">Someday</Chip>;
+  return null;
+}
+
+export function PackingBar({ packing, className = "" }) {
+  const { done, total } = packing;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <div className={className}>
+      <div className="flex items-center justify-between text-[13px]">
+        <span className="font-semibold text-text-2">Packing</span>
+        <span className="text-text-muted">{done} of {total} packed</span>
+      </div>
+      <div role="progressbar" aria-label="Packing" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-1.5 h-2 overflow-hidden rounded-full bg-raised">
+        <div className="h-full rounded-full bg-teal transition-[width] duration-700" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+// The last line of a card fits where the trip is in time
+function PhaseAction({ trip, packing, onAction }) {
+  const phase = phaseOf(trip);
+  if (phase === "someday") {
+    return <Button variant="secondary" icon={CalendarPlus} onClick={() => onAction("dates", trip)} className="w-full">Pick dates</Button>;
+  }
+  if (phase === "past") {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" icon={ImagePlus} onClick={() => onAction("post", trip)} className="flex-1">Post a photo</Button>
+        <Button variant="secondary" icon={Repeat} onClick={() => onAction("again", trip)} className="flex-1">Plan it again</Button>
+      </div>
+    );
+  }
+  return packing.total > 0 ? <PackingBar packing={packing} /> : null;
+}
+
+export function TripCard({ trip, packing, onAction }) {
+  const color = whoColor(trip.travellers);
+  return (
+    <article className="group/card flex flex-col">
+      <Link
+        to={`/trips/${trip._id}`}
+        aria-label={trip.title}
+        className="relative block aspect-[16/10] overflow-hidden rounded-[22px] bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <SmartImage query={trip.destination} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover/card:scale-[1.04]" />
+        {color && <span className="absolute left-3 top-3"><Chip variant="label" color={color}>{travellersLabel(trip.travellers)}</Chip></span>}
+        <span className="absolute right-3 top-3"><PhaseChip trip={trip} /></span>
+        {trip.showOnProfile && (
+          <span title="On your profile" className="absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#1A1F33]/70 text-[#FFFFFF] backdrop-blur">
+            <Eye size={16} aria-label="On your profile" />
+          </span>
+        )}
+      </Link>
+      <div className="mt-3 flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-display text-lg font-semibold leading-snug">{trip.title}</h3>
+          <p className="truncate text-[13px] text-text-2">
+            {dates(trip)} · {plural(trip.duration, "day")} · {budgetLabel(trip.budget)}
+          </p>
+        </div>
+        <TripMenu trip={trip} onAction={onAction} />
+      </div>
+      <div className="mt-2 empty:hidden">
+        <PhaseAction trip={trip} packing={packing} onAction={onAction} />
+      </div>
+    </article>
+  );
+}
+
+// One line per trip, under the year strip
+export function TripRow({ trip, onAction }) {
+  return (
+    <li className="group/card flex items-center gap-4 py-2.5">
+      <Link to={`/trips/${trip._id}`} className="flex min-w-0 flex-1 items-center gap-4">
+        <span className="relative h-16 w-24 shrink-0 overflow-hidden rounded-2xl bg-raised">
+          <SmartImage query={trip.destination} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-display text-[17px] font-semibold">{trip.title}</span>
+          <span className="block truncate text-[13px] text-text-2">{dates(trip)} · {plural(trip.duration, "day")} · {budgetLabel(trip.budget)}</span>
+        </span>
+      </Link>
+      <span className="hidden sm:block"><PhaseChip trip={trip} /></span>
+      <TripMenu trip={trip} onAction={onAction} />
+    </li>
+  );
+}
+
+export function PlanTile() {
+  return (
+    <Link
+      to="/planner"
+      className="flex min-h-[220px] flex-col items-center justify-center gap-3 rounded-[22px] border-2 border-dashed border-line text-text-2 transition hover:border-accent hover:text-text"
+    >
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-on"><Plus size={22} aria-hidden="true" /></span>
+      <span className="font-display text-lg font-semibold">Plan another trip</span>
+    </Link>
+  );
+}
+
+export function EmptyTrips() {
+  return (
+    <section className="relative overflow-hidden rounded-[28px] border border-line">
+      <div className="relative h-[200px] sm:h-[260px]"><DuskScene /></div>
+      <div className="relative -mt-8 px-6 pb-10 text-center">
+        <h2 className="font-display text-2xl font-semibold">No trips yet</h2>
+        <p className="mx-auto mt-2 max-w-md text-text-2">
+          Tell Nostosa where and for how long, and it drafts a day-by-day plan you can change. Every trip you save lands here.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <Button as={Link} to="/planner" icon={Plus}>Plan your first trip</Button>
+          <Button as={Link} to="/" variant="secondary">Find somewhere</Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// A short message at the bottom of the screen, with an optional Undo
+export function Toast({ toast, onClose }) {
+  useEffect(() => {
+    if (!toast) return undefined;
+    const id = setTimeout(onClose, toast.undo ? 6000 : 4000);
+    return () => clearTimeout(id);
+  }, [toast, onClose]);
+  if (!toast) return null;
+  return (
+    <div role="status" className="fixed inset-x-3 bottom-4 z-50 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-[#F4EFE6] py-1.5 pl-4 pr-1.5 text-sm font-semibold text-[#1A1F33] shadow-float">
+      <span className="flex-1 py-2">{toast.text}</span>
+      {toast.undo && (
+        <button type="button" onClick={toast.undo} className="min-h-[44px] rounded-full px-3 font-bold underline underline-offset-4 hover:bg-[#1A1F33]/10">
+          Undo
+        </button>
+      )}
+      <button type="button" aria-label="Close message" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#1A1F33]/10">
+        <X size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

@@ -8,8 +8,9 @@ import usePostDraft from "./usePostDraft";
 // one click away, and Reset (shown once there's something to clear) empties it,
 // with an Undo in case it was a slip.
 // onCreate(values) posts it and throws if that fails; the text is kept then.
-export default function Composer({ user, placeholder, onCreate }) {
-  const draft = usePostDraft();
+// start: a trip and place to begin with ("Post a photo" on My trips)
+export default function Composer({ user, placeholder, onCreate, start }) {
+  const draft = usePostDraft(undefined, start);
   const [round, setRound] = useState(0); // remounts the fields, closing their panels
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState("");

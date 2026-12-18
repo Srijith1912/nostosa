@@ -20,8 +20,6 @@ import { loginFor } from './utils/nextPath';
 
 // Dev-only style guide for the redesign (/ui). Vite drops it from production builds.
 const UiPreviewPage = import.meta.env.DEV ? lazy(() => import('./pages/UiPreviewPage')) : null;
-// Dev-only My trips mockups (/mock/trips, /a, /b, /c), removed once a layout is built.
-const TripsMockPage = import.meta.env.DEV ? lazy(() => import('./pages/mock/TripsMockPage')) : null;
 
 const ProtectedRoute = ({ children }) => {
   const { user, isLoadingAuth } = useAuth();
@@ -79,9 +77,6 @@ function App() {
           <Route path="/trips" element={<ProtectedRoute><SavedTripsPage /></ProtectedRoute>} />
           <Route path="/trips/:id" element={<ProtectedRoute><TripDetailPage /></ProtectedRoute>} />
 
-          {TripsMockPage && (
-            <Route path="/mock/trips/:layout?" element={<Suspense fallback={null}><TripsMockPage /></Suspense>} />
-          )}
           {UiPreviewPage && (
             <Route path="/ui" element={<Suspense fallback={null}><UiPreviewPage /></Suspense>} />
           )}

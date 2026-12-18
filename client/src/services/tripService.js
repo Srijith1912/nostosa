@@ -114,3 +114,8 @@ export const getSharedWeather = async (shareId) => {
   const response = await axios.get(`${BASE}/shared/${encodeURIComponent(shareId)}/weather`);
   return response.data; // same shape as getWeather
 };
+
+// Remove a trip while the page is closing: a normal request could be cut off,
+// so this one goes with keepalive. (My trips waits a few seconds, for Undo.)
+export const removeTripOnLeave = (id) =>
+  fetch(`${BASE}/${id}`, { method: "DELETE", headers: getAuthHeader(), keepalive: true }).catch(() => {});

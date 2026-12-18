@@ -29,7 +29,7 @@ client/src/
   pages/        ExplorePage (public landing at /), TripPlannerPage, TripDetailPage, SavedTripsPage,
                 FeedPage, UserProfilePage, SettingsPage, Login/Signup, Contact, Privacy
   components/   ui/ (the design kit), itinerary/, feed/ (composer, post popup, carousel, side columns),
-                profile/ (globe, intro, stamps, tiles, dialogs),
+                profile/ (globe, intro, stamps, tiles, dialogs), trips/ (My trips: next up, cards, menu, year strip),
                 Navbar, Layout, PostCard, MapView, PlannerChat, ItineraryEditor, PackingList,
                 WeatherStrip, DestinationInput, SmartImage, Avatar, GoogleSignInButton
   services/     one Axios module per API area (auth, trip, post, user, explore, geo, weather)
@@ -57,6 +57,8 @@ Routes: `/` Explore (public), `/login`, `/signup`, `/contact`, `/privacy`, `/t/:
 - **Posts** leave the API through `toPublicPost` (`server/utils/posts.js`): `images` is always filled in (old posts only have `imageUrl`), and `trip` is there only while that trip's public link is on. Attaching a trip turns its link on. Never populate an author's email.
 - **Trips on a profile** are off by default (`showOnProfile`). Switching one on turns its public link on; turning the link off takes it off the profile. Others never get a trip that's ahead or under way (`tripPhase` in `server/utils/trips.js`), so nobody can tell when someone is away.
 - **Profile globe:** `POST /api/geo/spots` finds its places (names with a comma through Nominatim, single names through Wikipedia); an unsure one gets no pin. Mapbox draws the globe in perspective, so its zoom is worked out from the map's height (`place` in `ProfileGlobe.jsx`). Mapbox doesn't notice the hero changing height; call `map.resize()`. Full-page screenshots squash the globe: check it with a normal one.
+- **Links into pages:** `/trips/:id?view=packing` and `?edit=1`, `/feed?trip=<id>` (the post box starts with that trip), `/planner?destination=&duration=&budget=&pace=&travellers=&interests=`, and `/login?next=` (only paths on this site; see `utils/nextPath.js`).
+- **Packing progress** lives in this browser (`nostosa:packing:<tripId>` and friends); `packingOf` in `components/trips/tripData.js` reads it the same way `PackingList` writes it.
 - **Pasted photo links** are checked by loading the picture (`checkImageLink` in `utils/posts.js`), not by what the address looks like.
 - **Popups** use `Dialog` / `ConfirmDialog` from `components/ui` (focus, Escape and scroll lock are handled), not `window.confirm`.
 - **Likes and follows** are optimistic UI. Archived posts are visible only to their owner.

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 import Layout from "../components/Layout";
@@ -70,6 +70,23 @@ function Message({ title, body, action }) {
 export default function FeedPage() {
   const { user } = useAuth();
   const location = useLocation();
+  // ?trip=<id> ("Post a photo" on My trips): the composer starts with that trip
+  const [params, setParams] = useSearchParams();
+  const startId = params.get("trip");
+  const [start, setStart] = useState(null);
+  useEffect(() => {
+    if (!startId) return undefined;
+    let active = true;
+    getTripSummaries()
+      .then((trips) => {
+        const trip = (trips || []).find((t) => t._id === startId);
+        if (active && trip) setStart({ trip, place: trip.destination });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [startId]);
 
   const [tab, setTab] = useState("latest");
   // Posts per source. null = not loaded yet, "error" = couldn't load.
@@ -145,6 +162,7 @@ export default function FeedPage() {
     const post = await createPost(values);
     setLists((l) => ({ ...l, all: [post, ...(Array.isArray(l.all) ? l.all : [])] }));
     setTab("latest");
+    if (startId) setParams({}, { replace: true });
   };
 
   const handleFollow = async (id) => {
@@ -201,7 +219,13 @@ export default function FeedPage() {
             <Tabs variant="pill" label="Feed" tabs={TABS} value={tab} onChange={openTab} className="!flex-nowrap w-max" />
           </div>
 
-          <Composer user={user} placeholder={fillName(copy.prompt, user?.name?.split(" ")[0])} onCreate={handleCreate} />
+          <Composer
+            key={start && startId ? start.trip._id : "new"}
+            start={start && startId ? start : undefined}
+            user={user}
+            placeholder={fillName(copy.prompt, user?.name?.split(" ")[0])}
+            onCreate={handleCreate}
+          />
 
           {list === null ? (
             <Skeleton />

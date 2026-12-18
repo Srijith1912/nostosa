@@ -1,160 +1,298 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { getTrips, deleteTripById } from '../services/tripService';
-import Layout from '../components/Layout';
-import SmartImage from '../components/SmartImage';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Plus, Search } from "lucide-react";
+import Layout from "../components/Layout";
+import NextUp from "../components/trips/NextUp";
+import PickDatesDialog from "../components/trips/PickDatesDialog";
+import { EmptyTrips, PlanTile, Toast, TripCard, TripRow } from "../components/trips/TripParts";
+import YearStrip from "../components/trips/YearStrip";
+import {
+  SORTS, TABS, comingUp, inTab, matches, packingOf, phaseOf, plural, sortTrips, statsOf,
+} from "../components/trips/tripData";
+import { Button, ConfirmDialog, Input, Segmented, Select, Tabs } from "../components/ui";
+import {
+  deleteTripById, getTrips, removeTripOnLeave, saveTrip, setTripOnProfile, setTripSharing, updateTrip,
+} from "../services/tripService";
 
-const BUDGET_BADGE = {
-  budget: 'bg-forest-50 text-forest-700 border-forest-100',
-  moderate: 'bg-terracotta-50 text-terracotta-700 border-terracotta-100',
-  luxury: 'bg-coral-50 text-coral-700 border-coral-100',
+const WIDE = "mx-auto w-full max-w-page px-5 sm:px-8";
+const UNDO_MS = 6000;
+const VIEWS = [
+  { value: "grid", label: "Grid" },
+  { value: "year", label: "Year" },
+];
+
+function Loading() {
+  return (
+    <div role="status" aria-label="Loading your trips" className="animate-pulse motion-reduce:animate-none">
+      <div className="h-[360px] rounded-[28px] bg-raised" />
+      <div className="mt-10 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => <div key={i} className="aspect-[16/10] rounded-[22px] bg-raised" />)}
+      </div>
+    </div>
+  );
+}
+
+function TabEmpty({ tab, q }) {
+  const text = q
+    ? `No trip matches "${q}".`
+    : {
+        upcoming: "Nothing coming up. Give a someday trip its dates, or plan a new one.",
+        past: "No trips behind you yet. A trip moves here the day after it ends.",
+        someday: "Every trip has dates. Trips saved without them wait here.",
+        all: "No trips here.",
+      }[tab];
+  return <p className="rounded-[22px] border border-dashed border-line px-6 py-10 text-center text-text-2">{text}</p>;
+}
+
+// Everything copied except the dates, the link and the profile switch
+const copyOf = (t) => ({
+  title: `${t.title} (copy)`,
+  destination: t.destination,
+  budget: t.budget,
+  duration: t.duration,
+  interests: t.interests,
+  travelStyle: t.travelStyle,
+  travellers: t.travellers,
+  generatedItinerary: t.generatedItinerary,
+  notes: t.notes,
+});
+
+const againLink = (t) => {
+  const q = new URLSearchParams({ destination: t.destination, duration: t.duration, budget: t.budget });
+  if (t.travelStyle) q.set("pace", t.travelStyle);
+  if (t.travellers) q.set("travellers", t.travellers);
+  if (t.interests?.length) q.set("interests", t.interests.join(","));
+  return `/planner?${q}`;
 };
 
 export default function SavedTripsPage() {
-  const [trips, setTrips] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [deletingId, setDeletingId] = useState(null);
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [trips, setTrips] = useState(null); // null while loading, or "error"
+  const [hidden, setHidden] = useState(() => new Set()); // deleted, waiting for Undo
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState("soonest");
+  const [toast, setToast] = useState(null);
+  const [asking, setAsking] = useState(null); // the trip behind "Delete?"
+  const [picking, setPicking] = useState(null); // the trip getting dates
+  const waiting = useRef(new Map()); // trip id → the timer that deletes it
+  const closeToast = useCallback(() => setToast(null), []);
 
+  const load = useCallback(() => {
+    getTrips()
+      .then((found) => setTrips(Array.isArray(found) ? found : found?.trips || []))
+      .catch(() => setTrips("error"));
+  }, []);
   useEffect(() => {
-    fetchTrips();
+    load();
+  }, [load]);
+
+  // A delete still waiting for Undo goes through when the page is left
+  useEffect(() => {
+    const pending = waiting.current;
+    const flush = () => {
+      pending.forEach((timer, id) => {
+        clearTimeout(timer);
+        removeTripOnLeave(id);
+      });
+      pending.clear();
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
   }, []);
 
-  const fetchTrips = async () => {
+  const all = useMemo(() => (Array.isArray(trips) ? trips.filter((t) => !hidden.has(t._id)) : []), [trips, hidden]);
+  const packing = useMemo(() => new Map(all.map((t) => [t._id, packingOf(t)])), [all]);
+
+  const tabs = TABS.map((t) => ({ ...t, count: inTab(all, t.id).length }));
+  const asked = params.get("tab");
+  // Upcoming first, unless there's nothing coming up
+  const tab = TABS.some((t) => t.id === asked) ? asked : tabs[0].count ? "upcoming" : "all";
+  const view = params.get("view") === "year" ? "year" : "grid";
+  const setParam = (key, value, fallback) => {
+    const next = new URLSearchParams(params);
+    if (value === fallback) next.delete(key);
+    else next.set(key, value);
+    setParams(next, { replace: true });
+  };
+  const list = sortTrips(inTab(all, tab), sort).filter((t) => matches(t, q));
+  const [featured, then] = comingUp(all);
+  const { countries, days } = statsOf(all);
+
+  const patch = (id, values) => setTrips((ts) => ts.map((t) => (t._id === id ? { ...t, ...values } : t)));
+  const unhide = (id) =>
+    setHidden((h) => {
+      const next = new Set(h);
+      next.delete(id);
+      return next;
+    });
+
+  // Deleting asks first, then waits a few seconds for Undo before it happens
+  const remove = (trip) => {
+    const id = trip._id;
+    setHidden((h) => new Set(h).add(id));
+    const timer = setTimeout(async () => {
+      waiting.current.delete(id);
+      try {
+        await deleteTripById(id);
+        setTrips((ts) => ts.filter((t) => t._id !== id));
+      } catch {
+        unhide(id);
+        setToast({ text: `Couldn't delete "${trip.title}". It's back.` });
+      }
+    }, UNDO_MS);
+    waiting.current.set(id, timer);
+    setToast({
+      text: `Deleted "${trip.title}"`,
+      undo: () => {
+        clearTimeout(waiting.current.get(id));
+        waiting.current.delete(id);
+        unhide(id);
+        setToast(null);
+      },
+    });
+  };
+
+  const copyLink = async (trip) => {
+    let { shareId } = trip;
     try {
-      const data = await getTrips();
-      setTrips(Array.isArray(data) ? data : data.trips || []);
+      if (!shareId) {
+        ({ shareId } = await setTripSharing(trip._id, true));
+        patch(trip._id, { shareId });
+      }
     } catch {
-      setError('Failed to load trips. Please try again.');
-    } finally {
-      setLoading(false);
+      setToast({ text: "Couldn't make a share link. Try again." });
+      return;
+    }
+    const url = `${window.location.origin}/t/${shareId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setToast({ text: "Link copied. Anyone with it can read the trip, not your notes." });
+    } catch {
+      setToast({ text: url });
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this trip?')) return;
-    setDeletingId(id);
-    try {
-      await deleteTripById(id);
-      setTrips((prev) => prev.filter((trip) => trip._id !== id));
-    } catch {
-      alert('Failed to delete trip. Please try again.');
-    } finally {
-      setDeletingId(null);
+  const onAction = async (kind, trip) => {
+    if (kind === "edit") navigate(`/trips/${trip._id}?edit=1`);
+    else if (kind === "pack") navigate(`/trips/${trip._id}?view=packing`);
+    else if (kind === "post") navigate(`/feed?trip=${trip._id}`);
+    else if (kind === "again") navigate(againLink(trip));
+    else if (kind === "dates") setPicking(trip);
+    else if (kind === "delete") setAsking(trip);
+    else if (kind === "share") copyLink(trip);
+    else if (kind === "duplicate") {
+      try {
+        const copy = await saveTrip(copyOf(trip));
+        setTrips((ts) => [copy.trip || copy, ...ts]);
+        setToast({ text: `Copied, without dates. It's under Someday.` });
+      } catch {
+        setToast({ text: "Couldn't copy the trip. Try again." });
+      }
+    } else if (kind === "profile") {
+      const show = !trip.showOnProfile;
+      try {
+        patch(trip._id, await setTripOnProfile(trip._id, show));
+        const later = show && ["now", "ahead"].includes(phaseOf(trip));
+        setToast({ text: !show ? "Taken off your profile" : later ? "On your profile once it's over" : "On your profile now" });
+      } catch {
+        setToast({ text: "Couldn't change that. Try again." });
+      }
     }
   };
 
-  return (
-    <Layout>
-      <section className="w-full px-4 sm:px-8 lg:px-12 py-10">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-            <div>
-              <p className="text-xs uppercase tracking-wider font-semibold text-forest-700 mb-1">My collection</p>
-              <h1 className="font-display text-3xl sm:text-4xl font-bold text-ink-900">Saved trips</h1>
-              <p className="text-ink-500 mt-1">{trips.length} {trips.length === 1 ? 'trip' : 'trips'}</p>
+  const saveDates = async (start) => {
+    const updated = await updateTrip(picking._id, { startDate: start });
+    patch(picking._id, updated.trip || updated);
+    setToast({ text: "Dates saved. It's under Upcoming." });
+  };
+
+  let body;
+  if (trips === null) body = <Loading />;
+  else if (trips === "error") {
+    body = (
+      <div className="rounded-[22px] border border-dashed border-line px-6 py-12 text-center">
+        <p className="font-display text-lg font-semibold">Couldn't load your trips</p>
+        <p className="mt-1 text-sm text-text-2">Check your connection and try again.</p>
+        <Button variant="secondary" className="mt-4" onClick={() => { setTrips(null); load(); }}>Try again</Button>
+      </div>
+    );
+  } else if (all.length === 0) body = <EmptyTrips />;
+  else {
+    body = (
+      <>
+        {featured && <NextUp trip={featured} then={then} packing={packing.get(featured._id)} onAction={onAction} />}
+
+        <div className={`flex flex-wrap items-center gap-3 ${featured ? "mt-10" : ""}`}>
+          <Tabs
+            variant="pill"
+            label="Trips by time"
+            tabs={tabs}
+            value={tab}
+            onChange={(id) => setParam("tab", id, "")}
+            className="-mx-5 w-[calc(100%+40px)] !flex-nowrap overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:px-0"
+          />
+          <div className="ml-auto flex w-full flex-wrap items-center gap-2 md:w-auto">
+            <div className="w-full md:w-60">
+              <Input icon={Search} type="search" aria-label="Search your trips" placeholder="Search trips or places" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <button onClick={() => navigate('/planner')} className="btn-primary px-5 py-3 self-start sm:self-end">
-              + Plan new trip
-            </button>
+            <Select aria-label="Sort trips" value={sort} onChange={(e) => setSort(e.target.value)} className="min-w-0 flex-1 md:w-[170px] md:flex-none">
+              {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </Select>
+            <Segmented label="Show as" className="w-[160px] shrink-0" options={VIEWS} value={view} onChange={(v) => setParam("view", v, "grid")} />
           </div>
+        </div>
 
-          {error && (
-            <div className="bg-coral-50 border border-coral-100 text-coral-700 px-4 py-3 rounded-xl mb-6 text-sm">
-              {error}
-            </div>
-          )}
-
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="card p-6 animate-pulse">
-                  <div className="h-5 bg-cream-200 rounded w-2/3 mb-3" />
-                  <div className="h-3 bg-cream-200 rounded w-1/3 mb-4" />
-                  <div className="flex gap-2 mb-6">
-                    <div className="h-6 w-16 bg-cream-200 rounded-full" />
-                    <div className="h-6 w-16 bg-cream-200 rounded-full" />
-                  </div>
-                  <div className="h-9 bg-cream-200 rounded-lg" />
-                </div>
-              ))}
-            </div>
-          ) : trips.length === 0 && !error ? (
-            <div className="card p-12 text-center">
-              <p className="text-5xl mb-3">🧳</p>
-              <h2 className="font-display text-xl font-bold text-ink-900">No saved trips yet</h2>
-              <p className="text-ink-500 text-sm mt-2 mb-6 max-w-sm mx-auto">
-                Generate your first AI itinerary and it'll show up here.
-              </p>
-              <button onClick={() => navigate('/planner')} className="btn-primary px-6 py-3">
-                Plan your first trip
-              </button>
-            </div>
+        <div className="mt-6">
+          {view === "year" && <YearStrip trips={all.filter((t) => matches(t, q))} onDates={setPicking} />}
+          {list.length === 0 ? (
+            <div className={view === "year" ? "mt-6" : ""}><TabEmpty tab={tab} q={q} /></div>
+          ) : view === "year" ? (
+            <ul aria-label="Trips" className="mt-6 divide-y divide-line">
+              {list.map((t) => <TripRow key={t._id} trip={t} onAction={onAction} />)}
+            </ul>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {trips.map((trip) => (
-                <div key={trip._id} className="card overflow-hidden flex flex-col hover:shadow-hover transition">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/trips/${trip._id}`)}
-                    className="relative h-40 overflow-hidden block group"
-                  >
-                    <SmartImage
-                      query={trip.destination}
-                      alt={trip.destination}
-                      size={600}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-night/55 to-transparent" />
-                    <div className="absolute bottom-2 left-3 right-3 text-white">
-                      <p className="text-[11px] uppercase tracking-wider opacity-80">Itinerary</p>
-                      <p className="font-display font-bold text-base truncate">{trip.title || trip.destination}</p>
-                    </div>
-                  </button>
-
-                  <div className="p-5 flex flex-col flex-1">
-                    <p className="text-ink-500 text-sm mb-3">{trip.destination}</p>
-
-                    <div className="flex flex-wrap gap-1.5 mb-4 text-xs">
-                      <span className="bg-forest-50 text-forest-700 border border-forest-100 px-2.5 py-1 rounded-full">
-                        {trip.duration} days
-                      </span>
-                      <span className={`border px-2.5 py-1 rounded-full ${BUDGET_BADGE[trip.budget] || 'bg-cream-100 border-cream-200 text-ink-700'}`}>
-                        {trip.budget}
-                      </span>
-                      <span className="bg-terracotta-50 text-terracotta-700 border border-terracotta-100 px-2.5 py-1 rounded-full">
-                        {trip.travelStyle}
-                      </span>
-                    </div>
-
-                    <p className="text-ink-400 text-xs mb-5">
-                      Saved {new Date(trip.createdAt).toLocaleDateString()}
-                    </p>
-
-                    <div className="mt-auto flex gap-2">
-                      <button
-                        onClick={() => navigate(`/trips/${trip._id}`)}
-                        className="flex-1 btn-primary py-2 text-sm"
-                      >
-                        View itinerary
-                      </button>
-                      <button
-                        onClick={() => handleDelete(trip._id)}
-                        disabled={deletingId === trip._id}
-                        className="btn-ghost text-coral-600 hover:bg-coral-50 px-3 py-2 text-sm"
-                        title="Delete trip"
-                      >
-                        {deletingId === trip._id ? '…' : '🗑'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+            <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((t) => <TripCard key={t._id} trip={t} packing={packing.get(t._id)} onAction={onAction} />)}
+              {!q && tab !== "past" && <PlanTile />}
             </div>
           )}
         </div>
-      </section>
+      </>
+    );
+  }
+
+  return (
+    <Layout>
+      <div className={`${WIDE} pb-20`}>
+        <header className="flex flex-col gap-4 pb-6 pt-8 sm:flex-row sm:items-end sm:justify-between sm:pt-10">
+          <div>
+            <h1 className="font-display text-[34px] font-bold leading-tight tracking-[-0.02em] sm:text-[42px]">My trips</h1>
+            <p className="mt-1 text-text-2">
+              {all.length
+                ? `${plural(all.length, "trip")} · ${plural(countries, "country", "countries")} · ${days} days planned`
+                : "Everything you plan is kept here."}
+            </p>
+          </div>
+          <Button as={Link} to="/planner" icon={Plus} className="self-start sm:self-auto">Plan a new trip</Button>
+        </header>
+        {body}
+      </div>
+
+      <Toast toast={toast} onClose={closeToast} />
+      {asking && (
+        <ConfirmDialog
+          title="Delete this trip?"
+          body="Its itinerary, notes and packing list go with it. You'll have a few seconds to undo."
+          confirmLabel="Delete trip"
+          onConfirm={() => remove(asking)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {picking && <PickDatesDialog trip={picking} onSave={saveDates} onClose={() => setPicking(null)} />}
     </Layout>
   );
 }

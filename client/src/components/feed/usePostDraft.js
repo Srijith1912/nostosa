@@ -17,8 +17,9 @@ const fromPost = (post) => ({
 // What's being written in the post form: a new post, or the one being edited.
 // A photo is { id, url, progress, error }; url is empty while it uploads (or,
 // for a pasted link, while it's being checked).
-export default function usePostDraft(post) {
-  const [draft, setDraft] = useState(() => (post ? fromPost(post) : BLANK));
+// start: what a new post begins with, e.g. { trip, place } from My trips
+export default function usePostDraft(post, start) {
+  const [draft, setDraft] = useState(() => (post ? fromPost(post) : { ...BLANK, ...start }));
   const [cleared, setCleared] = useState(null); // what Reset removed, for Undo
 
   const set = (patch) => {

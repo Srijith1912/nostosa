@@ -36,6 +36,7 @@ An AI-powered travel planning web app where users generate personalized itinerar
 ### Account
 - **Authentication** — Email/password (JWT) with strong password rules (≥8 chars, uppercase, number, special char) and live validation, plus **Sign in with Google** (OAuth).
 - **Profile with a globe** — You beside a slowly turning globe with your places as photo pins, and a **Dream passport** with a stamp for every trip you've saved. Spin it to land somewhere worth going. Posts, trips, bookmarks and a private **Archived** tab sit below.
+- **My trips** — The trip under way or coming next, with a big countdown, packing progress, today's plan and the forecast; tabs for Upcoming, Past and Someday, search, sort and a year view. Duplicate a trip, give a someday trip its dates, post about a past one or plan it again. Deleting asks first and still offers Undo.
 - **Trips on your profile, if you want** — Each trip has its own switch, off by default. Others only see a dated trip once it's over, so nobody can tell when you're away.
 - **Settings** — Change password and email (both require current-password confirmation).
 - **Public Explore landing** — Browse 20 curated destinations + a weekly AI-cached "Trending this week" strip without an account; sign up only when you want to plan or post.
@@ -218,7 +219,7 @@ nostosa/
 | POST | `/api/trips/suggest-destination` | "Did you mean…" suggestions | Yes |
 | POST | `/api/trips/save` | Save a trip | Yes |
 | GET | `/api/trips` · `/api/trips/:id` | List / get trips | Yes |
-| PUT | `/api/trips/:id` | Save edits: title, notes and/or the full edited itinerary | Yes |
+| PUT | `/api/trips/:id` | Save edits: title, notes, dates (`startDate`) and/or the full edited itinerary | Yes |
 | DELETE | `/api/trips/:id` | Delete a trip | Yes |
 | PUT | `/api/trips/:id/profile` | Show the trip on your profile or hide it (`{ show }`); showing it turns its public link on | Yes |
 | PUT | `/api/trips/:id/share` | Turn the public read-only link on or off (`{ enabled }` → `{ shareId }`) | Yes |

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, Link2, Loader2, MapPin, PencilLine, Share2, Sparkles, Trash2 } from "lucide-react";
 import { deleteTripById, getTripById, updateTrip } from "../services/tripService";
 import Layout from "../components/Layout";
@@ -32,6 +32,9 @@ const CARD = "rounded-card bg-surface border border-line-soft";
 export default function TripDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  // My trips links straight to a view (?view=packing) or to editing (?edit=1)
+  const [params] = useSearchParams();
+  const openEditor = useRef(params.get("edit") === "1");
 
   // Keyed by trip id: while the stored id differs, the trip is loading
   const [loaded, setLoaded] = useState({ id: null, trip: null, error: "" });
@@ -39,7 +42,7 @@ export default function TripDetailPage() {
   const trip = loading ? null : loaded.trip;
   const setTrip = (next) => setLoaded((prev) => ({ ...prev, trip: next }));
 
-  const [view, setView] = useState("itinerary");
+  const [view, setView] = useState(() => (TABS.some((t) => t.id === params.get("view")) ? params.get("view") : "itinerary"));
 
   // Renaming
   const [renaming, setRenaming] = useState(false);
@@ -71,6 +74,11 @@ export default function TripDetailPage() {
         const t = data.trip || data;
         savedNotes.current = t.notes || "";
         setLoaded({ id, trip: t, error: "" });
+        if (openEditor.current) {
+          openEditor.current = false;
+          setDraft(clone(t.generatedItinerary || { summary: "", days: [], tips: [] }));
+          setEditMode(true);
+        }
       })
       .catch(() => active && setLoaded({ id, trip: null, error: "We couldn't load this trip." }));
     return () => {

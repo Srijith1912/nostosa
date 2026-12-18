@@ -251,13 +251,17 @@ Parts are in `components/profile/`.
 - **Posts:** square tiles, 2 to 4 across, with the place, and likes and comments on hover. Posts without a photo show their words on a label colour. A tile opens the same popup as the Feed, with the owner's menu.
 - **Trips:** 4:3 photo tiles. Your own have a "show on profile" switch, off by default.
 
-### 6.5 My trips (`/trips`, `SavedTripsPage.jsx`)
+### 6.5 My trips (`/trips`, `SavedTripsPage.jsx`), as built
 
-- Header: h1 "My trips", subline, and an amber "Plan a new trip" button with a plus icon.
-- Controls: pill tabs **Upcoming · Past · No dates yet · All** (computed from `startDate` / `endDate`; trips without dates go under "No dates yet"), plus a search field (client-side filter on title and destination).
-- **Next up** feature card (only when an upcoming trip exists): the photo on the left, and on the right an amber eyebrow "Next up · in N days", h2, chips (dates, budget, style), a packing progress bar (teal; read the packed count from the same `localStorage` key `PackingList` uses), 3 stat tiles (days planned, places pinned, weather), and Open trip / Edit itinerary buttons.
-- **All your trips** grid (auto-fit, min 280px): photo 16:10 with a solid **label** chip for the travel style (Solo teal · Couple sky · Friends violet · Family coral), title, "dates or No dates yet · budget", and a ⋮ menu (open, edit, delete). The last tile is a dashed "Plan another trip" card.
-- Empty state (no trips): a small `DuskScene` crop, "No trips yet", and the primary button.
+Parts are in `components/trips/`.
+
+- **Header:** h1 "My trips", a line of numbers ("8 trips · 6 countries · 54 days planned") and an amber "Plan a new trip" button.
+- **Next up** (`NextUp`): the trip under way, else the next one. The photo carries one big number (64px, 88px from 640px): "Day 2 of 4" or "23 days". Before the trip: packing progress, days planned, places to see and the forecast (or the day it arrives). During it: today's plan and today's weather. "Then …, in N days" links the trip after.
+- **Controls:** pill tabs **Upcoming · Past · Someday · All** with counts (the row scrolls sideways on phones), search on title and place, a sort (soonest, recently saved, A to Z) and a Grid / Year switch. Tab and view are kept in `?tab=` and `?view=`.
+- **Cards** (`TripCard`): photo 16:10 with a label chip for who's going (Solo teal · Couple blossom · Friends violet · Family coral) and one for time (Day N of M teal, In N days amber, Someday violet); an eye when it's on the profile. The last line fits the moment: packing before, **Pick dates** for someday, and **Post a photo** plus **Plan it again** on every past trip. The ⋮ menu (`TripMenu`) has Edit itinerary, Duplicate, Pick dates, Copy share link, Show on profile and Delete; it opens upwards or to the right when there's no room.
+- **Delete** asks first, then hides the trip with Undo for 6 seconds before it's really deleted (leaving the page sends it at once).
+- **Year view** (`YearStrip`): twelve months from three back, each trip a short bar with its name, clashes on separate rows, someday trips as chips that ask for dates. A one-line list follows.
+- **Empty state:** a `DuskScene`, "No trips yet", Plan your first trip and Find somewhere.
 
 ### 6.6 Other pages
 

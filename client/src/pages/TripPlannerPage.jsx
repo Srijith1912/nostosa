@@ -130,11 +130,18 @@ export default function TripPlannerPage() {
     const destination = searchParams.get("destination");
     const duration = searchParams.get("duration");
     const budget = searchParams.get("budget");
+    // "Plan it again" on My trips also sends the old trip's other choices
+    const pace = searchParams.get("pace");
+    const travellers = searchParams.get("travellers");
+    const interests = (searchParams.get("interests") || "").split(",").filter((i) => INTERESTS.some((o) => o.value === i));
     setFormData((prev) => ({
       ...prev,
       destination: destination || prev.destination,
       duration: duration ? Number(duration) : prev.duration,
       budget: budget || prev.budget,
+      travelStyle: PACE_OPTIONS.some((o) => o.value === pace) ? pace : prev.travelStyle,
+      travellers: TRAVELLER_OPTIONS.some((o) => o.value === travellers) ? travellers : prev.travellers,
+      interests: interests.length ? interests : prev.interests,
     }));
   }, [searchParams]);
 

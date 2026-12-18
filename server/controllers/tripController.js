@@ -366,6 +366,15 @@ const updateTrip = async (req, res) => {
     if (req.body.notes !== undefined) {
       trip.notes = cleanNotes(req.body.notes);
     }
+    // Dates, picked later for a trip saved without them ("" or null clears them)
+    if (req.body.startDate !== undefined) {
+      const start = req.body.startDate ? new Date(`${String(req.body.startDate).slice(0, 10)}T00:00:00Z`) : null;
+      if (start && Number.isNaN(start.getTime())) {
+        return res.status(400).json({ message: "That date isn't valid" });
+      }
+      trip.startDate = start;
+      trip.endDate = start ? new Date(start.getTime() + ((trip.duration || 1) - 1) * 86400000) : null;
+    }
     if (req.body.generatedItinerary !== undefined) {
       trip.generatedItinerary = req.body.generatedItinerary;
       // Keep the trip's duration in sync when days are added/removed.
