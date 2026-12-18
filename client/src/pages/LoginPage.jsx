@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import GoogleSignInButton from '../components/GoogleSignInButton';
+import { safeNext } from '../utils/nextPath';
 import { pickOne, HERO_PHOTOS, HERO_FALLBACK, heroPhoto } from '../utils/copy';
 
 export default function LoginPage() {
@@ -15,7 +16,7 @@ export default function LoginPage() {
   const { login, error, isLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const next = searchParams.get('next') || '/';
+  const next = safeNext(searchParams.get('next'));
   const heroImg = useMemo(() => heroPhoto(pickOne(HERO_PHOTOS)), []);
 
   const handleSubmit = async (e) => {

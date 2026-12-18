@@ -1,7 +1,7 @@
 // client/src/App.jsx
 
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuth } from './contexts/useAuth';
 import LoginPage from './pages/LoginPage';
@@ -16,12 +16,14 @@ import ExplorePage from './pages/ExplorePage';
 import SettingsPage from './pages/SettingsPage';
 import ContactPage from './pages/ContactPage';
 import PrivacyPage from './pages/PrivacyPage';
+import { loginFor } from './utils/nextPath';
 
 // Dev-only style guide for the redesign (/ui). Vite drops it from production builds.
 const UiPreviewPage = import.meta.env.DEV ? lazy(() => import('./pages/UiPreviewPage')) : null;
 
 const ProtectedRoute = ({ children }) => {
   const { user, isLoadingAuth } = useAuth();
+  const location = useLocation();
 
   if (isLoadingAuth) {
     return (
@@ -36,7 +38,8 @@ const ProtectedRoute = ({ children }) => {
 
   if (user) return children;
 
-  return <Navigate to="/login" replace />;
+  // Come back here after signing in, a shared post#anchor included
+  return <Navigate to={loginFor(location)} replace />;
 };
 
 // Redirects /dashboard to the user's own profile (Dashboard merged into Profile).
