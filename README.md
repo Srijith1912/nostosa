@@ -23,13 +23,14 @@ An AI-powered travel planning web app where users generate personalized itinerar
 - **Cards ↔ Timeline** — Toggle the day-by-day plan between a card stack and a vertical timeline.
 
 ### Social
-- **Community Feed** — Sticky three-column layout with **Latest / Trending / Voyagers-you-follow** tabs, expand-on-focus composer, animated pink heart-burst on like, staggered card entrances, and an end-of-feed marker.
+- **Community Feed** — Three columns with **Latest / Trending / Voyagers you follow / Saved** tabs and a post box that's always open, with Reset and Undo.
 - **Your posts, your call** — Edit a post after publishing (caption, photo, destination tag — marked "· edited"), **archive** it to pull it out of the feed and everyone else's view while keeping it in a private **Archived** tab you can restore from, or delete it outright.
-- **Comments** — Inline, collapsible comment threads on every post, each individually likeable (delete your own, or any on your own post).
+- **Comments** — Open a post to read and add comments, each individually likeable (delete your own, or any on your own post).
 - **Voyagers (follow / unfollow)** — Own vocabulary instead of the usual "followers/following": your **Voyagers** follow you, and **Voyagers you follow** power a dedicated feed tab. Counts open list modals.
 - **Bookmarks** — Save any post and revisit it from the **Saved** tab on your profile.
 - **Recency-weighted Trending** — Ranks by likes + comments decayed by post age, so fresh popular posts surface.
 - **Photos and trips in posts** — Up to 10 photos per post, one at a time with swipe or arrows, and an optional saved trip shown as a preview that opens its read-only page.
+- **Coloured posts** — Pick one of seven colours for a post's box, with or without photos, and change it later.
 - **Shareable posts** — The Share button copies a link that opens the feed and scrolls to (and highlights) that exact post.
 - **Image uploads** — Drag-and-drop uploads for posts and profile pictures via Cloudinary, with paste-a-URL as a fallback.
 
@@ -43,9 +44,9 @@ An AI-powered travel planning web app where users generate personalized itinerar
 - **Contact page** — A form (topic, name, email, message) wired to Formspree, with an email fallback.
 
 ### Look & feel
-- **Warm editorial design** — Fraunces serif headlines over a pine / golden-ochre / blossom palette on warm paper; magenta accents live where people and passions are (likes, destination tags, interests).
-- **Dark & light themes** — sun/moon toggle in the navbar; preference persists and defaults to your system setting, with no flash on load.
-- **A voice, not a template** — headlines and prompts rotate from a pool of ~10 editorial lines each, and landing/login/signup pull a random scenic hero photo from a 24-image gallery — so the site never greets you the same way twice. Feed cards rise in with staggered motion; likes burst pink.
+- **Night Departure design** — A dark twilight look with Space Grotesk headlines, warm amber buttons and seven label colours, plus an illustrated dusk scene. The full spec is in `docs/DESIGN_SYSTEM.md`.
+- **Two themes** — **Night** (the default) and **Daybreak**, switched from the navbar or Settings and remembered in your browser, with no flash on load.
+- **A voice, not a template** — Headlines and prompts rotate from a pool of lines, and the landing page picks a random hero photo, so the site rarely greets you the same way twice.
 
 > **Optional integrations degrade gracefully:** without their keys, image upload falls back to URL-paste, the weather card and Google button hide, and photos fall back to Wikipedia/curated images — the app still runs.
 
@@ -55,9 +56,9 @@ An AI-powered travel planning web app where users generate personalized itinerar
 
 **Frontend**
 - React + Vite
-- Tailwind CSS with a CSS-variable design system — warm paper / deep pine / golden ochre / blossom magenta / espresso ink, with role-tuned **light & dark themes** behind a single `.dark` class
-- Fraunces (serif display) + Inter (body) via Google Fonts
-- React Router v6, Axios
+- Tailwind CSS v3 with a CSS-variable design system, so one class on `<html>` switches between the Night and Daybreak themes
+- Space Grotesk (headings) + Inter (body) via Google Fonts
+- React Router v7, Axios
 - react-map-gl v7 + Mapbox GL JS
 - Google Identity Services (Sign in with Google)
 
@@ -141,18 +142,19 @@ npm run dev
 
 Frontend runs on `http://localhost:5173`, backend on `http://localhost:5000`.
 
-> The live backend uses Render's free tier, which spins down after ~15 minutes idle. A GitHub Actions workflow (`.github/workflows/keep-alive.yml`) pings it every 10 minutes to keep cold starts rare — see [Keeping the backend warm](#keeping-the-backend-warm) below.
+> The live backend uses Render's free tier, which sleeps after ~15 minutes idle. See [When the backend is asleep](#when-the-backend-is-asleep) below.
 
 ---
 
-## Keeping the backend warm
+## When the backend is asleep
 
-Render's free tier puts the backend to sleep after ~15 minutes without traffic, so the first real request after a gap can take 30–60 seconds. `.github/workflows/keep-alive.yml` runs on a GitHub Actions schedule (every 10 minutes) and hits `GET /api/test` to keep it awake, for free.
+Render's free tier puts the backend to sleep after ~15 minutes without traffic, so the first request after a gap can take up to a minute. The client handles that:
 
-- Runs automatically once this workflow is on `main` on GitHub — nothing to configure.
-- Trigger it manually anytime from the repo's **Actions** tab (`Keep backend warm` → *Run workflow*).
-- GitHub disables scheduled workflows after 60 days with no commits to the repo; if pings stop, re-enable it from the Actions tab.
-- If the Render service URL ever changes, update it in `.github/workflows/keep-alive.yml`.
+- Opening the site or a login page pings `GET /api/test`, so the server starts waking early.
+- A slow login explains the wait after 4 seconds and gives up after 90 with a clear error.
+- A server that can't be reached doesn't log anyone out.
+
+If it answers `503` with `x-render-routing: hibernate-wake-error`, Render couldn't wake it; redeploy it from the Render dashboard. A scheduled ping (`.github/workflows/keep-alive.yml`) is **switched off on purpose**: GitHub ran it too irregularly to help, and staying awake uses up the free hours shared by every free service in the Render workspace.
 
 ---
 
@@ -160,7 +162,7 @@ Render's free tier puts the backend to sleep after ~15 minutes without traffic, 
 
 ```
 nostosa/
-├── .github/workflows/keep-alive.yml    # Scheduled ping so Render doesn't cold-start
+├── .github/workflows/keep-alive.yml    # Scheduled ping (switched off, see above)
 │
 ├── client/                             # React frontend (Vite)
 │   ├── src/
@@ -173,8 +175,7 @@ nostosa/
 │   │   │   ├── MapView.jsx              # Mapbox map, labeled pins + day filter
 │   │   │   ├── PackingList.jsx          # Editable packing checklist
 │   │   │   ├── PlannerChat.jsx          # AI refinement chat popup
-│   │   │   ├── PostCard.jsx             # Feed card: like/comment/save/share,
-│   │   │   │                            # owner ⋮ menu + edit-post modal
+│   │   │   ├── PostCard.jsx             # A post in the feed; opens it large
 │   │   │   ├── SmartImage.jsx           # Pexels → Wikipedia → curated fallback
 │   │   │   └── WeatherStrip.jsx         # 5-day forecast
 │   │   ├── contexts/AuthContext.jsx     # Auth state + useAuth()
