@@ -89,15 +89,16 @@ export default function NextUp({ trip, then, packing, onAction }) {
         </div>
 
         {now ? (
-          <div className="mt-5">
+          <div className="mt-7">
             <p className="text-[13px] font-semibold text-text-2">
               Today{forecast && <span className="font-normal"> · {forecast.text}{forecast.sky ? `, ${forecast.sky.toLowerCase()}` : ""}</span>}
             </p>
             {plan.length ? (
-              <ol className="mt-2 space-y-2">
+              // The time column fits its longest word ("Afternoon", "9:00 AM")
+              <ol className="mt-4 grid grid-cols-[fit-content(110px)_minmax(0,1fr)] gap-x-5 gap-y-4">
                 {plan.map((a, i) => (
-                  <li key={`${a.time}-${i}`} className="flex gap-3 text-[15px]">
-                    <span className="w-14 shrink-0 font-semibold text-text-muted">{a.time}</span>
+                  <li key={`${a.time}-${i}`} className="contents text-[15px] leading-snug">
+                    <span className="font-semibold text-text-muted">{a.time}</span>
                     <span className="min-w-0">{a.title}</span>
                   </li>
                 ))}
@@ -117,13 +118,13 @@ export default function NextUp({ trip, then, packing, onAction }) {
           </>
         )}
 
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-7 flex flex-wrap gap-2">
           <Button as={Link} to={`/trips/${trip._id}`} iconRight={ArrowRight}>{now ? "Open today" : "Open trip"}</Button>
           <Button variant="secondary" icon={Pencil} onClick={() => onAction("edit", trip)}>Edit itinerary</Button>
           {!now && packing.total > 0 && <Button variant="ghost" onClick={() => onAction("pack", trip)}>Pack</Button>}
         </div>
         {then && (
-          <Link to={`/trips/${then._id}`} className="mt-4 flex min-h-[44px] items-center gap-2 text-sm text-text-2 hover:text-text">
+          <Link to={`/trips/${then._id}`} className="mt-6 flex min-h-[44px] items-center gap-2 border-t border-line pt-4 text-sm text-text-2 hover:text-text">
             <span>Then <span className="font-semibold text-text">{then.title}</span>, {countdown(then).toLowerCase()}</span>
             <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
           </Link>

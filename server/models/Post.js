@@ -51,6 +51,11 @@ const postSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    // The colour of the post's box, a label colour name. "" is the plain one.
+    color: {
+      type: String,
+      default: "",
+    },
     // A trip the author attached; shown while its public link is on.
     trip: {
       type: mongoose.Schema.Types.ObjectId,

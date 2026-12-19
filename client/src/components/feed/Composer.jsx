@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { Avatar, Button, Card } from "../ui";
+import { Avatar, Button, Card, boxClasses } from "../ui";
 import PostFields from "./PostFields";
 import usePostDraft from "./usePostDraft";
 
@@ -37,7 +37,7 @@ export default function Composer({ user, placeholder, onCreate, start }) {
   };
 
   return (
-    <Card as="section" aria-label="Write a post" className="p-4 !overflow-visible">
+    <Card as="section" aria-label="Write a post" className={`p-4 !overflow-visible transition ${boxClasses(draft.color)}`}>
       <PostFields
         key={round}
         draft={draft}

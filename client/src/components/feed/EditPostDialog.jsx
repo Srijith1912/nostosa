@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog } from "../ui";
+import { Button, Dialog, boxClasses } from "../ui";
 import PostFields from "./PostFields";
 import usePostDraft from "./usePostDraft";
 
@@ -28,7 +28,7 @@ export default function EditPostDialog({ post, onClose, onSave }) {
   };
 
   return (
-    <Dialog label="Edit post" onClose={onClose} className="max-w-xl p-5 sm:p-6">
+    <Dialog label="Edit post" onClose={onClose} className={`max-w-xl p-5 sm:p-6 ${boxClasses(draft.color)}`}>
       <h2 className="mb-5 pr-12 font-display text-xl font-semibold text-text">Edit post</h2>
       <PostFields
         draft={draft}

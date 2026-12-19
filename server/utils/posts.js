@@ -3,6 +3,11 @@
 
 const MAX_IMAGES = 10;
 
+// The colours a post's box can have; "" is the plain one. Same names as
+// LABEL_COLORS in client/src/components/ui/labels.js.
+const POST_COLORS = ["sky", "teal", "violet", "coral", "amber", "lime", "blossom"];
+const cleanColor = (color) => (POST_COLORS.includes(color) ? color : "");
+
 // No email here: posts are visible to every signed-in user.
 const POST_POPULATE = [
   { path: "userId", select: "name profilePicture" },
@@ -32,4 +37,4 @@ const cleanImages = (list) =>
     ),
   ].slice(0, MAX_IMAGES);
 
-module.exports = { POST_POPULATE, toPublicPost, cleanImages };
+module.exports = { POST_POPULATE, toPublicPost, cleanImages, cleanColor };

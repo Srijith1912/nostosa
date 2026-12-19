@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const Post = require("../models/Post");
 const User = require("../models/User");
 const Trip = require("../models/Trip");
-const { POST_POPULATE, toPublicPost, cleanImages } = require("../utils/posts");
+const { POST_POPULATE, toPublicPost, cleanImages, cleanColor } = require("../utils/posts");
 
 // The trip to attach, if it's yours. Attaching one turns its public link on,
 // since everyone who sees the post can open it. Returns undefined when the id
@@ -21,11 +21,11 @@ const attachableTrip = async (tripId, userId) => {
 const COMMENT_POPULATE = { path: "comments.userId", select: "name profilePicture" };
 
 // @desc    Create a new post
-// @route   POST /api/posts   body { caption, destinationTag?, images?, tripId? }
+// @route   POST /api/posts   body { caption, destinationTag?, images?, tripId?, color? }
 // @access  Protected
 const createPost = async (req, res) => {
   try {
-    const { caption, destinationTag, imageUrl, images, tripId } = req.body;
+    const { caption, destinationTag, imageUrl, images, tripId, color } = req.body;
 
     if (typeof caption !== "string" || caption.trim() === "") {
       return res.status(400).json({ message: "Caption is required" });
@@ -43,6 +43,7 @@ const createPost = async (req, res) => {
       destinationTag: destinationTag || "",
       imageUrl: photos[0] || "",
       images: photos,
+      color: cleanColor(color),
       trip,
       likes: [],
       comments: [],
@@ -268,7 +269,7 @@ const editPost = async (req, res) => {
       return res.status(403).json({ message: "Not allowed to edit this post" });
     }
 
-    const { caption, imageUrl, images, destinationTag, tripId } = req.body;
+    const { caption, imageUrl, images, destinationTag, tripId, color } = req.body;
 
     if (caption !== undefined) {
       if (typeof caption !== "string" || caption.trim() === "") {
@@ -291,6 +292,7 @@ const editPost = async (req, res) => {
     if (destinationTag !== undefined) {
       post.destinationTag = destinationTag.trim(); // "" removes the tag
     }
+    if (color !== undefined) post.color = cleanColor(color); // "" makes it plain
     post.editedAt = new Date();
 
     await post.save();

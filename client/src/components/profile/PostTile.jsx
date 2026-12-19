@@ -5,7 +5,8 @@ import PostDialog from "../feed/PostDialog";
 import usePostComments from "../feed/usePostComments";
 import { formatCount, photoShape, postPhotos } from "../../utils/posts";
 
-// A post as a square: its photo, or its words on a colour. Opens the same popup
+// A post as a square: its photo, or its words on a colour (the one the author
+// chose, else `color`). Opens the same popup
 // as the feed, which also has the owner's menu.
 export default function PostTile({ post, user, color, saved, actions }) {
   const comments = usePostComments(post, user);
@@ -13,7 +14,7 @@ export default function PostTile({ post, user, color, saved, actions }) {
   const [broken, setBroken] = useState(false);
   const photos = postPhotos(post);
   const photo = !broken && photos[0];
-  const look = labelClasses(color);
+  const look = labelClasses(post.color || color);
   const mine = post.userId?._id?.toString() === user.id;
 
   return (

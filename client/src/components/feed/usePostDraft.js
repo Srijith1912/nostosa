@@ -2,7 +2,7 @@ import { useState } from "react";
 import { uploadToCloudinary } from "../../utils/cloudinary";
 import { MAX_PHOTOS, checkImageLink, postPhotos } from "../../utils/posts";
 
-const BLANK = { caption: "", place: "", trip: null, photos: [] };
+const BLANK = { caption: "", place: "", trip: null, photos: [], color: "" };
 
 let nextId = 0;
 const photoItem = (fields) => ({ id: ++nextId, url: "", progress: 0, error: "", ...fields });
@@ -11,6 +11,7 @@ const fromPost = (post) => ({
   caption: post.caption || "",
   place: post.destinationTag || "",
   trip: post.trip || null,
+  color: post.color || "",
   photos: postPhotos(post).map((url) => photoItem({ url })),
 });
 
@@ -86,13 +87,14 @@ export default function usePostDraft(post, start) {
       setCleared(null);
     },
     uploading: draft.photos.some((p) => !p.url && !p.error),
-    empty: !draft.caption && !draft.place && !draft.trip && draft.photos.length === 0,
+    empty: !draft.caption && !draft.place && !draft.trip && !draft.color && draft.photos.length === 0,
     ready: Boolean(draft.caption.trim()) && !draft.photos.some((p) => !p.url && !p.error),
     values: () => ({
       caption: draft.caption.trim(),
       destinationTag: draft.place.trim(),
       images: draft.photos.filter((p) => p.url).map((p) => p.url),
       tripId: draft.trip?._id || null,
+      color: draft.color,
     }),
   };
 }

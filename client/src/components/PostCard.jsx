@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Card } from "./ui";
+import { Card, boxClasses } from "./ui";
 import OwnerMenu from "./feed/OwnerMenu";
 import PhotoCarousel from "./feed/PhotoCarousel";
 import PostDialog from "./feed/PostDialog";
@@ -28,7 +28,7 @@ export default function PostCard({ post, user, onLike, saved, onToggleSave, onEd
       <Card
         as="article"
         id={post._id}
-        className={`!overflow-visible scroll-mt-24 transition-shadow duration-500 ${highlight ? "ring-2 ring-accent ring-offset-4 ring-offset-bg" : ""}`}
+        className={`!overflow-visible scroll-mt-24 transition-shadow duration-500 ${boxClasses(post.color)} ${highlight ? "ring-2 ring-accent ring-offset-4 ring-offset-bg" : ""}`}
       >
         <div className="p-4 sm:p-5 !pb-0 flex items-center gap-3">
           <div className="min-w-0 flex-1">

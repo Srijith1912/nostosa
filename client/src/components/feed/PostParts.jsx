@@ -42,11 +42,14 @@ export function PlaceTag({ place }) {
       title={`Plan a trip to ${place}`}
       className="group/place inline-flex items-center max-w-full min-h-[44px]"
     >
-      <span
-        className={`inline-flex items-center gap-1.5 min-w-0 h-8 px-3 rounded-full text-[13px] font-semibold transition group-hover/place:brightness-110 ${labelClasses(colorForSeed(place)).tint}`}
-      >
-        <MapPin size={14} strokeWidth={2.25} aria-hidden="true" className="shrink-0" />
-        <span className="truncate">{place}</span>
+      {/* bg-surface keeps the chip readable on a coloured post */}
+      <span className="inline-flex min-w-0 rounded-full bg-surface">
+        <span
+          className={`inline-flex items-center gap-1.5 min-w-0 h-8 px-3 rounded-full text-[13px] font-semibold transition group-hover/place:brightness-110 ${labelClasses(colorForSeed(place)).tint}`}
+        >
+          <MapPin size={14} strokeWidth={2.25} aria-hidden="true" className="shrink-0" />
+          <span className="truncate">{place}</span>
+        </span>
       </span>
     </Link>
   );

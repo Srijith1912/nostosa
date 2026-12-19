@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { Heart, Trash2 } from "lucide-react";
-import { Avatar, Button, ConfirmDialog, Dialog, colorForSeed, labelClasses } from "../ui";
+import { Avatar, Button, ConfirmDialog, Dialog, boxClasses, colorForSeed, labelClasses } from "../ui";
 import OwnerMenu from "./OwnerMenu";
 import PhotoCarousel from "./PhotoCarousel";
 import TripPreview from "./TripPreview";
@@ -107,7 +107,8 @@ function useShape(known, src) {
 // and its comments (a sheet from the bottom on phones). `comments` comes from
 // usePostComments, kept by whatever opened this. `ownerActions` are the owner
 // menu's handlers; `shape` is the first photo's, when it's already
-// known. `color` is the label colour behind the words.
+// known. `color` is the label colour behind the words when the author didn't
+// choose one.
 export default function PostDialog({ post, user, mine, startPhoto = 0, shape, color, focusComment = false, saved, onLike, onToggleSave, comments, ownerActions, onClose }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -153,7 +154,7 @@ export default function PostDialog({ post, user, mine, startPhoto = 0, shape, co
       ) : (
         <div
           style={box.stacked ? undefined : { width: 480, height: Math.min(box.height, 600) }}
-          className={`flex shrink-0 overflow-y-auto scrollbar-thin p-7 pt-16 sm:p-10 ${labelClasses(color || colorForSeed(post._id)).tint}`}
+          className={`flex shrink-0 overflow-y-auto scrollbar-thin p-7 pt-16 sm:p-10 ${labelClasses(post.color || color || colorForSeed(post._id)).tint}`}
         >
           <p className={`m-auto w-full font-display font-semibold whitespace-pre-wrap break-words ${long ? "text-lg sm:text-xl leading-relaxed" : "text-2xl sm:text-[32px] leading-snug sm:leading-[1.25]"}`}>
             {post.caption}
@@ -162,7 +163,7 @@ export default function PostDialog({ post, user, mine, startPhoto = 0, shape, co
       )}
       <div
         style={box.stacked ? undefined : { width: SIDE, height: photos.length ? box.height : Math.min(box.height, 600) }}
-        className="min-h-0 flex flex-col"
+        className={`min-h-0 flex flex-col ${photos.length ? boxClasses(post.color) : ""}`}
         onClick={(e) => e.target.closest("a") && onClose()}
       >
         <div className={`min-h-0 flex-1 scrollbar-thin p-5 pb-3 ${box.stacked ? "" : "overflow-y-auto"}`}>

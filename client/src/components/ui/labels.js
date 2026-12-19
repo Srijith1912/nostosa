@@ -58,6 +58,19 @@ export const LABEL_CLASSES = {
   },
 };
 
+// A whole box in a label colour (posts): the tint laid over the box's own
+// background, so the text on it keeps its usual colours. "" for a plain box.
+const BOX_CLASSES = {
+  sky: "bg-gradient-to-b from-sky/[0.18] to-sky/[0.18] !border-sky/50",
+  teal: "bg-gradient-to-b from-teal/[0.18] to-teal/[0.18] !border-teal/50",
+  violet: "bg-gradient-to-b from-violet/[0.18] to-violet/[0.18] !border-violet/50",
+  coral: "bg-gradient-to-b from-coral/[0.18] to-coral/[0.18] !border-coral/50",
+  amber: "bg-gradient-to-b from-amber/[0.18] to-amber/[0.18] !border-amber/50",
+  lime: "bg-gradient-to-b from-lime/[0.18] to-lime/[0.18] !border-lime/50",
+  blossom: "bg-gradient-to-b from-blossom/[0.18] to-blossom/[0.18] !border-blossom/50",
+};
+export const boxClasses = (color) => BOX_CLASSES[color] || "";
+
 export const labelClasses = (color) => LABEL_CLASSES[color] || LABEL_CLASSES.violet;
 
 // Stable colour for a string (user id, destination name…).

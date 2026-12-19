@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, Check, MapPin, Route, X } from "lucide-react";
+import { Ban, Camera, Check, MapPin, Palette, Route, X } from "lucide-react";
 import DestinationInput from "../DestinationInput";
-import { Button, labelClasses } from "../ui";
+import { Button, LABEL_COLORS, labelClasses } from "../ui";
 import TripPreview from "./TripPreview";
 import { getTripSummaries } from "../../services/tripService";
 import { cloudinaryConfigured } from "../../utils/cloudinary";
@@ -17,11 +17,14 @@ function ToolButton({ icon, color, children, ...rest }) {
   const Icon = icon;
   return (
     <button type="button" className="group/tool min-h-[44px] inline-flex items-center disabled:opacity-50" {...rest}>
-      <span
-        className={`inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full text-[13px] font-semibold transition group-hover/tool:brightness-110 ${labelClasses(color).tint}`}
-      >
-        <Icon size={16} aria-hidden="true" />
-        {children}
+      {/* bg-surface keeps the pill readable on a coloured post */}
+      <span className="inline-flex rounded-full bg-surface">
+        <span
+          className={`inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full text-[13px] font-semibold transition group-hover/tool:brightness-110 ${labelClasses(color).tint}`}
+        >
+          <Icon size={16} aria-hidden="true" />
+          {children}
+        </span>
       </span>
     </button>
   );
@@ -157,11 +160,43 @@ function TripPicker({ selectedId, onPick }) {
   );
 }
 
-// Everything you can put in a post: text, photos, a place and one of your
-// trips. Used by the composer at the top of the feed and the edit dialog; each
+const COLOR_NAMES = { sky: "Blue", teal: "Green", violet: "Purple", coral: "Coral", amber: "Orange", lime: "Lime", blossom: "Pink" };
+
+// The colour of the post's box. The form itself takes the colour as a preview.
+function ColorPicker({ value, onPick }) {
+  return (
+    <div role="group" aria-label="Post colour" className="flex flex-wrap">
+      {["", ...LABEL_COLORS].map((c) => {
+        const on = value === c;
+        return (
+          <button
+            key={c || "none"}
+            type="button"
+            aria-pressed={on}
+            aria-label={c ? COLOR_NAMES[c] : "No colour"}
+            title={c ? COLOR_NAMES[c] : "No colour"}
+            onClick={() => onPick(c)}
+            className="group/swatch grid h-11 w-11 place-items-center rounded-full"
+          >
+            <span
+              className={`grid h-8 w-8 place-items-center rounded-full transition group-hover/swatch:scale-110 ${c ? labelClasses(c).solid : "border border-line bg-bg text-text-muted"} ${
+                on ? "ring-2 ring-text ring-offset-2 ring-offset-surface" : ""
+              }`}
+            >
+              {c ? on && <Check size={16} strokeWidth={3} aria-hidden="true" /> : <Ban size={16} aria-hidden="true" />}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Everything you can put in a post: text, photos, a place, one of your trips
+// and a colour. Used by the composer at the top of the feed and the edit dialog; each
 // passes its own buttons as `actions`. `draft` comes from usePostDraft.
 export default function PostFields({ draft, placeholder, onSubmit, avatar, actions, autoFocus = false }) {
-  const [panel, setPanel] = useState(null); // "photo" | "trip"
+  const [panel, setPanel] = useState(null); // "photo" | "trip" | "color"
   const [placeOpen, setPlaceOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef(null);
@@ -274,6 +309,8 @@ export default function PostFields({ draft, placeholder, onSubmit, avatar, actio
         />
       )}
 
+      {panel === "color" && <ColorPicker value={draft.color} onPick={(color) => draft.set({ color })} />}
+
       <div className="flex flex-wrap items-center gap-x-1 sm:gap-x-2">
         <input
           ref={fileRef}
@@ -294,6 +331,9 @@ export default function PostFields({ draft, placeholder, onSubmit, avatar, actio
         </ToolButton>
         <ToolButton icon={Route} color="teal" aria-expanded={panel === "trip"} onClick={() => setPanel((p) => (p === "trip" ? null : "trip"))}>
           Trip
+        </ToolButton>
+        <ToolButton icon={Palette} color="violet" aria-label="Colour" title="Colour" aria-expanded={panel === "color"} onClick={() => setPanel((p) => (p === "color" ? null : "color"))}>
+          <span className="hidden sm:inline">Colour</span>
         </ToolButton>
         <span className="ml-auto flex items-center gap-1">{actions}</span>
       </div>
