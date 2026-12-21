@@ -46,7 +46,9 @@ function cameraFor(points, center) {
 
 // shareId: on a shared trip's public page, pins come from the share route
 // (the server reads the places from the trip; visitors aren't signed in).
-export default function MapView({ destination, itinerary, height = 450, shareId }) {
+// focus: { label, lat, lng, n } shows one place (a place card's "Show on the
+// map"): its pin is selected and the map flies there. A new n asks again.
+export default function MapView({ destination, itinerary, height = 450, shareId, focus }) {
   const mapRef = useRef(null);
   const [fetched, setFetched] = useState({ key: null }); // { key, data } or { key, error }
   const [activeDay, setActiveDay] = useState(null); // null = all days
@@ -122,6 +124,24 @@ export default function MapView({ destination, itinerary, height = 450, shareId 
       if (!seen.days.includes(v.day)) seen.days.push(v.day);
     } else missing.push({ label: v.label, days: [v.day] });
   }
+
+  // "Show on the map": select the place's pin while rendering (no effect
+  // needed for state), then fly there once the map exists.
+  const [seenFocus, setSeenFocus] = useState(null);
+  if (focus && focus.n !== seenFocus && !loading) {
+    setSeenFocus(focus.n);
+    const pin = markers.find((m) => m.label === focus.label);
+    setActiveDay(null);
+    setSelectedKey(pin ? pin.key : null);
+  }
+  const flown = useRef(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!focus || loading || !map || flown.current === focus.n) return;
+    flown.current = focus.n;
+    const pin = markers.find((m) => m.label === focus.label) || (Number.isFinite(focus.lat) ? focus : null);
+    if (pin) map.flyTo({ center: [pin.lng, pin.lat], zoom: 15, duration: 900 });
+  }, [focus, loading, markers]);
 
   const focusDay = (day) => {
     setActiveDay(day);

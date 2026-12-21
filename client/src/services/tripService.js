@@ -119,3 +119,16 @@ export const getSharedWeather = async (shareId) => {
 // so this one goes with keepalive. (My trips waits a few seconds, for Undo.)
 export const removeTripOnLeave = (id) =>
   fetch(`${BASE}/${id}`, { method: "DELETE", headers: getAuthHeader(), keepalive: true }).catch(() => {});
+
+// ---- Place info: hours, photo, basics and sources for a trip's stops ----
+// Returns { places: { [place]: info | null }, incomplete }. A place missing
+// from `places` is still being looked up: ask again in a few seconds.
+export const getTripPlaces = async (id) => {
+  const response = await axios.get(`${BASE}/${encodeURIComponent(id)}/places`, { headers: getAuthHeader() });
+  return response.data;
+};
+
+export const getSharedPlaces = async (shareId) => {
+  const response = await axios.get(`${BASE}/shared/${encodeURIComponent(shareId)}/places`);
+  return response.data;
+};

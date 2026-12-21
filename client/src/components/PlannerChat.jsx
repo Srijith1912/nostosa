@@ -31,9 +31,15 @@ export default function PlannerChat({
   onItineraryUpdate,
   onSuggestDestination,
   formContext,
+  draft, // { id, text }: a request typed into the box for the person to send (e.g. "Ask the AI to move it")
 }) {
   const [history, setHistory] = useState([]);
   const [input, setInput] = useState("");
+  const [draftSeen, setDraftSeen] = useState(null);
+  if (draft && draft.id !== draftSeen) {
+    setDraftSeen(draft.id);
+    setInput(draft.text);
+  }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const scrollRef = useRef(null);

@@ -1,16 +1,24 @@
 import { useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Chip, colorForDay } from "../ui";
+import { PlaceLine } from "./PlaceInfo";
+import { dayLabel, placeLabel, stopDay } from "../../utils/places";
 
 // DayCard (docs/DESIGN_SYSTEM.md §4): coloured day pill + theme, then activity
-// rows: time · 72×56 photo · title and a short description. The header is a
+// rows: time · 72×56 photo · title and a short description. On phones the
+// time sits above the title, so titles get the width. The header is a
 // full-width button that collapses and expands the day.
-export default function DayCard({ day, index, destination, defaultExpanded = true }) {
+//
+// Place info (optional, saved trips): places = { [place]: info } from
+// usePlaceInfo, startDate for the day's date, and onOpenPlace(stop) to open
+// the place card. A stop with info gets one quiet line and opens the card.
+export default function DayCard({ day, index, destination, defaultExpanded = true, places, startDate, onOpenPlace }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const bodyId = useId();
   const color = colorForDay(index);
   const count = day.activities?.length || 0;
+  const iso = stopDay(startDate, index);
 
   return (
     <article className="rounded-card bg-surface border border-line-soft overflow-hidden">
@@ -24,14 +32,16 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
         <Chip variant="label" color={color} className="shrink-0">
           Day {day.day ?? index + 1}
         </Chip>
-        <h3 className="flex-1 min-w-0 font-display text-lg sm:text-xl font-semibold leading-tight text-text">
-          {day.theme}
-        </h3>
-        {!expanded && (
-          <span className="hidden sm:inline text-[13px] text-text-muted shrink-0">
-            {count} {count === 1 ? "stop" : "stops"}
+        <span className="flex-1 min-w-0">
+          <span role="heading" aria-level={3} className="block font-display text-lg sm:text-xl font-semibold leading-tight text-text">
+            {day.theme}
           </span>
-        )}
+          {(iso || !expanded) && (
+            <span className="block mt-0.5 text-[13px] text-text-muted">
+              {[iso && dayLabel(iso), !expanded && `${count} ${count === 1 ? "stop" : "stops"}`].filter(Boolean).join(" · ")}
+            </span>
+          )}
+        </span>
         <ChevronDown
           size={20}
           aria-hidden="true"
@@ -41,24 +51,47 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
 
       {expanded && (
         <ol id={bodyId} className="px-4 sm:px-5 pb-2 divide-y divide-line-soft">
-          {day.activities?.map((activity, i) => (
-            <li key={i} className="grid grid-cols-[64px_56px_minmax(0,1fr)] sm:grid-cols-[76px_72px_minmax(0,1fr)] gap-3 py-3.5 items-start">
-              <span className="pt-0.5 text-[13px] font-medium text-text-muted break-words">{activity.time}</span>
-              <SmartImage
-                query={activity.imageQuery || `${activity.title} ${destination || ""}`.trim()}
-                alt=""
-                size={200}
-                loading="lazy"
-                className="w-14 h-11 sm:w-[72px] sm:h-14 rounded-[10px] object-cover bg-raised"
-              />
-              <div className="min-w-0">
-                <p className="font-semibold text-text leading-snug">{activity.title}</p>
-                {activity.description && (
-                  <p className="mt-0.5 text-sm text-text-muted line-clamp-3">{activity.description}</p>
+          {day.activities?.map((activity, i) => {
+            const info = places?.[placeLabel(activity)] || null;
+            const body = (
+              <>
+                <span className="hidden sm:block pt-0.5 text-[13px] font-medium text-text-muted break-words">{activity.time}</span>
+                <SmartImage
+                  query={activity.imageQuery || `${activity.title} ${destination || ""}`.trim()}
+                  alt=""
+                  size={200}
+                  loading="lazy"
+                  className="w-14 h-11 sm:w-[72px] sm:h-14 rounded-[10px] object-cover bg-raised"
+                />
+                <span className="block min-w-0">
+                  {activity.time && <span className="sm:hidden block text-[12px] font-medium text-text-muted">{activity.time}</span>}
+                  <span className="block font-semibold text-text leading-snug">{activity.title}</span>
+                  {activity.description && (
+                    <span className="block mt-0.5 text-sm text-text-muted line-clamp-3">{activity.description}</span>
+                  )}
+                  <PlaceLine info={info} iso={iso} />
+                </span>
+              </>
+            );
+            const grid = "grid grid-cols-[56px_minmax(0,1fr)] sm:grid-cols-[76px_72px_minmax(0,1fr)] gap-3 py-3.5 items-start";
+            return (
+              <li key={i}>
+                {info && onOpenPlace ? (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => onOpenPlace({ activity, info, dayIndex: index, iso })}
+                    className={`${grid} relative w-full text-left rounded-xl -mx-2 px-2 pr-8 sm:pr-10 hover:bg-raised/50 transition`}
+                  >
+                    {body}
+                    <ChevronRight size={18} aria-hidden="true" className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted" />
+                  </button>
+                ) : (
+                  <div className={grid}>{body}</div>
                 )}
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ol>
       )}
     </article>

@@ -1,6 +1,7 @@
 const Trip = require("../models/Trip");
 const OpenAI = require("openai");
 const { getPins } = require("./geoController");
+const { sendTripPlaces } = require("./placeController");
 const { sendWeather } = require("./weatherController");
 
 const openai = new OpenAI({
@@ -499,6 +500,39 @@ const sharedPins = async (req, res) => {
   }
 };
 
+// @desc    Place info (hours, photo, basics, sources) for a trip's stops
+// @route   GET /api/trips/:id/places
+// @access  Private (the trip's owner)
+const getTripPlaces = async (req, res) => {
+  try {
+    const trip = await Trip.findById(req.params.id).select("userId destination startDate generatedItinerary").lean();
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    if (trip.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: "Not authorized to view this trip" });
+    }
+    return sendTripPlaces(res, trip);
+  } catch (error) {
+    if (error.name === "CastError") return res.status(404).json({ message: "Trip not found" });
+    console.error("getTripPlaces error:", error);
+    res.status(500).json({ message: "Server error fetching place info" });
+  }
+};
+
+// @desc    Place info for a shared trip's stops
+// @route   GET /api/trips/shared/:shareId/places
+// @access  Public
+const sharedPlaces = async (req, res) => {
+  try {
+    const query = findShared(req.params.shareId);
+    const trip = query && (await query.lean());
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    return sendTripPlaces(res, trip);
+  } catch (error) {
+    console.error("sharedPlaces error:", error);
+    res.status(500).json({ message: "Server error fetching place info" });
+  }
+};
+
 // @desc    Weather for a shared trip's destination and dates
 // @route   GET /api/trips/shared/:shareId/weather
 // @access  Public
@@ -520,6 +554,8 @@ module.exports = {
   getSharedTrip,
   sharedPins,
   sharedWeather,
+  getTripPlaces,
+  sharedPlaces,
   generateTrip,
   saveTrip,
   getTrips,

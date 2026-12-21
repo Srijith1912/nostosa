@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, Compass, Loader2, MapPin, Sparkles } from "lucide-react";
 import { getSharedTrip } from "../services/tripService";
@@ -11,6 +11,9 @@ import DayCard from "../components/itinerary/DayCard";
 import ItineraryHero from "../components/itinerary/ItineraryHero";
 import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
 import TravelTips from "../components/itinerary/TravelTips";
+import { PlaceSheet } from "../components/itinerary/PlaceInfo";
+import usePlaceInfo from "../components/itinerary/usePlaceInfo";
+import { placeLabel } from "../utils/places";
 import { Avatar, Button, Tabs } from "../components/ui";
 import { formatTripDates, tripChips } from "../utils/tripOptions";
 
@@ -32,6 +35,16 @@ export default function SharedTripPage() {
   const loading = loaded.shareId !== shareId;
   const trip = loading ? null : loaded.trip;
   const [view, setView] = useState("itinerary");
+  // Place info comes through the share route, like the map and weather
+  const places = usePlaceInfo({ shareId, key: shareId });
+  const [openStop, setOpenStop] = useState(null);
+  const [mapFocus, setMapFocus] = useState(null);
+  const mapBox = useRef(null);
+  const showOnMap = (stop) => {
+    setOpenStop(null);
+    setMapFocus({ label: placeLabel(stop.activity), lat: stop.info.lat, lng: stop.info.lng, n: Date.now() });
+    setTimeout(() => mapBox.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  };
 
   useEffect(() => {
     let active = true;
@@ -116,6 +129,9 @@ export default function SharedTripPage() {
                         index={i}
                         destination={trip.destination}
                         defaultExpanded={i < 2}
+                        places={places}
+                        startDate={trip.startDate}
+                        onOpenPlace={setOpenStop}
                       />
                     ))}
                   </div>
@@ -140,12 +156,12 @@ export default function SharedTripPage() {
             </div>
 
             {days.length > 0 && (
-              <section className={`${CARD} overflow-hidden`}>
+              <section ref={mapBox} className={`${CARD} overflow-hidden`}>
                 <h2 className="flex items-center gap-2 px-5 pt-4 pb-3 font-display text-lg font-semibold text-text">
                   <MapPin size={18} aria-hidden="true" className="text-coral" />
                   Map
                 </h2>
-                <MapView destination={trip.destination} itinerary={days} height={300} shareId={shareId} />
+                <MapView destination={trip.destination} itinerary={days} height={300} shareId={shareId} focus={mapFocus} />
               </section>
             )}
 
@@ -154,6 +170,7 @@ export default function SharedTripPage() {
           </aside>
         </div>
       </div>
+      {openStop && <PlaceSheet stop={openStop} onClose={() => setOpenStop(null)} onShowOnMap={showOnMap} />}
     </Layout>
   );
 }

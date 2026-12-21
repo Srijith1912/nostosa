@@ -16,8 +16,11 @@ import ShareCard from "../components/itinerary/ShareCard";
 import TravelTips from "../components/itinerary/TravelTips";
 import TripNotes from "../components/itinerary/TripNotes";
 import TripBasics from "../components/itinerary/TripBasics";
+import { BeforeYouGo, PlaceSheet } from "../components/itinerary/PlaceInfo";
+import usePlaceInfo from "../components/itinerary/usePlaceInfo";
 import { Button, Tabs } from "../components/ui";
 import { formatTripDates, tripChips } from "../utils/tripOptions";
+import { closedStops, moveRequest, placeLabel } from "../utils/places";
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -127,6 +130,30 @@ export default function TripDetailPage() {
     [trip],
   );
 
+  // Place info for the saved plan (hours, photo, basics, sources). The key
+  // changes when saved places or dates do, so it's fetched again after a save.
+  const placesKey = useMemo(() => {
+    const labels = (itinerary?.days || []).flatMap((d) => (d.activities || []).map(placeLabel)).filter(Boolean);
+    return trip ? `${trip.startDate || ""}|${labels.join("|")}` : null;
+  }, [trip, itinerary]);
+  const places = usePlaceInfo({ tripId: id, key: placesKey });
+  const [openStop, setOpenStop] = useState(null); // { activity, info, dayIndex, iso } in the place card
+  const [chatDraft, setChatDraft] = useState(null);
+  const [mapFocus, setMapFocus] = useState(null);
+  const mapBox = useRef(null);
+
+  // "Ask the AI to move it": the request is typed into the chat, ready to send
+  const askAiToMove = (stop) => {
+    setOpenStop(null);
+    setChatDraft({ id: Date.now(), text: moveRequest(stop) });
+    setChatOpen(true);
+  };
+  const showOnMap = (stop) => {
+    setOpenStop(null);
+    setMapFocus({ label: placeLabel(stop.activity), lat: stop.info.lat, lng: stop.info.lng, n: Date.now() });
+    setTimeout(() => mapBox.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  };
+
   const flash = (msg) => {
     setStatusMessage(msg);
     setTimeout(() => setStatusMessage(""), 3000);
@@ -233,6 +260,8 @@ export default function TripDetailPage() {
   const days = itinerary?.days || [];
   const dayCount = days.length || trip.duration || 1;
   const placeName = trip.destination.split(",")[0].trim();
+  const issues = closedStops(days, places, trip.startDate);
+  const known = Object.values(places).filter(Boolean);
   const notes = notesDraft ?? trip.notes ?? "";
   const notesStatus = {
     idle: "Saved with your trip as you type.",
@@ -383,6 +412,13 @@ export default function TripDetailPage() {
                   {view === "itinerary" &&
                     (days.length > 0 ? (
                       <div className="space-y-4">
+                        <BeforeYouGo
+                          issues={issues}
+                          checked={known.filter((p) => p.status === "verified").length}
+                          total={known.length}
+                          onOpen={setOpenStop}
+                          onAskAi={askAiToMove}
+                        />
                         {days.map((day, i) => (
                           <DayCard
                             key={day.day ?? i}
@@ -390,6 +426,9 @@ export default function TripDetailPage() {
                             index={i}
                             destination={trip.destination}
                             defaultExpanded={i < 2}
+                            places={places}
+                            startDate={trip.startDate}
+                            onOpenPlace={setOpenStop}
                           />
                         ))}
                       </div>
@@ -413,12 +452,12 @@ export default function TripDetailPage() {
             <div className="hidden lg:block">{actionsCard}</div>
 
             {days.length > 0 && (
-              <section className={`${CARD} overflow-hidden`}>
+              <section ref={mapBox} className={`${CARD} overflow-hidden`}>
                 <h3 className="flex items-center gap-2 px-5 pt-4 pb-3 font-display text-lg font-semibold text-text">
                   <MapPin size={18} aria-hidden="true" className="text-coral" />
                   Map
                 </h3>
-                <MapView destination={trip.destination} itinerary={days} height={300} />
+                <MapView destination={trip.destination} itinerary={days} height={300} focus={mapFocus} />
               </section>
             )}
 
@@ -434,7 +473,12 @@ export default function TripDetailPage() {
         itinerary={editMode ? draft : itinerary}
         onItineraryUpdate={applyAiUpdate}
         formContext={formContext}
+        draft={chatDraft}
       />
+
+      {openStop && (
+        <PlaceSheet stop={openStop} onClose={() => setOpenStop(null)} onShowOnMap={showOnMap} onAskAi={askAiToMove} />
+      )}
 
       {/* Save bar while editing */}
       {editMode && (
