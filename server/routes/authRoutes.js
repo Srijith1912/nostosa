@@ -8,6 +8,9 @@ const authMiddleware = require("../middleware/authMiddleware");
 router.post("/register", authController.register);
 router.post("/login", authController.login);
 router.post("/google", authController.googleAuth);
+// Google's full-page sign-in posts a form here; the app then swaps the code
+router.post("/google/redirect", express.urlencoded({ extended: false, limit: "10kb" }), authController.googleRedirect);
+router.post("/google/exchange", authController.googleExchange);
 
 router.get("/me", authMiddleware, authController.getCurrentUser);
 router.put("/profile", authMiddleware, authController.updateProfile);

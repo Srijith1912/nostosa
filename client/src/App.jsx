@@ -5,6 +5,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuth } from './contexts/useAuth';
 import LoginPage from './pages/LoginPage';
+import GoogleCallbackPage from './pages/GoogleCallbackPage';
 import SignupPage from './pages/SignupPage';
 import TripPlannerPage from './pages/TripPlannerPage';
 import SavedTripsPage from './pages/SavedTripsPage';
@@ -62,6 +63,7 @@ function App() {
 
           {/* Public auth */}
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/auth/google" element={<GoogleCallbackPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />

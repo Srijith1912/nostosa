@@ -93,7 +93,7 @@ export default function SignupPage() {
         {isLoading && <SlowNotice className="text-center" />}
       </form>
 
-      <GoogleSignInButton nextPath={next} onError={setValidationError} />
+      <GoogleSignInButton nextPath={next} />
 
       <p className="mt-6 text-center text-sm text-text-2">
         Already have an account?{" "}

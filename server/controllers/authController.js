@@ -3,6 +3,7 @@
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 
 const generateToken = (userId) => {
   return jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
@@ -139,76 +140,123 @@ exports.login = async (req, res) => {
 };
 
 // GOOGLE SIGN-IN — verifies the Google ID token, then finds-or-creates the user.
-// The client sends the `credential` (ID token) from Google Identity Services.
 // We verify it against Google's tokeninfo endpoint (checks signature + expiry)
-// and confirm the audience matches our own OAuth client id.
+// and confirm the audience matches our own OAuth client id. An existing
+// account is only linked when Google has verified the email, so nobody can
+// sign in to someone else's account with an unverified address.
+class GoogleError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function userFromGoogle(credential) {
+  if (!credential || typeof credential !== "string") throw new GoogleError(400, "Missing Google credential");
+  if (!process.env.GOOGLE_CLIENT_ID) throw new GoogleError(503, "Google sign-in is not configured");
+
+  const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+  if (!verifyRes.ok) throw new GoogleError(401, "Invalid Google credential");
+  const payload = await verifyRes.json();
+
+  // Guard: the token must have been issued for OUR app.
+  if (payload.aud !== process.env.GOOGLE_CLIENT_ID) throw new GoogleError(401, "Google credential audience mismatch");
+  if (!payload.email) throw new GoogleError(401, "Google account has no email");
+  if (String(payload.email_verified) !== "true") throw new GoogleError(401, "Google hasn't verified this email address");
+
+  let user = await User.findOne({ email: payload.email });
+  if (!user) {
+    user = await User.create({
+      name: payload.name || payload.email.split("@")[0],
+      email: payload.email,
+      googleId: payload.sub,
+      profilePicture: payload.picture || "",
+    });
+  } else if (!user.googleId) {
+    // Link Google to an existing local account.
+    user.googleId = payload.sub;
+    if (!user.profilePicture && payload.picture) {
+      user.profilePicture = payload.picture;
+    }
+    await user.save();
+  }
+  return user;
+}
+
+// The popup flow: the page sends the `credential` from Google Identity Services.
 exports.googleAuth = async (req, res) => {
   try {
-    const { credential } = req.body;
-    if (!credential) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Missing Google credential" });
-    }
-    if (!process.env.GOOGLE_CLIENT_ID) {
-      return res
-        .status(503)
-        .json({ success: false, message: "Google sign-in is not configured" });
-    }
-
-    const verifyRes = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`,
-    );
-    if (!verifyRes.ok) {
-      return res
-        .status(401)
-        .json({ success: false, message: "Invalid Google credential" });
-    }
-    const payload = await verifyRes.json();
-
-    // Guard: the token must have been issued for OUR app.
-    if (payload.aud !== process.env.GOOGLE_CLIENT_ID) {
-      return res
-        .status(401)
-        .json({ success: false, message: "Google credential audience mismatch" });
-    }
-    if (!payload.email) {
-      return res
-        .status(401)
-        .json({ success: false, message: "Google account has no email" });
-    }
-
-    let user = await User.findOne({ email: payload.email });
-    if (!user) {
-      user = await User.create({
-        name: payload.name || payload.email.split("@")[0],
-        email: payload.email,
-        googleId: payload.sub,
-        profilePicture: payload.picture || "",
-      });
-    } else if (!user.googleId) {
-      // Link Google to an existing local account.
-      user.googleId = payload.sub;
-      if (!user.profilePicture && payload.picture) {
-        user.profilePicture = payload.picture;
-      }
-      await user.save();
-    }
-
-    const token = generateToken(user._id);
+    const user = await userFromGoogle(req.body?.credential);
     return res.status(200).json({
       success: true,
       message: "Google sign-in successful",
-      token,
+      token: generateToken(user._id),
       user: userResponse(user),
     });
   } catch (error) {
+    if (error instanceof GoogleError) return res.status(error.status).json({ success: false, message: error.message });
     console.error("Google auth error:", error);
-    res.status(500).json({
-      success: false,
-      message: "Server error during Google sign-in",
-      error: error.message,
-    });
+    res.status(500).json({ success: false, message: "Server error during Google sign-in" });
+  }
+};
+
+// The full-page flow (no popup for an ad blocker to stop). Google posts the
+// credential here as a form, through the site's own address (client/vercel.json
+// passes /api/auth/google/redirect on to this server), so Google's
+// double-submit cookie arrives too and is checked. The browser is then sent
+// back to the app with a one-time code, swapped for a login at
+// /google/exchange, so the login token never appears in an address.
+const GOOGLE_CODE_MS = 2 * 60 * 1000;
+const googleCodes = new Map(); // code -> { userId, expires }
+
+const appUrl = (req) => {
+  const known = ["http://localhost:5173", "https://nostosa.vercel.app", process.env.CLIENT_URL].filter(Boolean);
+  // Vercel's pass-through says where the person was (x-forwarded-host); the
+  // dev proxy keeps the Host. Anything else goes to the real site.
+  const hosts = [req.get("x-forwarded-host"), req.get("host")].filter(Boolean);
+  return known.find((u) => hosts.includes(new URL(u).host)) || process.env.CLIENT_URL || "https://nostosa.vercel.app";
+};
+
+const cookieValue = (req, name) => {
+  for (const part of String(req.headers.cookie || "").split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return decodeURIComponent(v.join("="));
+  }
+  return null;
+};
+
+exports.googleRedirect = async (req, res) => {
+  const back = (query) => res.redirect(303, `${appUrl(req)}/auth/google?${new URLSearchParams(query)}`);
+  try {
+    const sent = req.body?.g_csrf_token;
+    if (!sent || sent !== cookieValue(req, "g_csrf_token")) return back({ error: "check" });
+
+    const user = await userFromGoogle(req.body?.credential);
+    const now = Date.now();
+    for (const [c, v] of googleCodes) if (v.expires < now) googleCodes.delete(c);
+    const code = crypto.randomBytes(24).toString("base64url");
+    googleCodes.set(code, { userId: user._id.toString(), expires: now + GOOGLE_CODE_MS });
+    return back({ code });
+  } catch (error) {
+    if (!(error instanceof GoogleError)) console.error("Google redirect error:", error);
+    return back({ error: error instanceof GoogleError && error.status === 503 ? "off" : "failed" });
+  }
+};
+
+exports.googleExchange = async (req, res) => {
+  try {
+    const code = typeof req.body?.code === "string" ? req.body.code : "";
+    const found = googleCodes.get(code);
+    googleCodes.delete(code); // one use only
+    if (!found || found.expires < Date.now()) {
+      return res.status(400).json({ success: false, message: "That sign-in link has expired. Try Google sign-in again." });
+    }
+    const user = await User.findById(found.userId);
+    if (!user) return res.status(404).json({ success: false, message: "Account not found" });
+    return res.status(200).json({ success: true, token: generateToken(user._id), user: userResponse(user) });
+  } catch (error) {
+    console.error("Google exchange error:", error);
+    res.status(500).json({ success: false, message: "Server error during Google sign-in" });
   }
 };
 

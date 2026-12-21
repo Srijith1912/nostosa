@@ -54,6 +54,25 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Back from Google's full-page sign-in with a one-time code
+  const finishGoogleSignIn = async (code) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const { token: newToken, user: userData } = await authService.googleExchange(code);
+      localStorage.setItem('token', newToken);
+      setToken(newToken);
+      setUser(userData);
+      return { success: true };
+    } catch (err) {
+      const errorMessage = errorText(err, 'Google sign-in failed');
+      setError(errorMessage);
+      return { success: false, error: errorMessage };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const loginWithGoogle = async (credential) => {
     try {
       setIsLoading(true);
@@ -116,6 +135,7 @@ export const AuthProvider = ({ children }) => {
     error,
     login,
     loginWithGoogle,
+    finishGoogleSignIn,
     register,
     logout,
     updateProfile,

@@ -36,6 +36,12 @@ export const googleAuth = async (credential) => {
   return { token: response.data.token, user: response.data.user };
 };
 
+// After Google's full-page sign-in: swap the one-time code for a login
+export const googleExchange = async (code) => {
+  const response = await API.post("/auth/google/exchange", { code });
+  return { token: response.data.token, user: response.data.user };
+};
+
 export const getCurrentUser = async (token) => {
   const response = await API.get("/auth/me", {
     headers: { Authorization: `Bearer ${token}` },

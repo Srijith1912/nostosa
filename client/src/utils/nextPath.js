@@ -6,6 +6,10 @@ export function safeNext(value) {
   return value;
 }
 
+// Where Google sign-in should go afterwards, kept in this tab during the
+// full-page trip to Google (GoogleSignInButton → GoogleCallbackPage)
+export const GOOGLE_NEXT_KEY = "nostosa:googleNext";
+
 // The login address for a page that needs an account, remembering that page
 export function loginFor({ pathname, search, hash }) {
   const here = `${pathname}${search}${hash}`;

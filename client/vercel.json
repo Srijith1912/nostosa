@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/auth/google/redirect", "destination": "https://wanderwise-ai-backend.onrender.com/api/auth/google/redirect" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

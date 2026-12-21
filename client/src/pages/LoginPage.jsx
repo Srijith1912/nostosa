@@ -51,7 +51,7 @@ export default function LoginPage() {
         {isLoading && <SlowNotice className="text-center" />}
       </form>
 
-      <GoogleSignInButton nextPath={next} onError={setLocalError} />
+      <GoogleSignInButton nextPath={next} />
 
       <p className="mt-6 text-center text-sm text-text-2">
         New to Nostosa?{" "}

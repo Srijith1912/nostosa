@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/useAuth';
+import { GOOGLE_NEXT_KEY } from '../utils/nextPath';
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
@@ -14,31 +13,34 @@ const subscribeTheme = (onChange) => {
 };
 const readTheme = () => (document.documentElement.classList.contains('light') ? 'light' : 'dark');
 
-// Google Identity Services is set up once per page load; each mounted button
-// routes the sign-in result to its own handler through this.
+// Google Identity Services is set up once per page load.
 let initialized = false;
-let activeHandler = null;
 
-// "Continue with Google" via Google Identity Services. Google draws the button
-// in a frame and only allows its own looks, so it follows our theme with the
-// closest official one: the dark button in Night, the white outline in
-// Daybreak. Renders nothing until VITE_GOOGLE_CLIENT_ID is configured.
-export default function GoogleSignInButton({ nextPath = '/', onError }) {
+// "Continue with Google" via Google Identity Services, as a full-page sign-in
+// (ux_mode "redirect"): no popup, so an ad blocker can't stop it. Google posts
+// the result to /api/auth/google/redirect on this site (client/vercel.json
+// passes it to the server), and the server sends the browser to /auth/google
+// with a one-time code (GoogleCallbackPage). Where to go next is kept in this
+// tab meanwhile. That address must be listed under "Authorized redirect URIs"
+// for the OAuth client in Google Cloud, for the live site and localhost:5173.
+//
+// Google draws the button in a frame and only allows its own looks, so it
+// follows our theme with the closest official one: the dark button in Night,
+// the white outline in Daybreak. Renders nothing until VITE_GOOGLE_CLIENT_ID
+// is configured.
+export default function GoogleSignInButton({ nextPath = '/' }) {
   const divRef = useRef(null);
-  const { loginWithGoogle } = useAuth();
-  const navigate = useNavigate();
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => 'dark');
   const [ready, setReady] = useState(() => Boolean(window.google?.accounts?.id));
-  const handlerRef = useRef(null);
 
-  // The latest props for the sign-in callback, without redrawing the button
+  // Remember where to go after Google sends the browser back
   useEffect(() => {
-    handlerRef.current = async (response) => {
-      const result = await loginWithGoogle(response.credential);
-      if (result.success) navigate(nextPath);
-      else onError?.(result.error || 'Google sign-in failed');
-    };
-  });
+    try {
+      sessionStorage.setItem(GOOGLE_NEXT_KEY, nextPath);
+    } catch {
+      // storage off: the callback goes home instead
+    }
+  }, [nextPath]);
 
   // Load Google's script once
   useEffect(() => {
@@ -61,9 +63,12 @@ export default function GoogleSignInButton({ nextPath = '/', onError }) {
   useEffect(() => {
     const gsi = window.google?.accounts?.id;
     if (!CLIENT_ID || !ready || !gsi || !divRef.current) return undefined;
-    activeHandler = (response) => handlerRef.current?.(response);
     if (!initialized) {
-      gsi.initialize({ client_id: CLIENT_ID, callback: (response) => activeHandler?.(response) });
+      gsi.initialize({
+        client_id: CLIENT_ID,
+        ux_mode: 'redirect',
+        login_uri: `${window.location.origin}/api/auth/google/redirect`,
+      });
       initialized = true;
     }
     divRef.current.replaceChildren();
