@@ -18,37 +18,49 @@ Live: https://nostosa.vercel.app · API: https://wanderwise-ai-backend.onrender.
 cd server && npm install && npm run dev      # http://localhost:5000 (nodemon)
 cd client && npm install && npm run dev      # http://localhost:5173, proxies /api → :5000
 cd client && npm run lint && npm run build   # run both before calling client work done
+cd server && node scripts/checkPlaces.js     # place-matching accuracy check (live Wikipedia/OSM, ~2 min); exits 1 on a wrong match
 ```
 
-Environment variables are documented in `client/.env.example` and `server/.env.example`. Optional integrations hide their UI when unset: Cloudinary, Google OAuth and Pexels. Weather (Open-Meteo) needs no key. Without `VITE_MAPBOX_TOKEN` the map shows a message and the destination dropdown falls back to the server's Open-Meteo search. Never commit `.env` files or keys, and never log secrets (an old `console.log` once printed the Mongo URI).
+Environment variables are documented in `client/.env.example` and `server/.env.example`. Optional integrations hide their UI when unset: Cloudinary, Google OAuth and Pexels. Without `RESEND_API_KEY` the Forgot password page says reset by email isn't switched on (for local testing, `EMAIL_LOG_LINKS=true` prints the email to the server console instead). Weather (Open-Meteo) needs no key. Without `VITE_MAPBOX_TOKEN` the map shows a message and the destination dropdown falls back to the server's Open-Meteo search. Never commit `.env` files or keys, and never log secrets (an old `console.log` once printed the Mongo URI).
 
 ## Layout
 
 ```
 client/src/
   pages/        ExplorePage (public landing at /), TripPlannerPage, TripDetailPage, SavedTripsPage,
-                FeedPage, UserProfilePage, SettingsPage, Login/Signup, Contact, Privacy
-  components/   ui/ (the design kit), itinerary/, feed/ (composer, post popup, carousel, side columns),
+                FeedPage, UserProfilePage, SettingsPage, Login/Signup, ForgotPassword/ResetPassword,
+                GoogleCallbackPage, Contact, Privacy
+  components/   ui/ (the design kit), itinerary/ (DayCard, PlaceInfo, usePlaceInfo, useDayRoutes),
+                settings/ (DeleteAccountDialog), feed/ (composer, post popup, carousel, side columns),
                 profile/ (globe, intro, stamps, tiles, dialogs), trips/ (My trips: next up, cards, menu, year strip),
                 Navbar, Layout, PostCard, MapView, PlannerChat, ItineraryEditor, PackingList,
                 WeatherStrip, DestinationInput, SmartImage, Avatar, GoogleSignInButton,
-                AuthLayout (Login/Signup: dusk panel, PasswordInput, FormError)
+                AuthLayout (Login/Signup/reset: dusk panel, PasswordInput, PasswordRules, FormError)
   services/     one Axios module per API area (auth, trip, post, user, explore, geo, weather)
   contexts/     AuthContext (the provider) and useAuth.js (the hook; import it from here)
   utils/        copy.js (rotating headlines + HERO_PHOTOS), photo.js / wikiPhoto.js, passwordRules.js,
-                cloudinary.js, geocode.js
+                cloudinary.js, geocode.js, places.js (place info helpers), routes.js (walking routes)
   index.css     theme variables (R G B triplets) + component classes; tailwind.config.js maps them
 server/
   server.js     Express app, CORS allowlist, mounts /api/* routes
-  routes/ controllers/ models/ (User, Trip, Post, TrendingCache, GeoCache) middleware/authMiddleware.js
+  routes/ controllers/ models/ (User, Trip, Post, TrendingCache, GeoCache, PlaceInfo) middleware/authMiddleware.js
+  utils/        geo.js (Nominatim queue, name matching, caches), placeInfo.js (the place check),
+                placeHours.js (opening hours per date), email.js (Resend), posts.js, trips.js
+  scripts/      checkPlaces.js (accuracy check for place matching)
   data/destinations.js   20 curated Explore destinations (static, has vibe/budget/continent)
 ```
 
-Routes: `/` Explore (public), `/login`, `/signup`, `/contact`, `/privacy`, `/t/:shareId` (a trip shared by link, read-only) (public); `/planner`, `/feed`, `/profile/:userId`, `/settings`, `/trips`, `/trips/:id` (protected). `/explore` redirects to `/`, `/dashboard` redirects to your own profile.
+Routes: `/` Explore (public), `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/google`, `/contact`, `/privacy`, `/t/:shareId` (a trip shared by link, read-only) (public); `/planner`, `/feed`, `/profile/:userId`, `/settings`, `/trips`, `/trips/:id` (protected). `/explore` redirects to `/`, `/dashboard` redirects to your own profile.
 
 ## Conventions and gotchas
 
-- **Auth:** use the `useAuth()` hook. The user id is `user.id`, not `user._id`. Protected routes wait for `isLoadingAuth`, which prevents a redirect flicker on refresh. Login and signup honour `?next=`.
+- **Auth:** use the `useAuth()` hook. The user id is `user.id`, not `user._id`. Protected routes wait for `isLoadingAuth`, which prevents a redirect flicker on refresh. Login and signup honour `?next=`. `logout()` runs as a transition so "log out, then navigate" lands where you sent it, not on the protected page's login redirect.
+- **Login tokens** are checked against the database on every protected call (`authMiddleware`): a deleted account's tokens stop working, and so does any token issued before `User.sessionsFrom` (a password reset sets it, logging out every device). A database error answers 503, never 401, so nobody gets logged out by a hiccup.
+- **Google sign-in** is full-page (`ux_mode: "redirect"`), not a popup. Google posts to `/api/auth/google/redirect` on the site; `client/vercel.json` passes that path to Render so Google's `g_csrf_token` cookie arrives. The server checks the cookie, then sends the browser to `/auth/google?code=…`, and the app swaps the one-time code (2 minutes) at `/api/auth/google/exchange`. Both addresses (`https://nostosa.vercel.app/api/auth/google/redirect`, `http://localhost:5173/api/auth/google/redirect`) must be **Authorized redirect URIs** for the OAuth client in Google Cloud.
+- **Password reset:** `/api/auth/password/forgot` answers the same whether or not the email has an account, and sends after answering. The link is `/reset-password#token=…` (a fragment, so it's never in a server log), works once for 30 minutes, and only its SHA-256 hash is stored. There's one email a minute per account and 30 an hour overall. Resend's test sender only delivers to the Resend account's own address, so emailing other people needs a verified domain (`EMAIL_FROM`).
+- **Your data:** `GET /api/auth/me/export` (JSON download) and `DELETE /api/auth/me`. Deleting needs the password, or the account's email for a Google-only account. It removes trips and posts, and also the person's likes, comments, follows and others' saves of their posts. Uploaded photo files stay on Cloudinary (the Privacy page says so).
+- **Place info** (roadmap 3): `server/utils/placeInfo.js` matches a stop by Wikipedia → Wikidata QID → Nominatim with `extratags`. The OSM result's `wikidata` tag must equal the article's QID ("verified"); otherwise a name match within 0.5 km counts as "partial". A Wikidata "permanently closed" (P5817/P3999) rejects a match; P576 doesn't (Hagia Sophia has it). Hours come from OSM `opening_hours`, evaluated per planned date with the `opening_hours` package; anything it can't read shows "Hours not confirmed". Results are cached in `PlaceInfo` (30 days, misses 7). The endpoint waits up to 6 s and answers `incomplete`; the client polls. Overpass isn't used (the main server refuses, mirrors are stale). Run `scripts/checkPlaces.js` after changing the matching.
+- **Walking routes** (`utils/routes.js`): Mapbox walking directions from the browser, cached in `nostosa:walk:…`. The token only works from the live site and localhost:5173; elsewhere it falls back to a straight-line estimate (×1.3, 1.3 m/s), shown with "about" and a dashed line.
 - **Sleeping server:** the free Render server takes up to a minute to wake. `services/serverStatus.js` pings it when the site or a login page opens, holds the 90s limit for auth calls, and words the errors (`errorText`); `SlowNotice` explains the wait after 4s. Only a 401/403/404 clears a saved login, never a network failure. While the server is down, Render answers without CORS headers, so the console shows CORS errors that aren't CORS bugs.
 - **Ids:** compare Mongo ObjectIds with `.toString()`. In Express, put specific routes (`/saved/me`, `/me/feed`) **before** `/:id` routes.
 - **AI calls:** use `response_format: json_object` with a strict JSON shape in the prompt. Generation temperature is 0.45 and refine is 0.4. The generate prompt must return exactly N day objects, plus a `place` for each mappable activity (`""` when the activity isn't a real spot), an `imageQuery`, and a `packingList`. Refine returns `{ reply, updatedItinerary?, quickReplies[] }`. The per-activity cost estimates were removed on purpose; don't bring them back.
