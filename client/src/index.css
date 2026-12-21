@@ -260,8 +260,17 @@
     animation: heart-burst 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
+  /* The Undo time running out on a My trips message */
+  @keyframes toast-countdown {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
+  }
+  .toast-countdown {
+    animation: toast-countdown linear both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .rise-in, .heart-burst { animation: none; }
+    .rise-in, .heart-burst, .toast-countdown { animation: none; }
   }
 
   /* Always-visible thin scrollbar for chat panels and other tall scroll areas */

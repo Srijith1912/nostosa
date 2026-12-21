@@ -15,6 +15,7 @@ import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
 import ShareCard from "../components/itinerary/ShareCard";
 import TravelTips from "../components/itinerary/TravelTips";
 import TripNotes from "../components/itinerary/TripNotes";
+import TripBasics from "../components/itinerary/TripBasics";
 import { Button, Tabs } from "../components/ui";
 import { formatTripDates, tripChips } from "../utils/tripOptions";
 
@@ -53,6 +54,7 @@ export default function TripDetailPage() {
   // Itinerary editing
   const [editMode, setEditMode] = useState(false);
   const [draft, setDraft] = useState(null);
+  const [draftStart, setDraftStart] = useState(""); // the first day while editing, "" for none
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
@@ -77,6 +79,7 @@ export default function TripDetailPage() {
         if (openEditor.current) {
           openEditor.current = false;
           setDraft(clone(t.generatedItinerary || { summary: "", days: [], tips: [] }));
+          setDraftStart(t.startDate ? String(t.startDate).slice(0, 10) : "");
           setEditMode(true);
         }
       })
@@ -169,6 +172,7 @@ export default function TripDetailPage() {
 
   const startEdit = () => {
     setDraft(clone(itinerary || { summary: "", days: [], tips: [] }));
+    setDraftStart(trip.startDate ? String(trip.startDate).slice(0, 10) : "");
     setEditMode(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -181,11 +185,13 @@ export default function TripDetailPage() {
   const saveEdit = async () => {
     setSaving(true);
     try {
-      const updated = await updateTrip(id, { title: trip.title, generatedItinerary: draft });
+      const changes = { title: trip.title, generatedItinerary: draft };
+      if (draftStart !== (trip.startDate ? String(trip.startDate).slice(0, 10) : "")) changes.startDate = draftStart;
+      const updated = await updateTrip(id, changes);
       setTrip(updated.trip || updated);
       setEditMode(false);
       setDraft(null);
-      flash("Itinerary saved.");
+      flash("Trip saved.");
     } catch {
       flash("Couldn't save the itinerary. Try again.");
     } finally {
@@ -350,10 +356,25 @@ export default function TripDetailPage() {
                   Editing itinerary
                 </h2>
                 <p className="mt-1 mb-5 text-sm text-text-2 max-w-[62ch]">
-                  Change anything below, reorder with the arrows, or ask the AI to reshape it. Nothing is saved until you
+                  Change the dates, the length or anything in the plan, reorder with the arrows, or ask the AI to reshape it. Nothing is saved until you
                   press Save changes.
                 </p>
-                <ItineraryEditor itinerary={draft} onChange={setDraft} />
+                <div className="space-y-6">
+                  <TripBasics
+                    start={draftStart}
+                    onStart={setDraftStart}
+                    days={draft?.days?.length || 0}
+                    lastDay={draft?.days?.[draft.days.length - 1]}
+                    onDays={(n) =>
+                      setDraft((d) => {
+                        const list = [...(d?.days || [])].slice(0, n);
+                        while (list.length < n) list.push({ day: list.length + 1, theme: "New day", activities: [] });
+                        return { ...d, days: list.map((day, i) => ({ ...day, day: i + 1 })) };
+                      })
+                    }
+                  />
+                  <ItineraryEditor itinerary={draft} onChange={setDraft} />
+                </div>
               </section>
             ) : (
               <div>

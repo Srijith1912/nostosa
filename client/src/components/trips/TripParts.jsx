@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { CalendarPlus, Eye, ImagePlus, Plus, Repeat, X } from "lucide-react";
+import { AlertCircle, CalendarPlus, CheckCircle2, Eye, ImagePlus, Plus, Repeat, RotateCcw, Trash2, X } from "lucide-react";
 import SmartImage from "../SmartImage";
-import { Button, Chip, DuskScene } from "../ui";
+import { Button, Chip, DuskScene, labelClasses } from "../ui";
 import { budgetLabel, formatTripDates, travellersLabel } from "../../utils/tripOptions";
 import TripMenu from "./TripMenu";
-import { countdown, dayOfTrip, phaseOf, plural, whoColor } from "./tripData";
+import { UNDO_MS, countdown, dayOfTrip, phaseOf, plural, whoColor } from "./tripData";
 
 // The pieces of My trips. onAction(kind, trip) is handled by the page.
 
@@ -136,24 +136,46 @@ export function EmptyTrips() {
 }
 
 // A short message at the bottom of the screen, with an optional Undo
+// Restarts the Undo countdown bar for each new message
+const runs = new WeakMap();
+let lastRun = 0;
+const runOf = (toast) => {
+  if (!runs.has(toast)) runs.set(toast, ++lastRun);
+  return runs.get(toast);
+};
+
+// A message at the bottom of the screen. { text, undo?, error? }: with undo it
+// stays 6s with an Undo button and a bar running down; otherwise 4s.
 export function Toast({ toast, onClose }) {
   useEffect(() => {
     if (!toast) return undefined;
-    const id = setTimeout(onClose, toast.undo ? 6000 : 4000);
+    const id = setTimeout(onClose, toast.undo ? UNDO_MS : 4000);
     return () => clearTimeout(id);
   }, [toast, onClose]);
   if (!toast) return null;
+  const Icon = toast.undo ? Trash2 : toast.error ? AlertCircle : CheckCircle2;
+  const look = toast.undo || toast.error ? labelClasses("coral").tint : labelClasses("teal").tint;
   return (
-    <div role="status" className="fixed inset-x-3 bottom-4 z-50 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-[#F4EFE6] py-1.5 pl-4 pr-1.5 text-sm font-semibold text-[#1A1F33] shadow-float">
-      <span className="flex-1 py-2">{toast.text}</span>
-      {toast.undo && (
-        <button type="button" onClick={toast.undo} className="min-h-[44px] rounded-full px-3 font-bold underline underline-offset-4 hover:bg-[#1A1F33]/10">
-          Undo
+    <div role="status" className="fixed inset-x-3 bottom-4 z-50 mx-auto max-w-md overflow-hidden rounded-2xl border border-line bg-raised text-text shadow-float sm:bottom-6">
+      <div className="flex items-center gap-3 py-2 pl-3 pr-1.5">
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${look}`}>
+          <Icon size={18} aria-hidden="true" />
+        </span>
+        <p className="min-w-0 flex-1 break-words py-1.5 text-sm font-semibold">{toast.text}</p>
+        {toast.undo && (
+          <Button icon={RotateCcw} onClick={toast.undo} className="shrink-0 !px-4">
+            Undo
+          </Button>
+        )}
+        <button type="button" aria-label="Close message" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-2 hover:bg-bg/40 hover:text-text">
+          <X size={18} aria-hidden="true" />
         </button>
+      </div>
+      {toast.undo && (
+        <div aria-hidden="true" className="h-1 bg-line motion-reduce:hidden">
+          <div key={runOf(toast)} className="toast-countdown h-full origin-left bg-accent" style={{ animationDuration: `${UNDO_MS}ms` }} />
+        </div>
       )}
-      <button type="button" aria-label="Close message" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#1A1F33]/10">
-        <X size={16} aria-hidden="true" />
-      </button>
     </div>
   );
 }

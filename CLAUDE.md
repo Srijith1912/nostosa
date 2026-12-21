@@ -66,6 +66,8 @@ Routes: `/` Explore (public), `/login`, `/signup`, `/contact`, `/privacy`, `/t/:
 - **Popups** use `Dialog` / `ConfirmDialog` from `components/ui` (focus, Escape and scroll lock are handled), not `window.confirm`.
 - **Likes and follows** are optimistic UI. Archived posts are visible only to their owner.
 - **Theming:** colours come from CSS variables through Tailwind keys, so one class on `<html>` re-themes everything. Photo heroes need explicit white headings (a base `h1–h4` colour rule once overrode `text-white`). Tailwind also generates `group-hover:` variants for custom `@layer` rules; watch for dark-on-dark bugs.
+- **Grids on phones:** give a grid `grid-cols-1` below its first breakpoint. Without it the one column sizes itself to its content, and a `truncate`d title (no wrapping) stretches it past the screen.
+- **Trip dates and length** are edited together with the plan (`TripBasics` above `ItineraryEditor` on Trip detail). The server sets `duration` from the number of days and works out `endDate` after both have changed.
 - **localStorage keys** use the `nostosa:` prefix.
 - **Vocabulary:** followers are "Voyagers" and following is "Voyagers you follow". Itineraries are "trips".
 - **Accessibility:** use real buttons, links and labels, `aria-label` on icon-only buttons, touch targets of at least 44px, and 4.5:1 text contrast.

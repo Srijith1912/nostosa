@@ -263,7 +263,7 @@ function Profile({ userId }) {
         <p role="status" className="mb-4 text-sm text-coral-soft empty:hidden light:text-coral-deep">
           {notice}
         </p>
-        <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {tripList.map((t) => (
             <TripTile key={t._id} trip={t} own={own} onToggle={toggleTrip} />
           ))}

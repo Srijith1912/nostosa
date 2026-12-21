@@ -373,7 +373,6 @@ const updateTrip = async (req, res) => {
         return res.status(400).json({ message: "That date isn't valid" });
       }
       trip.startDate = start;
-      trip.endDate = start ? new Date(start.getTime() + ((trip.duration || 1) - 1) * 86400000) : null;
     }
     if (req.body.generatedItinerary !== undefined) {
       trip.generatedItinerary = req.body.generatedItinerary;
@@ -382,6 +381,10 @@ const updateTrip = async (req, res) => {
       if (Array.isArray(days) && days.length > 0) {
         trip.duration = days.length;
       }
+    }
+    // The last day follows the first day and the (possibly new) length
+    if (req.body.startDate !== undefined || req.body.generatedItinerary !== undefined) {
+      trip.endDate = trip.startDate ? new Date(trip.startDate.getTime() + ((trip.duration || 1) - 1) * 86400000) : null;
     }
 
     const updatedTrip = await trip.save();

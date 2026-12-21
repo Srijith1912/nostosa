@@ -7,7 +7,7 @@ import PickDatesDialog from "../components/trips/PickDatesDialog";
 import { EmptyTrips, PlanTile, Toast, TripCard, TripRow } from "../components/trips/TripParts";
 import YearStrip from "../components/trips/YearStrip";
 import {
-  SORTS, TABS, comingUp, inTab, matches, packingOf, phaseOf, plural, sortTrips, statsOf,
+  SORTS, TABS, comingUp, inTab, matches, packingOf, phaseOf, plural, sortTrips, statsOf, UNDO_MS,
 } from "../components/trips/tripData";
 import { Button, ConfirmDialog, Input, Segmented, Select, Tabs } from "../components/ui";
 import {
@@ -15,7 +15,6 @@ import {
 } from "../services/tripService";
 
 const WIDE = "mx-auto w-full max-w-page px-5 sm:px-8";
-const UNDO_MS = 6000;
 const VIEWS = [
   { value: "grid", label: "Grid" },
   { value: "year", label: "Year" },
@@ -25,7 +24,7 @@ function Loading() {
   return (
     <div role="status" aria-label="Loading your trips" className="animate-pulse motion-reduce:animate-none">
       <div className="h-[360px] rounded-[28px] bg-raised" />
-      <div className="mt-10 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-10 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => <div key={i} className="aspect-[16/10] rounded-[22px] bg-raised" />)}
       </div>
     </div>
@@ -141,7 +140,7 @@ export default function SavedTripsPage() {
         setTrips((ts) => ts.filter((t) => t._id !== id));
       } catch {
         unhide(id);
-        setToast({ text: `Couldn't delete "${trip.title}". It's back.` });
+        setToast({ text: `Couldn't delete "${trip.title}". It's back.`, error: true });
       }
     }, UNDO_MS);
     waiting.current.set(id, timer);
@@ -164,7 +163,7 @@ export default function SavedTripsPage() {
         patch(trip._id, { shareId });
       }
     } catch {
-      setToast({ text: "Couldn't make a share link. Try again." });
+      setToast({ text: "Couldn't make a share link. Try again.", error: true });
       return;
     }
     const url = `${window.location.origin}/t/${shareId}`;
@@ -190,7 +189,7 @@ export default function SavedTripsPage() {
         setTrips((ts) => [copy.trip || copy, ...ts]);
         setToast({ text: `Copied, without dates. It's under Someday.` });
       } catch {
-        setToast({ text: "Couldn't copy the trip. Try again." });
+        setToast({ text: "Couldn't copy the trip. Try again.", error: true });
       }
     } else if (kind === "profile") {
       const show = !trip.showOnProfile;
@@ -199,7 +198,7 @@ export default function SavedTripsPage() {
         const later = show && ["now", "ahead"].includes(phaseOf(trip));
         setToast({ text: !show ? "Taken off your profile" : later ? "On your profile once it's over" : "On your profile now" });
       } catch {
-        setToast({ text: "Couldn't change that. Try again." });
+        setToast({ text: "Couldn't change that. Try again.", error: true });
       }
     }
   };
@@ -255,7 +254,7 @@ export default function SavedTripsPage() {
               {list.map((t) => <TripRow key={t._id} trip={t} onAction={onAction} />)}
             </ul>
           ) : (
-            <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {list.map((t) => <TripCard key={t._id} trip={t} packing={packing.get(t._id)} onAction={onAction} />)}
               {!q && tab !== "past" && <PlanTile />}
             </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { CONTROL } from "./controlStyles";
 
@@ -44,6 +44,21 @@ const WEEK_START = (() => {
 
 const POPOVER_WIDTH = 336; // 7 × 44px days + padding
 const EDGE = 16;
+const GAP = 6;
+
+// Where the calendar goes: under the field, or above it when there's more room
+// there, nudged in from the screen's edges. It floats (position: fixed), so it
+// never stretches a popup or a card it sits in.
+const placeBy = (field, height) => {
+  const r = field.getBoundingClientRect();
+  const width = Math.min(POPOVER_WIDTH, window.innerWidth - EDGE * 2);
+  const left = Math.min(Math.max(r.left, EDGE), window.innerWidth - EDGE - width);
+  const below = window.innerHeight - r.bottom - GAP - EDGE;
+  const above = r.top - GAP - EDGE;
+  const up = below < height && above > below;
+  const top = up ? r.top - GAP - height : r.bottom + GAP;
+  return { left, width, top: Math.max(EDGE, Math.min(top, window.innerHeight - EDGE - height)) };
+};
 
 export default function DatePicker({
   id,
@@ -56,7 +71,8 @@ export default function DatePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [focusDate, setFocusDate] = useState(value || toISO(new Date()));
-  const [offset, setOffset] = useState(0); // px from the field's left edge
+  const [spot, setSpot] = useState(null); // { left, top, width } on screen
+  const popRef = useRef(null);
   const wrapRef = useRef(null);
   const buttonRef = useRef(null);
   const gridRef = useRef(null);
@@ -83,14 +99,24 @@ export default function DatePicker({
     };
   }, [open]);
 
+  // Place it once it's drawn (its height decides above or below), and follow
+  // the field when the page or a popup scrolls or the window resizes
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => buttonRef.current && setSpot(placeBy(buttonRef.current, popRef.current?.offsetHeight || 420));
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, focusDate]);
+
   const openPicker = () => {
     const start = value || (min && min > today ? min : today);
     setFocusDate(start);
-    // Keep the calendar on screen: under the field, nudged in from the edges
-    const rect = buttonRef.current.getBoundingClientRect();
-    const width = Math.min(POPOVER_WIDTH, window.innerWidth - EDGE * 2);
-    const left = Math.min(Math.max(rect.left, EDGE), window.innerWidth - EDGE - width);
-    setOffset(left - rect.left);
+    setSpot(null);
     setOpen(true);
   };
 
@@ -187,8 +213,9 @@ export default function DatePicker({
         <div
           role="dialog"
           aria-label={dialogLabel}
-          style={{ left: offset, width: `min(${POPOVER_WIDTH}px, calc(100vw - ${EDGE * 2}px))` }}
-          className="absolute z-50 top-full mt-1.5 rounded-card bg-surface border border-line shadow-float p-3"
+          ref={popRef}
+          style={spot ? { left: spot.left, top: spot.top, width: spot.width } : { left: 0, top: 0, width: POPOVER_WIDTH, visibility: "hidden" }}
+          className="fixed z-[70] rounded-card bg-surface border border-line shadow-float p-3"
           onBlur={(e) => {
             // Tabbing out of the calendar closes it
             if (e.relatedTarget && !wrapRef.current?.contains(e.relatedTarget)) setOpen(false);

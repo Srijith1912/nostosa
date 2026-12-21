@@ -43,6 +43,9 @@ export const countdown = (trip) => {
 };
 // The weather service forecasts about 16 days ahead
 export const FORECAST_DAYS = 16;
+
+// How long a deleted trip waits, with an Undo, before it really goes
+export const UNDO_MS = 6000;
 export const forecastFrom = (trip) => localDay(trip.startDate, -FORECAST_DAYS);
 
 export const TABS = [
