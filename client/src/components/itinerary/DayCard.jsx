@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Car, ChevronDown, ChevronRight, Footprints } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Chip, colorForDay } from "../ui";
 import { PlaceLine } from "./PlaceInfo";
 import { dayLabel, placeLabel, stopDay } from "../../utils/places";
+import { dayWalkText, legText } from "../../utils/routes";
 
 // DayCard (docs/DESIGN_SYSTEM.md §4): coloured day pill + theme, then activity
 // rows: time · 72×56 photo · title and a short description. On phones the
@@ -13,12 +14,21 @@ import { dayLabel, placeLabel, stopDay } from "../../utils/places";
 // Place info (optional, saved trips): places = { [place]: info } from
 // usePlaceInfo, startDate for the day's date, and onOpenPlace(stop) to open
 // the place card. A stop with info gets one quiet line and opens the card.
-export default function DayCard({ day, index, destination, defaultExpanded = true, places, startDate, onOpenPlace }) {
+// route (optional): this day's walking route from useDayRoutes, for the walk
+// between stops that follow each other and the day's total.
+export default function DayCard({ day, index, destination, defaultExpanded = true, places, startDate, onOpenPlace, route }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const bodyId = useId();
   const color = colorForDay(index);
   const count = day.activities?.length || 0;
   const iso = stopDay(startDate, index);
+  // The walk after an activity, when the next activity is the next stop
+  const legAfter = {};
+  route?.stops.forEach((stop, k) => {
+    const next = route.stops[k + 1];
+    if (next && next.index === stop.index + 1 && route.legs[k]) legAfter[stop.index] = route.legs[k];
+  });
+  const walk = dayWalkText(route);
 
   return (
     <article className="rounded-card bg-surface border border-line-soft overflow-hidden">
@@ -36,9 +46,9 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
           <span role="heading" aria-level={3} className="block font-display text-lg sm:text-xl font-semibold leading-tight text-text">
             {day.theme}
           </span>
-          {(iso || !expanded) && (
+          {(iso || !expanded || walk) && (
             <span className="block mt-0.5 text-[13px] text-text-muted">
-              {[iso && dayLabel(iso), !expanded && `${count} ${count === 1 ? "stop" : "stops"}`].filter(Boolean).join(" · ")}
+              {[iso && dayLabel(iso), !expanded && `${count} ${count === 1 ? "stop" : "stops"}`, walk].filter(Boolean).join(" · ")}
             </span>
           )}
         </span>
@@ -89,11 +99,26 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
                 ) : (
                   <div className={grid}>{body}</div>
                 )}
+                {legAfter[i] && <Leg leg={legAfter[i]} estimated={route.estimated} />}
               </li>
             );
           })}
         </ol>
       )}
     </article>
+  );
+}
+
+// The walk to the next stop, between two rows
+function Leg({ leg, estimated }) {
+  const Icon = leg.duration > 45 * 60 ? Car : Footprints;
+  return (
+    <p className="grid grid-cols-[56px_minmax(0,1fr)] sm:grid-cols-[76px_minmax(0,1fr)] gap-3 -mt-1.5 pb-2.5 text-[12px] text-text-muted">
+      <span aria-hidden="true" className="justify-self-center w-px h-4 bg-line" />
+      <span className="inline-flex items-center gap-1.5">
+        <Icon size={13} aria-hidden="true" className="shrink-0" />
+        {legText(leg, estimated)}
+      </span>
+    </p>
   );
 }

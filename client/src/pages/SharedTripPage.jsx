@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, Compass, Loader2, MapPin, Sparkles } from "lucide-react";
 import { getSharedTrip } from "../services/tripService";
@@ -13,7 +13,8 @@ import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
 import TravelTips from "../components/itinerary/TravelTips";
 import { PlaceSheet } from "../components/itinerary/PlaceInfo";
 import usePlaceInfo from "../components/itinerary/usePlaceInfo";
-import { placeLabel } from "../utils/places";
+import useDayRoutes from "../components/itinerary/useDayRoutes";
+import { mergePins, placeLabel } from "../utils/places";
 import { Avatar, Button, Tabs } from "../components/ui";
 import { formatTripDates, tripChips } from "../utils/tripOptions";
 
@@ -40,6 +41,9 @@ export default function SharedTripPage() {
   const [openStop, setOpenStop] = useState(null);
   const [mapFocus, setMapFocus] = useState(null);
   const mapBox = useRef(null);
+  const [pins, setPins] = useState(null);
+  const routePins = useMemo(() => pins && mergePins(pins, places), [pins, places]);
+  const routes = useDayRoutes(trip?.generatedItinerary?.days, routePins);
   const showOnMap = (stop) => {
     setOpenStop(null);
     setMapFocus({ label: placeLabel(stop.activity), lat: stop.info.lat, lng: stop.info.lng, n: Date.now() });
@@ -132,6 +136,7 @@ export default function SharedTripPage() {
                         places={places}
                         startDate={trip.startDate}
                         onOpenPlace={setOpenStop}
+                        route={routes[i]}
                       />
                     ))}
                   </div>
@@ -161,7 +166,16 @@ export default function SharedTripPage() {
                   <MapPin size={18} aria-hidden="true" className="text-coral" />
                   Map
                 </h2>
-                <MapView destination={trip.destination} itinerary={days} height={300} shareId={shareId} focus={mapFocus} />
+                <MapView
+                  destination={trip.destination}
+                  itinerary={days}
+                  height={300}
+                  shareId={shareId}
+                  focus={mapFocus}
+                  onPins={setPins}
+                  routes={routes}
+                  places={places}
+                />
               </section>
             )}
 

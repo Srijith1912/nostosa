@@ -46,6 +46,18 @@ export function shortAbout(text = "") {
   return two.length <= 240 ? two : first;
 }
 
+// Map pins, with place info's points added: a verified place's point wins
+// (Wikipedia and OpenStreetMap agree on it), then the map's own pin, then a
+// partly checked place's point. pins: { [place]: { lat, lng } | null } or null
+export function mergePins(pins, places) {
+  const out = { ...(pins || {}) };
+  for (const [label, info] of Object.entries(places || {})) {
+    if (!info || !Number.isFinite(info.lat)) continue;
+    if (info.status === "verified" || !out[label]) out[label] = { lat: info.lat, lng: info.lng, name: info.name };
+  }
+  return out;
+}
+
 // "castelodesaojorge.pt" from a website address
 export const siteName = (url) => {
   try {

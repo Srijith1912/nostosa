@@ -18,9 +18,10 @@ import TripNotes from "../components/itinerary/TripNotes";
 import TripBasics from "../components/itinerary/TripBasics";
 import { BeforeYouGo, PlaceSheet } from "../components/itinerary/PlaceInfo";
 import usePlaceInfo from "../components/itinerary/usePlaceInfo";
+import useDayRoutes from "../components/itinerary/useDayRoutes";
 import { Button, Tabs } from "../components/ui";
 import { formatTripDates, tripChips } from "../utils/tripOptions";
-import { closedStops, moveRequest, placeLabel } from "../utils/places";
+import { closedStops, mergePins, moveRequest, placeLabel } from "../utils/places";
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -141,6 +142,10 @@ export default function TripDetailPage() {
   const [chatDraft, setChatDraft] = useState(null);
   const [mapFocus, setMapFocus] = useState(null);
   const mapBox = useRef(null);
+  // Walking routes between each day's stops, from the map's pins
+  const [pins, setPins] = useState(null);
+  const routePins = useMemo(() => pins && mergePins(pins, places), [pins, places]);
+  const routes = useDayRoutes(itinerary?.days, routePins);
 
   // "Ask the AI to move it": the request is typed into the chat, ready to send
   const askAiToMove = (stop) => {
@@ -429,6 +434,7 @@ export default function TripDetailPage() {
                             places={places}
                             startDate={trip.startDate}
                             onOpenPlace={setOpenStop}
+                            route={routes[i]}
                           />
                         ))}
                       </div>
@@ -457,7 +463,15 @@ export default function TripDetailPage() {
                   <MapPin size={18} aria-hidden="true" className="text-coral" />
                   Map
                 </h3>
-                <MapView destination={trip.destination} itinerary={days} height={300} focus={mapFocus} />
+                <MapView
+                  destination={trip.destination}
+                  itinerary={days}
+                  height={300}
+                  focus={mapFocus}
+                  onPins={setPins}
+                  routes={routes}
+                  places={places}
+                />
               </section>
             )}
 

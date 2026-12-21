@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Map, { Marker, Popup } from "react-map-gl";
+import Map, { Layer, Marker, Popup, Source } from "react-map-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { getPins } from "../services/geoService";
 import { getSharedPins } from "../services/tripService";
+import { dayWalkText } from "../utils/routes";
+import { mergePins } from "../utils/places";
 import { Chip, LABEL_HEX, ScrollRow, colorForDay } from "./ui";
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
@@ -48,7 +50,12 @@ function cameraFor(points, center) {
 // (the server reads the places from the trip; visitors aren't signed in).
 // focus: { label, lat, lng, n } shows one place (a place card's "Show on the
 // map"): its pin is selected and the map flies there. A new n asks again.
-export default function MapView({ destination, itinerary, height = 450, shareId, focus }) {
+// onPins(pins): hands the found pins to the page (for walking routes).
+// routes: from useDayRoutes. With a day picked, its pins are numbered in
+// visiting order and its walking route is drawn (dashed when it's a guess).
+// places: place info ({ [place]: info }); its checked points fill in and
+// correct the pins (see mergePins).
+export default function MapView({ destination, itinerary, height = 450, shareId, focus, onPins, routes, places }) {
   const mapRef = useRef(null);
   const [fetched, setFetched] = useState({ key: null }); // { key, data } or { key, error }
   const [activeDay, setActiveDay] = useState(null); // null = all days
@@ -73,6 +80,10 @@ export default function MapView({ destination, itinerary, height = 450, shareId,
   const labelsKey = useMemo(() => [...new Set(visits.map((v) => v.label))].join("\n"), [visits]);
   const requestKey = `${destination}\n${labelsKey}`;
   const loading = fetched.key !== requestKey;
+  const onPinsRef = useRef(onPins);
+  useEffect(() => {
+    onPinsRef.current = onPins;
+  });
 
   // Coordinates come from the server, which checks Wikipedia + OpenStreetMap
   // and caches every place — see server/controllers/geoController.js.
@@ -81,7 +92,11 @@ export default function MapView({ destination, itinerary, height = 450, shareId,
     let cancelled = false;
     const places = labelsKey ? labelsKey.split("\n") : [];
     (shareId ? getSharedPins(shareId) : getPins(destination, places))
-      .then((data) => !cancelled && setFetched({ key: requestKey, data }))
+      .then((data) => {
+        if (cancelled) return;
+        setFetched({ key: requestKey, data });
+        onPinsRef.current?.(data.pins || {});
+      })
       .catch(() => !cancelled && setFetched({ key: requestKey, error: true }));
     return () => {
       cancelled = true;
@@ -89,8 +104,9 @@ export default function MapView({ destination, itinerary, height = 450, shareId,
   }, [destination, labelsKey, requestKey, shareId]);
 
   // One marker per spot; a place visited on two days gets one pin listing both.
+  const allPins = useMemo(() => mergePins(fetched.data?.pins, places), [fetched.data, places]);
   const markers = useMemo(() => {
-    const pins = fetched.data?.pins || {};
+    const pins = allPins;
     const byPoint = new globalThis.Map();
     for (const v of visits) {
       const pin = pins[v.label];
@@ -100,7 +116,7 @@ export default function MapView({ destination, itinerary, height = 450, shareId,
       byPoint.get(key).visits.push(v);
     }
     return [...byPoint.values()];
-  }, [fetched.data, visits]);
+  }, [allPins, visits]);
 
   const pinnedDays = [...new Set(markers.flatMap((m) => m.visits.map((v) => v.day)))].sort((a, b) => a - b);
   // Every day gets a chip, so none silently disappears; a day with no pins has
@@ -111,14 +127,17 @@ export default function MapView({ destination, itinerary, height = 450, shareId,
   const markersFor = (day) => (day ? markers.filter((m) => m.visits.some((v) => v.day === day)) : markers);
   const shown = markersFor(dayFilter);
   const selected = shown.find((m) => m.key === selectedKey) || null;
+  // The picked day's route, and each of its pins' place in the visiting order
+  const route = dayFilter ? routes?.[dayFilter - 1] : null;
+  const order = (label) => (route ? route.stops.findIndex((s) => s.label === label) + 1 : 0);
 
   const placeCount = labelsKey ? labelsKey.split("\n").length : 0;
-  const pinnedCount = labelsKey ? labelsKey.split("\n").filter((l) => fetched.data?.pins?.[l]).length : 0;
+  const pinnedCount = labelsKey ? labelsKey.split("\n").filter((l) => allPins[l]).length : 0;
 
   // Named places with no pin, each once, with the days that visit it
   const missing = [];
   for (const v of visits) {
-    if (fetched.data?.pins?.[v.label]) continue;
+    if (allPins[v.label]) continue;
     const seen = missing.find((m) => m.label === v.label);
     if (seen) {
       if (!seen.days.includes(v.day)) seen.days.push(v.day);
@@ -205,6 +224,21 @@ export default function MapView({ destination, itinerary, height = 450, shareId,
             style={{ width: "100%", height: "100%" }}
             onError={(e) => [401, 403].includes(e.error?.status) && setRefused(true)}
           >
+            {route?.line?.length > 1 && (
+              <Source id="day-route" type="geojson" data={{ type: "Feature", geometry: { type: "LineString", coordinates: route.line } }}>
+                <Layer
+                  id="day-route-line"
+                  type="line"
+                  layout={{ "line-join": "round", "line-cap": "round" }}
+                  paint={{
+                    "line-color": dayColor(dayFilter),
+                    "line-width": 4,
+                    "line-opacity": 0.9,
+                    ...(route.estimated ? { "line-dasharray": [1.5, 1.5] } : {}),
+                  }}
+                />
+              </Source>
+            )}
             {shown.map((marker) => (
               <Marker
                 key={marker.key}
@@ -219,10 +253,19 @@ export default function MapView({ destination, itinerary, height = 450, shareId,
                 {/* Labeled pin: colored dot + place name. The map stays light in
                     dark mode, so the label uses a literal white the theme won't flip. */}
                 <div className="flex items-center gap-1 cursor-pointer group">
-                  <span
-                    className="w-3.5 h-3.5 rounded-full border-2 border-white shadow-md shrink-0"
-                    style={{ backgroundColor: dayColor(dayFilter || marker.visits[0].day) }}
-                  />
+                  {order(marker.label) > 0 ? (
+                    <span
+                      className="w-6 h-6 -ml-[5px] rounded-full border-2 border-white shadow-md shrink-0 flex items-center justify-center text-[11px] font-bold text-[#141009]"
+                      style={{ backgroundColor: dayColor(dayFilter) }}
+                    >
+                      {order(marker.label)}
+                    </span>
+                  ) : (
+                    <span
+                      className="w-3.5 h-3.5 rounded-full border-2 border-white shadow-md shrink-0"
+                      style={{ backgroundColor: dayColor(dayFilter || marker.visits[0].day) }}
+                    />
+                  )}
                   <span className="text-[10px] font-semibold text-gray-800 bg-white/90 group-hover:bg-[#fff] px-1.5 py-0.5 rounded shadow-sm whitespace-nowrap max-w-[150px] truncate transition">
                     {marker.label}
                   </span>
@@ -274,6 +317,12 @@ export default function MapView({ destination, itinerary, height = 450, shareId,
         )}
       </div>
 
+      {route && (
+        <p className="px-4 py-2.5 text-[13px] text-text-muted border-t border-line-soft">
+          Day {dayFilter}: {route.stops.length} places in visiting order · {dayWalkText(route)}
+          {route.estimated ? ", a rough guess." : "."}
+        </p>
+      )}
       {!loading && !fetched.error && placeCount > 0 && pinnedCount < placeCount && (
         <div className="px-4 py-2.5 text-[13px] text-text-muted border-t border-line-soft">
           <p>
