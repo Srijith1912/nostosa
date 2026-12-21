@@ -6,6 +6,8 @@ import { AuthProvider } from './contexts/AuthContext';
 import { useAuth } from './contexts/useAuth';
 import LoginPage from './pages/LoginPage';
 import GoogleCallbackPage from './pages/GoogleCallbackPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import SignupPage from './pages/SignupPage';
 import TripPlannerPage from './pages/TripPlannerPage';
 import SavedTripsPage from './pages/SavedTripsPage';
@@ -64,6 +66,8 @@ function App() {
           {/* Public auth */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/auth/google" element={<GoogleCallbackPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />

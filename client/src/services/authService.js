@@ -42,6 +42,18 @@ export const googleExchange = async (code) => {
   return { token: response.data.token, user: response.data.user };
 };
 
+// Emails a reset link if the address has an account (the answer is the same either way)
+export const forgotPassword = async (email) => {
+  const response = await API.post("/auth/password/forgot", { email });
+  return response.data;
+};
+
+// Sets a new password from a reset link; logs in
+export const resetPassword = async (token, password) => {
+  const response = await API.post("/auth/password/reset", { token, password });
+  return { token: response.data.token, user: response.data.user };
+};
+
 export const getCurrentUser = async (token) => {
   const response = await API.get("/auth/me", {
     headers: { Authorization: `Bearer ${token}` },

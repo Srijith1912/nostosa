@@ -4,6 +4,7 @@ const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const { emailReady, sendEmail } = require("../utils/email");
 
 const generateToken = (userId) => {
   return jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
@@ -213,8 +214,14 @@ const googleCodes = new Map(); // code -> { userId, expires }
 const appUrl = (req) => {
   const known = ["http://localhost:5173", "https://nostosa.vercel.app", process.env.CLIENT_URL].filter(Boolean);
   // Vercel's pass-through says where the person was (x-forwarded-host); the
-  // dev proxy keeps the Host. Anything else goes to the real site.
+  // dev proxy keeps the Host. A call straight from the site has its Origin.
+  // Anything else goes to the real site.
   const hosts = [req.get("x-forwarded-host"), req.get("host")].filter(Boolean);
+  try {
+    if (req.get("origin")) hosts.push(new URL(req.get("origin")).host);
+  } catch {
+    // not an address: ignore it
+  }
   return known.find((u) => hosts.includes(new URL(u).host)) || process.env.CLIENT_URL || "https://nostosa.vercel.app";
 };
 
@@ -335,6 +342,112 @@ exports.changePassword = async (req, res) => {
 };
 
 // CHANGE EMAIL — requires current password
+// FORGOTTEN PASSWORD
+// POST /api/auth/password/forgot { email } emails a link that works once, for
+// 30 minutes. The answer is the same whether or not the email has an account,
+// and the lookup and sending happen after answering, so the timing doesn't
+// tell either. Only a hash of the link's secret is stored. A Google-only
+// account can use this to set a password.
+const RESET_MS = 30 * 60 * 1000;
+const RESEND_GAP_MS = 60 * 1000; // one email a minute per account
+const HOURLY_EMAILS = 30; // all accounts together, to protect the free quota
+const sentTimes = [];
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+
+const resetEmail = (name, link) => {
+  const text = [
+    `Hi ${name},`,
+    "",
+    "Someone (hopefully you) asked to reset the password for your Nostosa account. Choose a new one here:",
+    "",
+    link,
+    "",
+    "The link works once, for 30 minutes. If it wasn't you, ignore this email: your password stays as it is.",
+    "",
+    "Nostosa",
+  ].join("\n");
+  const safeName = String(name).replace(/[<>&"]/g, "");
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#1b2033;max-width:480px">
+<p>Hi ${safeName},</p>
+<p>Someone (hopefully you) asked to reset the password for your Nostosa account.</p>
+<p><a href="${link}" style="display:inline-block;background:#f4a65c;color:#1b2033;padding:12px 20px;border-radius:999px;font-weight:600;text-decoration:none">Choose a new password</a></p>
+<p style="color:#5b6075">The link works once, for 30 minutes. If it wasn't you, ignore this email: your password stays as it is.</p>
+<p>Nostosa</p></div>`;
+  return { subject: "Reset your Nostosa password", text, html };
+};
+
+const sendResetLink = async (email, siteUrl) => {
+  const user = await User.findOne({ email })
+    .collation({ locale: "en", strength: 2 })
+    .select("+resetTokenExpires");
+  if (!user) return;
+  const now = Date.now();
+  if (user.resetTokenExpires && user.resetTokenExpires.getTime() - RESET_MS + RESEND_GAP_MS > now) return;
+  while (sentTimes.length && sentTimes[0] < now - 60 * 60 * 1000) sentTimes.shift();
+  if (sentTimes.length >= HOURLY_EMAILS) {
+    console.error("Password reset: hourly email cap reached");
+    return;
+  }
+  sentTimes.push(now);
+
+  const token = crypto.randomBytes(32).toString("base64url");
+  user.resetTokenHash = hashToken(token);
+  user.resetTokenExpires = new Date(now + RESET_MS);
+  await user.save();
+  // In the #fragment: browsers never send it on, to a server or in a Referer
+  await sendEmail({ to: user.email, ...resetEmail(user.name, `${siteUrl}/reset-password#token=${token}`) });
+};
+
+exports.forgotPassword = async (req, res) => {
+  if (!emailReady()) {
+    return res.status(503).json({
+      success: false,
+      message: "Password reset by email isn't switched on yet. Ask for help from the contact page.",
+    });
+  }
+  const email = String(req.body?.email || "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return res.status(400).json({ success: false, message: "Enter a valid email." });
+  }
+  const siteUrl = appUrl(req);
+  res.status(200).json({
+    success: true,
+    message: "If that email has a Nostosa account, a link to reset the password is on its way. It works for 30 minutes.",
+  });
+  sendResetLink(email, siteUrl).catch((error) => console.error("Password reset email error:", error.message));
+};
+
+// POST /api/auth/password/reset { token, password }: sets the new password,
+// logs out every other device and logs this one in
+exports.resetPassword = async (req, res) => {
+  try {
+    const { token, password } = req.body || {};
+    if (typeof token !== "string" || token.length < 20 || token.length > 100) {
+      return res.status(400).json({ success: false, message: "This reset link isn't complete. Open it from the email again." });
+    }
+    const issues = validatePassword(typeof password === "string" ? password : "");
+    if (issues.length > 0) {
+      return res.status(400).json({ success: false, message: `The new password must contain ${issues.join(", ")}.` });
+    }
+    const hashed = await bcrypt.hash(password, await bcrypt.genSalt(10));
+    // Whole seconds, as login tokens count time, so the new one still counts
+    const sessionsFrom = new Date(Math.floor(Date.now() / 1000) * 1000);
+    // One step, so the link can't be used twice at once
+    const user = await User.findOneAndUpdate(
+      { resetTokenHash: hashToken(token), resetTokenExpires: { $gt: new Date() } },
+      { $set: { password: hashed, resetTokenHash: null, resetTokenExpires: null, sessionsFrom } },
+      { new: true },
+    );
+    if (!user) {
+      return res.status(400).json({ success: false, message: "This reset link has expired or was already used. Ask for a new one." });
+    }
+    return res.status(200).json({ success: true, token: generateToken(user._id), user: userResponse(user) });
+  } catch (error) {
+    console.error("Reset password error:", error);
+    return res.status(500).json({ success: false, message: "Couldn't reset the password. Try again." });
+  }
+};
+
 exports.changeEmail = async (req, res) => {
   try {
     const { currentPassword, newEmail } = req.body;

@@ -12,6 +12,8 @@ router.post("/google", authController.googleAuth);
 // Google's full-page sign-in posts a form here; the app then swaps the code
 router.post("/google/redirect", express.urlencoded({ extended: false, limit: "10kb" }), authController.googleRedirect);
 router.post("/google/exchange", authController.googleExchange);
+router.post("/password/forgot", authController.forgotPassword);
+router.post("/password/reset", authController.resetPassword);
 
 router.get("/me", authMiddleware, authController.getCurrentUser);
 router.get("/me/export", authMiddleware, accountController.exportMyData);

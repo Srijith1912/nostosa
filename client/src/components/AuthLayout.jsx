@@ -77,6 +77,23 @@ export function PasswordInput({ id, ...rest }) {
   );
 }
 
+// The live checklist under a new password (rules from utils/passwordRules)
+export function PasswordRules({ id, results }) {
+  return (
+    <ul id={id} aria-label="Password rules" className="mt-3 grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2">
+      {results.map((rule) => (
+        <li key={rule.id} className={`flex items-center gap-2 text-[13px] ${rule.passed ? "text-teal-soft light:text-teal-deep" : "text-text-muted"}`}>
+          <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full ${rule.passed ? "bg-teal text-teal-ink" : "border border-line"}`}>
+            {rule.passed && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+          </span>
+          {rule.label}
+          <span className="sr-only">{rule.passed ? ", done" : ", not yet"}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function FormError({ children }) {
   if (!children) return null;
   return (

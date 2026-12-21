@@ -54,6 +54,19 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // A new password from an emailed reset link; logs this device in
+  const resetPassword = async (resetToken, password) => {
+    try {
+      const { token: newToken, user: userData } = await authService.resetPassword(resetToken, password);
+      localStorage.setItem('token', newToken);
+      setToken(newToken);
+      setUser(userData);
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: errorText(err, "Couldn't reset the password") };
+    }
+  };
+
   // Back from Google's full-page sign-in with a one-time code
   const finishGoogleSignIn = async (code) => {
     try {
@@ -141,6 +154,7 @@ export const AuthProvider = ({ children }) => {
     login,
     loginWithGoogle,
     finishGoogleSignIn,
+    resetPassword,
     register,
     logout,
     updateProfile,

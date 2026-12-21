@@ -43,6 +43,14 @@ export default function LoginPage() {
         </Field>
         <Field label="Password" id="password">
           <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} />
+          <div className="flex justify-end">
+            <Link
+              to={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+              className="inline-flex min-h-[44px] items-center text-sm font-semibold text-text-2 underline underline-offset-4 hover:text-accent"
+            >
+              Forgot password?
+            </Link>
+          </div>
         </Field>
         <Button type="submit" size="lg" disabled={isLoading} className="mt-2 w-full">
           {isLoading && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
