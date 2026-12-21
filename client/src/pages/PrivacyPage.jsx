@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import Layout from "../components/Layout";
 import { Card } from "../components/ui";
 
-const LAST_UPDATED = "December 18, 2026";
+const LAST_UPDATED = "December 21, 2026";
 const link = "font-semibold text-text underline underline-offset-4 hover:text-accent";
 
 const sections = [
@@ -95,8 +95,9 @@ const sections = [
       <p>
         You can change your profile, email and password in{" "}
         <Link to="/settings" className={link}>Settings</Link>, and change, archive or delete your own posts and
-        trips at any time. To delete your account and everything linked to it, or to get a copy of your data, send
-        a request from the <Link to="/contact" className={link}>contact page</Link> and it will be done.
+        trips at any time. In Settings you can also download a copy of your data, and delete your account and
+        everything linked to it. Photos you uploaded can stay on Cloudinary after that; to have those files
+        removed too, ask from the <Link to="/contact" className={link}>contact page</Link>.
       </p>
     ),
   },

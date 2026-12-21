@@ -67,4 +67,16 @@ export const changeEmail = async (currentPassword, newEmail) => {
   return response.data;
 };
 
+// A copy of everything Nostosa keeps about this account, as a JSON file
+export const downloadMyData = async () => {
+  const response = await API.get("/auth/me/export", { responseType: "blob" });
+  return response.data;
+};
+
+// Deletes the account: { password } or, for a Google-only account, { email }
+export const deleteAccount = async (confirm) => {
+  const response = await API.delete("/auth/me", { data: confirm });
+  return response.data;
+};
+
 export default API;

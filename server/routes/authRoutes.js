@@ -3,6 +3,7 @@
 const express = require("express");
 const router = express.Router();
 const authController = require("../controllers/authController");
+const accountController = require("../controllers/accountController");
 const authMiddleware = require("../middleware/authMiddleware");
 
 router.post("/register", authController.register);
@@ -13,6 +14,8 @@ router.post("/google/redirect", express.urlencoded({ extended: false, limit: "10
 router.post("/google/exchange", authController.googleExchange);
 
 router.get("/me", authMiddleware, authController.getCurrentUser);
+router.get("/me/export", authMiddleware, accountController.exportMyData);
+router.delete("/me", authMiddleware, accountController.deleteAccount);
 router.put("/profile", authMiddleware, authController.updateProfile);
 router.put("/password", authMiddleware, authController.changePassword);
 router.put("/email", authMiddleware, authController.changeEmail);

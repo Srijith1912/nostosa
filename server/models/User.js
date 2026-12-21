@@ -54,6 +54,23 @@ const userSchema = new mongoose.Schema(
         ref: "Post",
       },
     ],
+    // Login tokens from before this time no longer work (a password reset
+    // logs out every device). See middleware/authMiddleware.js.
+    sessionsFrom: {
+      type: Date,
+      default: null,
+    },
+    // A password reset link: only a hash of its secret is kept, never the link
+    resetTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    resetTokenExpires: {
+      type: Date,
+      default: null,
+      select: false,
+    },
   },
   { timestamps: true },
 );

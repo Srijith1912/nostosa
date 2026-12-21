@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { startTransition, useState, useEffect } from 'react';
 import * as authService from '../services/authService';
 import { errorText } from '../services/serverStatus';
 import { AuthContext } from './useAuth';
@@ -109,11 +109,16 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // The state change runs as a transition, as React Router's moves do, so
+  // "log out, then go home" lands at home in one step. Otherwise the page being
+  // left sees no user first and sends you to its login page.
   const logout = () => {
     localStorage.removeItem('token');
-    setToken(null);
-    setUser(null);
-    setError(null);
+    startTransition(() => {
+      setToken(null);
+      setUser(null);
+      setError(null);
+    });
   };
 
   const updateProfile = async (updates) => {

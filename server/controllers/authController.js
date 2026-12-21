@@ -29,6 +29,7 @@ const userResponse = (user) => ({
   id: user._id,
   name: user.name,
   email: user.email,
+  hasPassword: Boolean(user.password),
   bio: user.bio || "",
   profilePicture: user.profilePicture || "",
   homeCountry: user.homeCountry || "",

@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, LogOut, Pencil } from "lucide-react";
+import { Check, Download, LogOut, Pencil, Trash2 } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 import * as authService from "../services/authService";
 import Layout from "../components/Layout";
+import DeleteAccountDialog from "../components/settings/DeleteAccountDialog";
 import { PasswordInput } from "../components/AuthLayout";
 import { Avatar, Button, Card, Field, Input, Segmented, useTheme } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
@@ -129,6 +130,10 @@ export default function SettingsPage() {
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailMsg, setEmailMsg] = useState({ type: "", text: "" });
 
+  const [dataBusy, setDataBusy] = useState(false);
+  const [dataMsg, setDataMsg] = useState({ type: "", text: "" });
+  const [deleting, setDeleting] = useState(false);
+
   const ruleResults = useMemo(() => evaluatePassword(newPwd), [newPwd]);
   const allRulesPassed = passwordIsValid(newPwd);
   const passwordsMatch = newPwd.length > 0 && newPwd === confirmPwd;
@@ -185,6 +190,27 @@ export default function SettingsPage() {
     }
   };
 
+  const handleDownload = async () => {
+    setDataBusy(true);
+    setDataMsg({ type: "", text: "" });
+    try {
+      const blob = await authService.downloadMyData();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `nostosa-data-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDataMsg({ type: "success", text: "Downloaded. Look in your downloads folder." });
+    } catch {
+      setDataMsg({ type: "error", text: "Couldn't get your data. Try again." });
+    } finally {
+      setDataBusy(false);
+    }
+  };
+
   if (!user) {
     return (
       <Layout>
@@ -197,7 +223,7 @@ export default function SettingsPage() {
     <Layout>
       <div className="mx-auto w-full max-w-[720px] px-5 pb-20 pt-8 sm:px-8 sm:pt-10">
         <h1 className="font-display text-[34px] font-bold leading-tight tracking-[-0.02em] sm:text-[42px]">Settings</h1>
-        <p className="mt-1 text-text-2">Your login, your email and how Nostosa looks.</p>
+        <p className="mt-1 text-text-2">Your login, your data and how Nostosa looks.</p>
 
         <div className="mt-8 space-y-5">
           <Card as="section" aria-label="Your account" className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
@@ -248,6 +274,15 @@ export default function SettingsPage() {
             </form>
           </Section>
 
+          <Section title="Your data" text="A copy of your profile, trips, posts and comments, as a file you can keep (JSON).">
+            <div className="space-y-3">
+              <Button variant="secondary" icon={Download} onClick={handleDownload} disabled={dataBusy}>
+                {dataBusy ? "Getting it ready…" : "Download my data"}
+              </Button>
+              <Message msg={dataMsg} />
+            </div>
+          </Section>
+
           <Section title="Log out" text="Logs you out on this device. Your trips and posts stay as they are.">
             <Button
               variant="secondary"
@@ -260,8 +295,24 @@ export default function SettingsPage() {
               Log out
             </Button>
           </Section>
+
+          <Section title="Delete account" text="Deletes your account, trips, posts, comments and likes for good. You'll be asked to confirm.">
+            <Button variant="secondary" icon={Trash2} onClick={() => setDeleting(true)} className="!text-coral-soft light:!text-coral-deep">
+              Delete my account
+            </Button>
+          </Section>
         </div>
       </div>
+      {deleting && (
+        <DeleteAccountDialog
+          user={user}
+          onClose={() => setDeleting(false)}
+          onDone={() => {
+            logout();
+            navigate("/", { replace: true });
+          }}
+        />
+      )}
     </Layout>
   );
 }
