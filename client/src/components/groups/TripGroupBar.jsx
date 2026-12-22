@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, History, UsersRound } from "lucide-react";
+import { ChevronDown, History, UsersRound, Wallet } from "lucide-react";
 import { Avatar, Button } from "../ui";
 import { decideSuggestion, getSuggestions, getTripChanges, withdrawSuggestion } from "../../services/tripService";
 import { errorText } from "../../services/serverStatus";
@@ -92,6 +92,9 @@ export default function TripGroupBar({ tripId, version, access, onTrip }) {
           </p>
           <p className="text-[13px] text-text-muted">{roleText(access)}</p>
         </div>
+        <Button as={Link} to={`/groups/${g.id}?tab=costs&trip=${tripId}`} variant="secondary" icon={Wallet} className="!h-10 !px-3 !text-[13px] shrink-0">
+          Costs
+        </Button>
       </div>
 
       {suggestions.length > 0 && (

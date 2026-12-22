@@ -8,15 +8,16 @@ import JoinCard from "../components/groups/JoinCard";
 import PeoplePanel from "../components/groups/PeoplePanel";
 import TripsPanel from "../components/groups/TripsPanel";
 import ChatPanel from "../components/groups/ChatPanel";
+import CostsPanel from "../components/groups/CostsPanel";
 import GroupSettingsDialog from "../components/groups/GroupSettingsDialog";
 import { GroupTile, KindChip } from "../components/groups/groupParts";
 import { peopleCount } from "../components/groups/groupData";
 import { getGroup, groupByLink } from "../services/groupService";
 import { errorText } from "../services/serverStatus";
 
-// One group (/groups/:id): members see the group's tabs (Chat, Trips, People;
-// costs come next); anyone else sees the join card. ?tab=trips|people picks
-// the tab. The invite link (/g/:code) is GroupLinkPage below.
+// One group (/groups/:id): members see the group's tabs (Chat, Trips, Costs,
+// People); anyone else sees the join card. ?tab=trips|costs|people picks the
+// tab; with costs, ?trip=<id> picks one trip. The invite link (/g/:code) is GroupLinkPage below.
 
 function Shell({ children }) {
   return (
@@ -57,11 +58,20 @@ export default function GroupPage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const code = params.get("code") || "";
-  const tab = ["trips", "people"].includes(params.get("tab")) ? params.get("tab") : "chat";
+  const tab = ["trips", "costs", "people"].includes(params.get("tab")) ? params.get("tab") : "chat";
   const pickTab = (t) => {
     const next = new URLSearchParams(params);
     if (t === "chat") next.delete("tab");
     else next.set("tab", t);
+    next.delete("trip");
+    setParams(next, { replace: true });
+  };
+  // Costs: ?trip=<id> shows one trip's, none shows all of them
+  const costTrip = params.get("trip") || "";
+  const pickCostTrip = (t) => {
+    const next = new URLSearchParams(params);
+    if (t) next.set("trip", t);
+    else next.delete("trip");
     setParams(next, { replace: true });
   };
   const { user } = useAuth();
@@ -141,6 +151,7 @@ export default function GroupPage() {
           tabs={[
             { id: "chat", label: "Chat", panelId: "group-panel" },
             { id: "trips", label: "Trips", panelId: "group-panel", count: (g.trips || []).length },
+            { id: "costs", label: "Costs", panelId: "group-panel" },
             { id: "people", label: "People", panelId: "group-panel", count: g.memberCount },
           ]}
         />
@@ -150,6 +161,8 @@ export default function GroupPage() {
           <ChatPanel group={g} me={user?.id} onChange={apply} />
         ) : tab === "trips" ? (
           <TripsPanel group={g} onChange={apply} />
+        ) : tab === "costs" ? (
+          <CostsPanel group={g} me={user?.id} tripId={costTrip} onPickTrip={pickCostTrip} />
         ) : (
           <PeoplePanel group={g} me={user?.id} onChange={apply} />
         )}
