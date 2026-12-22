@@ -18,7 +18,7 @@ import { COMPOSER_PROMPTS, FEED_HEADLINES, FEED_SUBTITLES, fillName, pickOne, ti
 const TABS = [
   { id: "latest", label: "Latest", color: "amber" },
   { id: "trending", label: "Trending", color: "coral" },
-  { id: "following", label: "Voyagers you follow", color: "blossom" },
+  { id: "following", label: "Voyagers", color: "blossom" },
   { id: "saved", label: "Saved", color: "sky" },
 ];
 
@@ -39,20 +39,19 @@ const EMPTY = {
 
 function Skeleton() {
   return (
-    <div role="status" aria-label="Loading posts" className="space-y-5">
+    <div role="status" aria-label="Loading posts" className="-mx-5 sm:mx-0 divide-y divide-line-soft">
       {[0, 1].map((i) => (
-        <Card key={i} className="animate-pulse motion-reduce:animate-none">
-          <div className="p-5 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-raised" />
-            <div className="space-y-2">
-              <div className="h-3.5 w-32 rounded-full bg-raised" />
-              <div className="h-3 w-20 rounded-full bg-raised" />
+        <div key={i} className="animate-pulse py-2 motion-reduce:animate-none">
+          <div className="flex items-center gap-2.5 px-4 sm:px-0 py-1.5">
+            <div className="h-[34px] w-[34px] rounded-full bg-raised" />
+            <div className="space-y-1.5">
+              <div className="h-3 w-28 rounded-full bg-raised" />
+              <div className="h-2.5 w-16 rounded-full bg-raised" />
             </div>
           </div>
-          <div className="mx-5 mb-4 h-4 w-3/4 rounded-full bg-raised" />
-          <div className="aspect-[16/10] bg-raised" />
-          <div className="h-16" />
-        </Card>
+          <div className="aspect-[4/5] sm:aspect-square bg-raised sm:rounded-card" />
+          <div className="mx-4 sm:mx-0 my-3 h-3.5 w-3/4 rounded-full bg-raised" />
+        </div>
       ))}
     </div>
   );
@@ -186,7 +185,7 @@ export default function FeedPage() {
 
   return (
     <Layout>
-      <div className="w-full max-w-page mx-auto px-5 sm:px-8 pt-8 pb-16 grid grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_300px] gap-7 items-start">
+      <div className="w-full max-w-page mx-auto px-5 sm:px-8 pt-3 lg:pt-8 pb-16 grid grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_300px] gap-7 items-start">
         <aside className="hidden lg:block sticky top-[96px] space-y-5">
           <MiniProfile user={user} tripCount={tripCount} />
           <nav aria-label="Feed" className="space-y-1">
@@ -210,14 +209,11 @@ export default function FeedPage() {
           </Button>
         </aside>
 
-        <div className="min-w-0 space-y-5">
-          <div>
-            <h1 className="font-display text-[32px] sm:text-[40px] font-bold leading-[1.1] tracking-[-0.02em] text-text">{copy.headline}</h1>
+        <div className="min-w-0 w-full max-w-[560px] mx-auto space-y-4 lg:space-y-5">
+          {/* Phones go straight to the posts; the heading stays for screen readers */}
+          <div className="sr-only lg:not-sr-only">
+            <h1 className="font-display text-[40px] font-bold leading-[1.1] tracking-[-0.02em] text-text">{copy.headline}</h1>
             <p className="mt-2 text-text-2">{copy.subtitle}</p>
-          </div>
-
-          <div className="lg:hidden -mx-5 px-5 sm:mx-0 sm:px-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <Tabs variant="pill" label="Feed" tabs={TABS} value={tab} onChange={openTab} className="!flex-nowrap w-max" />
           </div>
 
           <Composer
@@ -226,7 +222,12 @@ export default function FeedPage() {
             user={user}
             placeholder={fillName(copy.prompt, user?.name?.split(" ")[0])}
             onCreate={handleCreate}
+            onClose={() => startId && setParams({}, { replace: true })}
           />
+
+          <div className="lg:hidden -mx-5 px-4 sm:mx-0 sm:px-0">
+            <Tabs label="Feed" tabs={TABS} value={tab} onChange={openTab} className="gap-6" />
+          </div>
 
           {list === null ? (
             <Skeleton />
@@ -264,7 +265,7 @@ export default function FeedPage() {
               </div>
             </>
           ) : (
-            <>
+            <div className="-mx-5 sm:mx-0 !-mt-1 lg:!mt-1 divide-y divide-line-soft border-b border-line-soft lg:border-t">
               {visible.map((post, i) => (
                 <Fragment key={post._id}>
                   <div className="rise-in" style={{ animationDelay: `${Math.min(i, 6) * 70}ms` }}>
@@ -278,17 +279,17 @@ export default function FeedPage() {
                   </div>
                   {/* No room for the right column: suggestions go between posts */}
                   {i === Math.min(1, visible.length - 1) && (
-                    <div className="xl:hidden">
+                    <div className="xl:hidden px-5 sm:px-0 py-4">
                       <SuggestedVoyagers {...suggested} row />
                     </div>
                   )}
                 </Fragment>
               ))}
-              <div className="py-8 text-center">
+              <div className="px-5 py-8 text-center">
                 <p className="font-display text-lg font-semibold text-text">You've reached the end of the trail</p>
                 <p className="mt-1 text-sm text-text-muted">That's every post for now. Go and make the next one.</p>
               </div>
-            </>
+            </div>
           )}
         </div>
 

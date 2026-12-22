@@ -14,6 +14,22 @@ export const formatPostTime = (dateStr) => {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 };
 
+// How a person shows on a post: their username, or their name for an account
+// without one (and "A past Voyager" once it's deleted)
+export const handleOf = (author) => author?.username || author?.name || "A past Voyager";
+
+// The feed's short form: "now", "5m", "2h", "3d", then the date
+export const shortPostTime = (dateStr) => {
+  const date = new Date(dateStr);
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (seconds < 60) return "now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
+  if (seconds < 7 * 86400) return `${Math.floor(seconds / 86400)}d`;
+  const thisYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(thisYear ? {} : { year: "numeric" }) });
+};
+
 export const formatCount = (n) => {
   if (n < 1000) return String(n);
   if (n < 10000) return `${(n / 1000).toFixed(1)}k`;
