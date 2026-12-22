@@ -85,7 +85,7 @@ export default function ShareToChatDialog({ trips, onPick, onClose }) {
                           className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left"
                         >
                           <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-text-muted transition-transform ${openDay === d ? "" : "-rotate-90"}`} />
-                          <span className="truncate text-sm font-semibold">Day {d + 1}{day.theme ? `: ${day.theme}` : ""}</span>
+                          <span className="text-sm font-semibold leading-snug break-words">Day {d + 1}{day.theme ? `: ${day.theme}` : ""}</span>
                         </button>
                         <Button variant="secondary" className="!h-9 !px-3" onClick={() => pick({ kind: "day", trip: trip._id, day: d, label: `Day ${d + 1}${day.theme ? `: ${day.theme}` : ""}` })}>Share day</Button>
                       </div>
@@ -96,10 +96,12 @@ export default function ShareToChatDialog({ trips, onPick, onClose }) {
                               <button
                                 type="button"
                                 onClick={() => pick({ kind: "stop", trip: trip._id, day: d, stop: s, label: a.title })}
-                                className="flex min-h-[44px] w-full items-center gap-3 px-3 py-1.5 text-left text-sm hover:bg-raised"
+                                className="flex min-h-[52px] w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-raised"
                               >
-                                <span className="w-12 shrink-0 text-[13px] text-text-muted">{a.time}</span>
-                                <span className="min-w-0 flex-1 truncate">{a.title}</span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block leading-snug break-words">{a.title}</span>
+                                  {a.time && <span className="mt-0.5 block text-[12px] text-text-muted">{a.time}</span>}
+                                </span>
                                 <span className="shrink-0 text-[13px] font-semibold text-amber-soft light:text-amber-deep">Share</span>
                               </button>
                             </li>

@@ -3,7 +3,7 @@ const Group = require("../models/Group");
 const GroupMessage = require("../models/GroupMessage");
 const Notification = require("../models/Notification");
 const Trip = require("../models/Trip");
-const { memberOf, sameId } = require("../utils/groups");
+const { memberOf, roleOf, leads, sameId } = require("../utils/groups");
 
 // A group's chat (roadmap 5, step 3). The free server can't push, so the page
 // asks for new messages every few seconds (?after=). Each message rings the
@@ -30,6 +30,7 @@ function shape(m, me) {
     user: person(m.user),
     mine: sameId(m.user?._id || m.user, me),
     deleted: m.deleted,
+    deletedBy: m.deleted ? m.deletedBy || "sender" : "",
     text: m.deleted ? "" : m.text,
     photos: m.deleted ? [] : m.photos,
     share: m.deleted ? null : m.share,
@@ -79,17 +80,18 @@ exports.listMessages = async (req, res) => {
     const { before, after } = req.query;
     let messages;
     let more = false;
+    const mine = { hiddenFor: { $ne: me } }; // not the ones you deleted for yourself
     if (after && validId(after)) {
-      messages = await GroupMessage.find({ group: group._id, _id: { $gt: after } }).sort({ _id: 1 }).limit(200).populate(POPULATE).lean();
+      messages = await GroupMessage.find({ group: group._id, _id: { $gt: after }, ...mine }).sort({ _id: 1 }).limit(200).populate(POPULATE).lean();
     } else {
-      const filter = { group: group._id };
+      const filter = { group: group._id, ...mine };
       if (before && validId(before)) filter._id = { $lt: before };
       const found = await GroupMessage.find(filter).sort({ _id: -1 }).limit(PAGE + 1).populate(POPULATE).lean();
       more = found.length > PAGE;
       messages = found.slice(0, PAGE).reverse();
     }
     await seen(group._id, me);
-    res.status(200).json({ success: true, messages: messages.map((m) => shape(m, me)), more });
+    res.status(200).json({ success: true, messages: messages.map((m) => shape(m, me)), more, canModerate: leads(roleOf(group, me)) });
   } catch (err) {
     console.error("List messages error:", err);
     res.status(500).json({ success: false, message: "Couldn't load the chat." });
@@ -200,21 +202,62 @@ exports.sendMessage = async (req, res) => {
   }
 };
 
-// DELETE /api/groups/:id/messages/:mid — the sender takes a message back
+// DELETE /api/groups/:id/messages/:mid?for=me|everyone
+//   for=me        hides it for you alone (any message, even a deleted one)
+//   for=everyone  the sender, or a leader or co-leader for anyone's: it stays
+//                 as "Message deleted" (by a leader, when it was one)
 exports.deleteMessage = async (req, res) => {
   try {
     const group = await groupFor(req, res);
     if (!group) return;
+    const me = req.user.id;
     if (!validId(req.params.mid)) return res.status(404).json({ success: false, message: "Message not found" });
-    const m = await GroupMessage.findOneAndUpdate(
-      { _id: req.params.mid, group: group._id, user: req.user.id },
-      { $set: { deleted: true, text: "", photos: [], share: null } },
+    const found = await GroupMessage.findOne({ _id: req.params.mid, group: group._id }).select("user");
+    if (!found) return res.status(404).json({ success: false, message: "That message isn't there any more." });
+    if (req.query.for === "me") {
+      await GroupMessage.updateOne({ _id: found._id }, { $addToSet: { hiddenFor: me } });
+      return res.status(200).json({ success: true, hidden: true });
+    }
+    const own = sameId(found.user, me);
+    if (!own && !leads(roleOf(group, me))) {
+      return res.status(403).json({ success: false, message: "You can delete other people's messages just for yourself." });
+    }
+    const m = await GroupMessage.findByIdAndUpdate(
+      found._id,
+      { $set: { deleted: true, deletedBy: own ? "sender" : "leader", text: "", photos: [], share: null } },
       { new: true },
     ).populate(POPULATE);
-    if (!m) return res.status(404).json({ success: false, message: "You can only delete your own messages." });
-    res.status(200).json({ success: true, message: shape(m.toObject(), req.user.id) });
+    res.status(200).json({ success: true, message: shape(m.toObject(), me) });
   } catch (err) {
     console.error("Delete message error:", err);
     res.status(500).json({ success: false, message: "Couldn't delete it. Try again." });
+  }
+};
+
+// DELETE /api/groups/:id/messages/:mid/photos { url } — takes one photo out of
+// a message (the sender, or a leader or co-leader). A message left with
+// nothing in it counts as deleted.
+exports.removePhoto = async (req, res) => {
+  try {
+    const group = await groupFor(req, res);
+    if (!group) return;
+    const me = req.user.id;
+    const m = validId(req.params.mid) ? await GroupMessage.findOne({ _id: req.params.mid, group: group._id }) : null;
+    if (!m || m.deleted) return res.status(404).json({ success: false, message: "That message isn't there any more." });
+    const own = sameId(m.user, me);
+    if (!own && !leads(roleOf(group, me))) return res.status(403).json({ success: false, message: "Only the sender or a leader can remove it." });
+    const url = typeof req.body?.url === "string" ? req.body.url : "";
+    if (!m.photos.includes(url)) return res.status(404).json({ success: false, message: "That photo isn't in the message." });
+    m.photos = m.photos.filter((p) => p !== url);
+    if (!m.photos.length && !m.text && !m.share) {
+      m.deleted = true;
+      m.deletedBy = own ? "sender" : "leader";
+    }
+    await m.save();
+    const full = await GroupMessage.findById(m._id).populate(POPULATE).lean();
+    res.status(200).json({ success: true, message: shape(full, me) });
+  } catch (err) {
+    console.error("Remove photo error:", err);
+    res.status(500).json({ success: false, message: "Couldn't remove it. Try again." });
   }
 };

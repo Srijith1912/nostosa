@@ -2,6 +2,8 @@ const Trip = require("../models/Trip");
 const Group = require("../models/Group");
 const TripChange = require("../models/TripChange");
 const TripSuggestion = require("../models/TripSuggestion");
+const TripNote = require("../models/TripNote");
+const { notify } = require("../utils/groups");
 const OpenAI = require("openai");
 const { tripAccess, tripFor } = require("../utils/tripAccess");
 const { describeChanges } = require("../utils/tripChanges");
@@ -336,7 +338,7 @@ const getTripById = async (req, res) => {
         .json({ message: "Not authorized to view this trip" });
     }
 
-    res.status(200).json({ trip: tripFor(trip, access) });
+    res.status(200).json({ trip: await withOwnNotes(tripFor(trip, access), req.user.id) });
   } catch (error) {
     if (error.name === "CastError") return res.status(404).json({ message: "Trip not found" });
     console.error("getTripById error:", error);
@@ -360,22 +362,37 @@ const deleteTrip = async (req, res) => {
         .status(403)
         .json({ message: "Not authorized to delete this trip" });
     }
-    if (trip.group) {
-      return res.status(409).json({
-        message: "This trip is in a group. A leader can unlink it first, or start a vote to delete it.",
-      });
-    }
-
+    // It's the maker's trip, even in a group: deleting it takes it out of the
+    // group for everyone, who hear about it
+    const groupId = trip.group;
     await trip.deleteOne();
     // What it gathered while it was in a group
     await TripChange.deleteMany({ trip: trip._id });
     await TripSuggestion.deleteMany({ trip: trip._id });
+    await TripNote.deleteMany({ trip: trip._id });
+    if (groupId) {
+      const group = await Group.findByIdAndUpdate(groupId, { $pull: { linkRequests: { trip: trip._id } } }, { new: true }).select("name members.user").lean();
+      if (group) {
+        await notify(group.members.map((m) => m.user), "trip_deleted", {
+          actor: req.user.id,
+          group,
+          data: { trip: String(trip._id), tripTitle: trip.title || trip.destination },
+        });
+      }
+    }
     res.status(200).json({ message: "Trip deleted successfully" });
   } catch (error) {
     console.error("deleteTrip error:", error);
     res.status(500).json({ message: "Server error deleting trip" });
   }
 };
+
+// Someone else's group trip carries their own notes (TripNote), not the maker's
+async function withOwnNotes(plain, userId) {
+  if (plain.access?.isOwner) return plain;
+  const note = await TripNote.findOne({ trip: plain._id, user: userId }).select("text").lean();
+  return { ...plain, notes: note?.text || "" };
+}
 
 // Plan fields: the ones a group's editors change and "what changed" describes
 const PLAN_FIELDS = ["title", "startDate", "generatedItinerary"];
@@ -424,8 +441,16 @@ const updateTrip = async (req, res) => {
       return res.status(403).json({ message: "Not authorized" });
     }
     const touchesPlan = PLAN_FIELDS.some((f) => req.body[f] !== undefined);
+    // Notes: the maker's live on the trip; everyone else's are their own
     if (req.body.notes !== undefined && !access.isOwner) {
-      return res.status(403).json({ message: "Only the person who made the trip can change its notes." });
+      await TripNote.updateOne(
+        { trip: trip._id, user: req.user.id },
+        { $set: { text: cleanNotes(req.body.notes) } },
+        { upsert: true },
+      );
+      if (!PLAN_FIELDS.some((f) => req.body[f] !== undefined)) {
+        return res.json({ trip: await withOwnNotes(tripFor(trip, access), req.user.id) });
+      }
     }
     if (touchesPlan && !access.canEdit) {
       return res.status(403).json({
@@ -449,7 +474,7 @@ const updateTrip = async (req, res) => {
     // Only a real change counts (the editor sends the title back unchanged)
     const lines = touchesPlan ? describeChanges(trip, plan) : [];
 
-    if (req.body.notes !== undefined) {
+    if (req.body.notes !== undefined && access.isOwner) {
       trip.notes = cleanNotes(req.body.notes);
     }
     if (touchesPlan) {
@@ -460,7 +485,7 @@ const updateTrip = async (req, res) => {
 
     const updatedTrip = await trip.save();
     if (lines.length) await logTripChange(updatedTrip, req.user.id, lines);
-    res.json({ trip: tripFor(updatedTrip, access) });
+    res.json({ trip: await withOwnNotes(tripFor(updatedTrip, access), req.user.id) });
   } catch (error) {
     if (error.name === "CastError") return res.status(404).json({ message: "Trip not found" });
     res.status(500).json({ message: "Server error", error: error.message });

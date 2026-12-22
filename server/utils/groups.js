@@ -47,10 +47,6 @@ function removeMember(group, userId) {
   if (!leaving) return { newLeader: null };
   group.members = group.members.filter((m) => !sameId(idOf(m.user), userId));
   group.linkRequests = (group.linkRequests || []).filter((r) => !sameId(idOf(r.by), userId));
-  for (const v of group.tripVotes || []) {
-    v.yes = v.yes.filter((id) => !sameId(id, userId));
-    v.no = v.no.filter((id) => !sameId(id, userId));
-  }
   if (group.deleteVote) {
     group.deleteVote.yes = group.deleteVote.yes.filter((id) => !sameId(id, userId));
     group.deleteVote.no = group.deleteVote.no.filter((id) => !sameId(id, userId));
@@ -65,7 +61,8 @@ function removeMember(group, userId) {
   return { newLeader };
 }
 
-// "passed", "lapsed", "open", or null when there's no vote
+// "passed" (more than half said yes: the leader may delete the group; it
+// doesn't lapse), "lapsed", "open", or null when there's no vote
 function voteState(group) {
   const v = group.deleteVote;
   if (!v) return null;
@@ -128,12 +125,6 @@ async function notify(users, type, { actor = null, group = null, data = {} } = {
 const leaderIds = (group) => group.members.filter((m) => leads(m.role)).map((m) => idOf(m.user));
 const memberIds = (group) => group.members.map((m) => idOf(m.user));
 
-// "passed", "lapsed" or "open" for a vote to delete a linked trip
-function tripVoteState(group, vote) {
-  if (vote.yes.length >= votesNeeded(group)) return "passed";
-  if (new Date(vote.endsAt) <= new Date()) return "lapsed";
-  return "open";
-}
 
 // Deletes a group and tells everyone who was in it. Its trips go back to
 // whoever made them; its chat goes with it.
@@ -162,7 +153,6 @@ module.exports = {
   removeMember,
   successor,
   voteState,
-  tripVoteState,
   changeGroup,
   notify,
   leaderIds,

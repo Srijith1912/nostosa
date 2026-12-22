@@ -9,7 +9,9 @@ const { ObjectId } = mongoose.Schema.Types;
 //   share   a card for one of the group's trips, a day of it, or one stop:
 //           { kind: "trip" | "day" | "stop", trip, day (0-based), stop (0-based),
 //             title, subtitle, imageQuery } (the words as they were when shared)
-//   deleted the sender took it back: the text and photos are gone
+//   deleted taken back for everyone: the text and photos are gone. deletedBy
+//           says who: "sender", or "leader" (a leader or co-leader removed it)
+//   hiddenFor people who deleted it just for themselves
 const shareSchema = new mongoose.Schema(
   {
     kind: { type: String, enum: ["trip", "day", "stop"], required: true },
@@ -32,6 +34,8 @@ const groupMessageSchema = new mongoose.Schema(
     replyTo: { type: ObjectId, ref: "GroupMessage", default: null },
     share: { type: shareSchema, default: null },
     deleted: { type: Boolean, default: false },
+    deletedBy: { type: String, enum: ["sender", "leader", ""], default: "" },
+    hiddenFor: [{ type: ObjectId, ref: "User" }],
   },
   { timestamps: { createdAt: true, updatedAt: false }, versionKey: false },
 );

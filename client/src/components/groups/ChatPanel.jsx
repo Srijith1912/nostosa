@@ -4,14 +4,17 @@ import { ArrowDown, ImagePlus, Loader2, MapPinned, MoreHorizontal, Reply, SendHo
 import SmartImage from "../SmartImage";
 import { Avatar, Button, ConfirmDialog } from "../ui";
 import ShareToChatDialog from "./ShareToChatDialog";
-import { deleteMessage, listMessages, sendMessage } from "../../services/groupService";
+import DeleteVoteCard from "./DeleteVoteCard";
+import { deleteMessage, listMessages, removePhoto, sendMessage } from "../../services/groupService";
 import { errorText, isOffline } from "../../services/serverStatus";
 import { cloudinaryConfigured, shrinkImage, uploadToCloudinary } from "../../utils/cloudinary";
 import { usePullBlock } from "../../utils/pullBlock";
 
 // A group's chat. Everyone in the group sees the whole history. The free
 // server can't push, so new messages are fetched every few seconds while the
-// page is in view. Tap a message (or its ⋯) to reply to it or delete your own.
+// page is in view. Tap a message (or its ⋯) to reply, delete it for yourself,
+// or delete it for everyone (your own; anyone's for a leader or co-leader).
+// A vote to delete the group is pinned at the top.
 
 const EVERY = 4000;
 const MAX_PHOTOS = 4;
@@ -37,15 +40,32 @@ function dayLabel(at) {
 const timeOf = (at) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const first = (name = "") => name.split(" ")[0] || "Someone";
 
-function Photo({ url, many, name }) {
+function Photo({ url, many, name, onRemove }) {
   const [failed, setFailed] = useState(false);
+  const remove = onRemove && (
+    <button
+      type="button"
+      aria-label="Remove this photo"
+      onClick={onRemove}
+      className="absolute right-1 top-1 flex h-9 w-9 items-center justify-center rounded-full bg-[#1A1F33]/85 text-[#FFFFFF] hover:bg-coral hover:text-coral-ink"
+    >
+      <X size={16} aria-hidden="true" />
+    </button>
+  );
   if (failed) {
-    return <span className="flex h-16 items-center justify-center rounded-xl bg-raised p-2 text-center text-[12px] text-text-muted">Photo can't load</span>;
+    return (
+      <span className="relative flex h-16 items-center justify-center rounded-xl bg-raised p-2 text-center text-[12px] text-text-muted">
+        Photo can't load{remove}
+      </span>
+    );
   }
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl bg-raised">
-      <img src={url} alt={`Photo from ${name || "someone"}`} loading="lazy" onError={() => setFailed(true)} className={`w-full object-cover ${many ? "aspect-square" : "max-h-72"}`} />
-    </a>
+    <span className="relative block">
+      <a href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl bg-raised">
+        <img src={url} alt={`Photo from ${name || "someone"}`} loading="lazy" onError={() => setFailed(true)} className={`w-full object-cover ${many ? "aspect-square" : "max-h-72"}`} />
+      </a>
+      {remove}
+    </span>
   );
 }
 
@@ -58,16 +78,17 @@ function ShareCard({ share }) {
       <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-raised">
         <SmartImage query={share.imageQuery} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 py-0.5">
         <span className="block text-[11px] font-bold tracking-[0.04em] text-amber-soft light:text-amber-deep">{SHARE_LABEL[share.kind].toUpperCase()}</span>
-        <span className="block truncate text-sm font-semibold text-text">{share.title}</span>
-        <span className="block truncate text-[12px] text-text-muted">{share.subtitle}</span>
+        <span className="block text-sm font-semibold leading-snug text-text line-clamp-2 break-words">{share.title}</span>
+        <span className="mt-0.5 block text-[12px] leading-snug text-text-muted line-clamp-2 break-words">{share.subtitle}</span>
       </span>
     </Link>
   );
 }
 
-function Message({ m, head, tail, selected, onSelect, onReply, onDelete }) {
+function Message({ m, head, tail, selected, canModerate, onSelect, onReply, onDelete, onRemovePhoto }) {
+  const forEveryone = !m.deleted && (m.mine || canModerate);
   const hasBubble = m.deleted || m.text || m.replyTo;
   const bubble = m.mine
     ? "bg-accent/[0.16] border-accent/40 light:bg-accent/[0.22]"
@@ -95,7 +116,7 @@ function Message({ m, head, tail, selected, onSelect, onReply, onDelete }) {
               </p>
             )}
             {m.deleted ? (
-              <p className="italic text-text-muted">Message deleted</p>
+              <p className="italic text-text-muted">{m.deletedBy === "leader" ? "Message deleted by a leader" : "Message deleted"}</p>
             ) : (
               m.text && <p className="whitespace-pre-wrap break-words text-text">{m.text}</p>
             )}
@@ -103,20 +124,28 @@ function Message({ m, head, tail, selected, onSelect, onReply, onDelete }) {
         )}
         {m.photos?.length > 0 && (
           <div className={`mt-1 grid gap-1 ${m.photos.length > 1 ? "grid-cols-2" : "grid-cols-1"} w-[260px] max-w-full`}>
-            {m.photos.map((url) => <Photo key={url} url={url} many={m.photos.length > 1} name={m.user?.name} />)}
+            {m.photos.map((url) => (
+              <Photo key={url} url={url} many={m.photos.length > 1} name={m.user?.name} onRemove={selected && forEveryone ? () => onRemovePhoto(url) : null} />
+            ))}
           </div>
         )}
         {m.share && <div className="mt-1"><ShareCard share={m.share} /></div>}
         {tail && <span className="mt-0.5 px-1 text-[11px] text-text-muted">{timeOf(m.at)}</span>}
-        {selected && !m.deleted && (
-          <div className="mt-1 flex gap-1">
-            <Button variant="secondary" icon={Reply} className="!h-9 !px-3 !text-[13px]" onClick={onReply}>Reply</Button>
-            {m.mine && (
-              <Button variant="secondary" icon={Trash2} className="!h-9 !px-3 !text-[13px] hover:!text-coral-soft light:hover:!text-coral-deep" onClick={onDelete}>
-                Delete
+        {selected && (
+          <div className={`mt-1 flex flex-wrap gap-1 ${m.mine ? "justify-end" : ""}`}>
+            {!m.deleted && <Button variant="secondary" icon={Reply} className="!h-9 !px-3 !text-[13px]" onClick={onReply}>Reply</Button>}
+            <Button variant="secondary" icon={Trash2} className="!h-9 !px-3 !text-[13px]" onClick={() => onDelete("me")}>
+              Delete for me
+            </Button>
+            {forEveryone && (
+              <Button variant="secondary" icon={Trash2} className="!h-9 !px-3 !text-[13px] hover:!text-coral-soft light:hover:!text-coral-deep" onClick={() => onDelete("everyone")}>
+                Delete for everyone
               </Button>
             )}
           </div>
+        )}
+        {selected && forEveryone && m.photos?.length > 0 && (
+          <p className="mt-1 px-1 text-[12px] text-text-muted">Tap ✕ on a photo to remove just that one.</p>
         )}
       </div>
       <div className="flex shrink-0 items-start">
@@ -127,7 +156,6 @@ function Message({ m, head, tail, selected, onSelect, onReply, onDelete }) {
           aria-label={`Options for ${m.mine ? "your" : `${first(m.user?.name)}'s`} message at ${timeOf(m.at)}`}
           className="flex h-11 w-9 items-center justify-center rounded-full text-text-muted opacity-60 hover:text-text hover:opacity-100 focus:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100 data-[on=true]:opacity-100"
           data-on={selected}
-          disabled={m.deleted}
         >
           <MoreHorizontal size={16} aria-hidden="true" />
         </button>
@@ -136,7 +164,7 @@ function Message({ m, head, tail, selected, onSelect, onReply, onDelete }) {
   );
 }
 
-export default function ChatPanel({ group }) {
+export default function ChatPanel({ group, me, onChange }) {
   const [state, setState] = useState({ for: null, messages: [], more: false, error: "" });
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [text, setText] = useState("");
@@ -147,7 +175,8 @@ export default function ChatPanel({ group }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
-  const [asking, setAsking] = useState(null); // the message behind "Delete?"
+  const [asking, setAsking] = useState(null); // { m, who: "me" | "everyone" } behind "Delete?"
+  const [canModerate, setCanModerate] = useState(false);
   const [newBelow, setNewBelow] = useState(0);
   const list = useRef(null);
   const input = useRef(null);
@@ -193,6 +222,7 @@ export default function ChatPanel({ group }) {
       .then((d) => {
         if (!live) return;
         setState({ for: group.id, messages: d.messages, more: d.more, error: "" });
+        setCanModerate(Boolean(d.canModerate));
         ready.current = true;
         toBottom();
         window.dispatchEvent(new Event("nostosa:bell"));
@@ -291,13 +321,26 @@ export default function ChatPanel({ group }) {
     }
   };
 
-  const remove = async (m) => {
+  const remove = async ({ m, who }) => {
     try {
-      const updated = await deleteMessage(group.id, m.id);
-      setState((s) => ({ ...s, messages: s.messages.map((x) => (x.id === m.id ? updated : x)) }));
+      const res = await deleteMessage(group.id, m.id, who);
+      setState((s) => ({
+        ...s,
+        messages: res.hidden ? s.messages.filter((x) => x.id !== m.id) : s.messages.map((x) => (x.id === m.id ? res.message : x)),
+      }));
       setSelected(null);
     } catch (err) {
       setError(errorText(err, "Couldn't delete it."));
+    }
+  };
+
+  const dropPhoto = async (m, url) => {
+    try {
+      const updated = await removePhoto(group.id, m.id, url);
+      setState((s) => ({ ...s, messages: s.messages.map((x) => (x.id === m.id ? updated : x)) }));
+      if (updated.deleted) setSelected(null);
+    } catch (err) {
+      setError(errorText(err, "Couldn't remove the photo."));
     }
   };
 
@@ -311,7 +354,8 @@ export default function ChatPanel({ group }) {
   const messages = state.messages;
 
   return (
-    <div className="flex flex-col rounded-card border border-line bg-surface">
+    <div className="flex flex-col overflow-hidden rounded-card border border-line bg-surface">
+      {group.deleteVote && <DeleteVoteCard key={`${group.deleteVote.startedAt}:${group.deleteVote.yes >= group.deleteVote.needed}`} group={group} me={me} onChange={onChange} pinned />}
       <div ref={list} onScroll={onScroll} className="relative h-[calc(100dvh-390px)] min-h-[300px] max-h-[600px] overflow-y-auto overscroll-contain px-3 py-3 sm:px-4" aria-live="polite" aria-relevant="additions">
         {loading && (
           <p role="status" className="flex h-full items-center justify-center gap-2 text-sm text-text-muted">
@@ -350,9 +394,11 @@ export default function ChatPanel({ group }) {
                 head={head}
                 tail={tail}
                 selected={selected === m.id}
-                onSelect={() => !m.deleted && setSelected(selected === m.id ? null : m.id)}
+                canModerate={canModerate}
+                onSelect={() => setSelected(selected === m.id ? null : m.id)}
                 onReply={() => reply(m)}
-                onDelete={() => setAsking(m)}
+                onDelete={(who) => setAsking({ m, who })}
+                onRemovePhoto={(url) => dropPhoto(m, url)}
               />
             </div>
           );
@@ -472,8 +518,14 @@ export default function ChatPanel({ group }) {
       )}
       {asking && (
         <ConfirmDialog
-          title="Delete this message?"
-          body="It's taken out of the chat for everyone."
+          title={asking.who === "me" ? "Delete it for you?" : "Delete it for everyone?"}
+          body={
+            asking.who === "me"
+              ? "It goes from your chat only. Everyone else still sees it."
+              : asking.m.mine
+                ? "It's taken out of the chat for everyone. They'll see \"Message deleted\"."
+                : "It's taken out of the chat for everyone. They'll see \"Message deleted by a leader\"."
+          }
           confirmLabel="Delete"
           onConfirm={() => remove(asking)}
           onClose={() => setAsking(null)}
