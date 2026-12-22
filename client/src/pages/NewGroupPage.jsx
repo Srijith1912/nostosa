@@ -1,18 +1,33 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import Layout from "../components/Layout";
 import { Button, Card, Field, Input, Textarea } from "../components/ui";
 import { GroupPhotoPicker, KindPicker } from "../components/groups/groupParts";
 import { createGroup } from "../services/groupService";
+import { getTripById } from "../services/tripService";
 import { errorText } from "../services/serverStatus";
 import { usePullBlock } from "../utils/pullBlock";
 
 // New group (/groups/new): name, a line about it, a photo and who can join.
-// The person making it leads it.
+// The person making it leads it. From a trip's "Plan with friends"
+// (/groups/new?trip=<id>) the trip is linked to the new group straight away.
 
 export default function NewGroupPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const tripId = params.get("trip") || "";
+  const [trip, setTrip] = useState(null);
+  useEffect(() => {
+    if (!tripId) return undefined;
+    let live = true;
+    getTripById(tripId)
+      .then((d) => live && setTrip(d.trip || d))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [tripId]);
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
   const [photo, setPhoto] = useState("");
@@ -30,7 +45,7 @@ export default function NewGroupPage() {
     setSaving(true);
     setError("");
     try {
-      const res = await createGroup({ name: name.trim(), about: about.trim(), photo, kind });
+      const res = await createGroup({ name: name.trim(), about: about.trim(), photo, kind, ...(tripId ? { tripId } : {}) });
       navigate(`/groups/${res.group.id}`, { replace: true });
     } catch (err) {
       setError(errorText(err, "Couldn't make the group. Try again."));
@@ -46,6 +61,12 @@ export default function NewGroupPage() {
           Groups
         </Link>
         <h1 className="mt-2 font-display text-[30px] font-bold leading-tight tracking-[-0.02em] sm:text-[36px]">New group</h1>
+        {tripId && (
+          <p className="mt-2 text-text-2">
+            {trip ? <><span className="font-semibold text-text">{trip.title || trip.destination}</span> will be the group's first trip.</> : "Your trip will be the group's first trip."}{" "}
+            Everyone you invite can see it.
+          </p>
+        )}
 
         <Card as="form" onSubmit={submit} noValidate className="mt-6 p-5 sm:p-6 space-y-5 !overflow-visible">
           <GroupPhotoPicker group={{ name: name || "Group" }} photo={photo} onChange={setPhoto} onError={setError} />

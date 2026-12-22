@@ -70,6 +70,26 @@ const tripSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // The group this trip is linked to (at most one). The trip still belongs
+    // to its maker (userId); the group's people can open it, and edit it as
+    // the group's editMode says. Unlinking just clears this.
+    group: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Group",
+      default: null,
+      index: true,
+    },
+    // Goes up by one with every saved change to the plan, so two people saving
+    // at once can't overwrite each other (a save names the version it began from)
+    version: {
+      type: Number,
+      default: 0,
+    },
+    editedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
   },
   { timestamps: true },
 );

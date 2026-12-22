@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, CalendarPlus, CheckCircle2, Eye, ImagePlus, Plus, Repeat, RotateCcw, Trash2, X } from "lucide-react";
+import { AlertCircle, CalendarPlus, CheckCircle2, Eye, ImagePlus, Plus, Repeat, RotateCcw, Trash2, UsersRound, X } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Button, Chip, DuskScene, labelClasses } from "../ui";
 import { budgetLabel, formatTripDates, travellersLabel } from "../../utils/tripOptions";
@@ -10,6 +10,24 @@ import { UNDO_MS, countdown, dayOfTrip, phaseOf, plural, whoColor } from "./trip
 // The pieces of My trips. onAction(kind, trip) is handled by the page.
 
 const dates = (trip) => formatTripDates(trip.startDate, trip.duration) || "No dates yet";
+
+// A trip someone else made, shared with you by a group
+const notMine = (trip) => trip.mine === false;
+
+// "Lisbon crew" (and who made it) under a group trip's title
+function GroupLine({ trip }) {
+  if (!trip.group?.name) return null;
+  return (
+    <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[13px] text-text-muted">
+      <UsersRound size={13} aria-hidden="true" className="shrink-0" />
+      <span className="truncate">
+        <span className="sr-only">In the group </span>
+        {trip.group.name}
+        {notMine(trip) && trip.madeBy ? ` · made by ${trip.madeBy.split(" ")[0]}` : ""}
+      </span>
+    </p>
+  );
+}
 
 export function PhaseChip({ trip }) {
   const phase = phaseOf(trip);
@@ -38,6 +56,9 @@ export function PackingBar({ packing, className = "" }) {
 // The last line of a card fits where the trip is in time
 function PhaseAction({ trip, packing, onAction }) {
   const phase = phaseOf(trip);
+  if (notMine(trip)) {
+    return phase === "past" ? <Button variant="secondary" icon={Repeat} onClick={() => onAction("again", trip)} className="w-full">Plan it again</Button> : null;
+  }
   if (phase === "someday") {
     return <Button variant="secondary" icon={CalendarPlus} onClick={() => onAction("dates", trip)} className="w-full">Pick dates</Button>;
   }
@@ -76,6 +97,7 @@ export function TripCard({ trip, packing, onAction }) {
           <p className="truncate text-[13px] text-text-2">
             {dates(trip)} · {plural(trip.duration, "day")} · {budgetLabel(trip.budget)}
           </p>
+          <GroupLine trip={trip} />
         </div>
         <TripMenu trip={trip} onAction={onAction} />
       </div>
@@ -97,6 +119,12 @@ export function TripRow({ trip, onAction }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate font-display text-[17px] font-semibold">{trip.title}</span>
           <span className="block truncate text-[13px] text-text-2">{dates(trip)} · {plural(trip.duration, "day")} · {budgetLabel(trip.budget)}</span>
+          {trip.group?.name && (
+            <span className="flex min-w-0 items-center gap-1 text-[13px] text-text-muted">
+              <UsersRound size={13} aria-hidden="true" className="shrink-0" />
+              <span className="truncate">{trip.group.name}</span>
+            </span>
+          )}
         </span>
       </Link>
       <span className="hidden sm:block"><PhaseChip trip={trip} /></span>

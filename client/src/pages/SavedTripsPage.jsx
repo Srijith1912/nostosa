@@ -284,7 +284,7 @@ export default function SavedTripsPage() {
         </div>
 
         <div className="mt-6">
-          {view === "year" && <YearStrip trips={all.filter((t) => matches(t, q))} onDates={setPicking} />}
+          {view === "year" && <YearStrip trips={all.filter((t) => matches(t, q))} onDates={(t) => (t.mine === false ? navigate(`/trips/${t._id}`) : setPicking(t))} />}
           {list.length === 0 ? (
             <div className={view === "year" ? "mt-6" : ""}><TabEmpty tab={tab} q={q} /></div>
           ) : view === "year" ? (

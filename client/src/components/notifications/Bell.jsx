@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bell as BellIcon, Crown, LogOut, ShieldCheck, Trash2, UserPlus, Users, Vote } from "lucide-react";
+import { Bell as BellIcon, Check, Crown, History, Link2, Link2Off, LogOut, Map as MapIcon, Send, ShieldCheck, Trash2, UserPlus, Users, Vote, X } from "lucide-react";
 import Avatar from "../ui/Avatar";
 import Button from "../ui/Button";
 import { listNotifications, markRead, unreadCount } from "../../services/notificationService";
@@ -18,6 +18,9 @@ function describe(n) {
   const who = n.actor?.name || "Someone";
   const group = n.group?.name || n.groupName || "a group";
   const to = n.group ? `/groups/${n.group.id}` : null;
+  const trip = n.data?.tripTitle || "a trip";
+  const tripTo = n.data?.trip ? `/trips/${n.data.trip}` : to;
+  const line = n.data?.line ? `${n.data.line}${n.data.more > 0 ? ` and ${n.data.more} more` : ""}` : "";
   switch (n.type) {
     case "group_invite":
       return { icon: UserPlus, tone: "lime", text: <><b>{who}</b> invited you to <b>{group}</b></>, to };
@@ -37,6 +40,29 @@ function describe(n) {
       return { icon: Trash2, tone: "coral", text: <><b>{n.groupName || "A group"}</b> was deleted</>, to: null };
     case "removed":
       return { icon: LogOut, tone: "coral", text: <><b>{who}</b> removed you from <b>{group}</b></>, to: null };
+    // Linked trips (step 2)
+    case "link_request":
+      return { icon: Link2, tone: "violet", text: <><b>{who}</b> wants to add <b>{trip}</b> to <b>{group}</b></>, to };
+    case "link_accepted":
+      return { icon: Check, tone: "teal", text: <><b>{trip}</b> is in <b>{group}</b> now</>, to: tripTo };
+    case "link_declined":
+      return { icon: X, tone: "coral", text: <><b>{who}</b> didn't add <b>{trip}</b> to <b>{group}</b></>, to };
+    case "trip_linked":
+      return { icon: MapIcon, tone: "sky", text: <><b>{who}</b> added <b>{trip}</b> to <b>{group}</b></>, to: tripTo };
+    case "trip_unlinked":
+      return { icon: Link2Off, tone: "amber", text: <><b>{who}</b> took <b>{trip}</b> out of <b>{group}</b>. It's yours alone again.</>, to: tripTo };
+    case "trip_changed":
+      return { icon: History, tone: "sky", text: <><b>{who}</b> changed <b>{trip}</b>: {line}</>, to: tripTo };
+    case "trip_suggestion":
+      return { icon: Send, tone: "violet", text: <><b>{who}</b> suggested changes to <b>{trip}</b>: {line}</>, to: tripTo };
+    case "suggestion_accepted":
+      return { icon: Check, tone: "teal", text: <><b>{who}</b> accepted your changes to <b>{trip}</b></>, to: tripTo };
+    case "suggestion_declined":
+      return { icon: X, tone: "coral", text: <><b>{who}</b> declined your changes to <b>{trip}</b></>, to: tripTo };
+    case "trip_vote":
+      return { icon: Vote, tone: "violet", text: <><b>{who}</b> started a vote to delete <b>{trip}</b> in <b>{group}</b></>, to };
+    case "trip_deleted":
+      return { icon: Trash2, tone: "coral", text: <>The group voted to delete <b>{trip}</b></>, to };
     default:
       return { icon: BellIcon, tone: "sky", text: <>Something new in <b>{group}</b></>, to };
   }

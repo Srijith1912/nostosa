@@ -1,17 +1,18 @@
 import { useId, useState } from "react";
 import { Button, Dialog, Field, Input, Textarea } from "../ui";
-import { GroupPhotoPicker, KindPicker } from "./groupParts";
+import { EditModePicker, GroupPhotoPicker, KindPicker } from "./groupParts";
 import { updateGroup } from "../../services/groupService";
 import { errorText } from "../../services/serverStatus";
 
 // Group settings, for the leader and co-leaders: name, about, photo, who can
-// join. Making a group public lets everyone waiting in.
+// join, who changes the trips. Making a group public lets everyone waiting in.
 export default function GroupSettingsDialog({ group, onClose, onChange }) {
   const titleId = useId();
   const [name, setName] = useState(group.name);
   const [about, setAbout] = useState(group.about || "");
   const [photo, setPhoto] = useState(group.photo || "");
   const [kind, setKind] = useState(group.kind);
+  const [editMode, setEditMode] = useState(group.editMode || "anyone");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -26,7 +27,7 @@ export default function GroupSettingsDialog({ group, onClose, onChange }) {
     setSaving(true);
     setError("");
     try {
-      onChange(await updateGroup(group.id, { name: name.trim(), about: about.trim(), photo, kind }));
+      onChange(await updateGroup(group.id, { name: name.trim(), about: about.trim(), photo, kind, editMode }));
       onClose();
     } catch (err) {
       setError(errorText(err, "Couldn't save. Try again."));
@@ -51,6 +52,7 @@ export default function GroupSettingsDialog({ group, onClose, onChange }) {
             {waiting === 1 ? "The person waiting to join gets in" : `The ${waiting} people waiting to join get in`} when you save.
           </p>
         )}
+        <EditModePicker value={editMode} onChange={setEditMode} name="settings-edit" />
         {error && <p role="alert" className="text-sm text-coral-soft light:text-coral-deep">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>

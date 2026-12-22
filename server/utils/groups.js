@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const Group = require("../models/Group");
+const Trip = require("../models/Trip");
 const Notification = require("../models/Notification");
 
 // The rules of groups (models/Group.js), kept apart from the routes so they
@@ -44,6 +45,11 @@ function removeMember(group, userId) {
   const leaving = memberOf(group, userId);
   if (!leaving) return { newLeader: null };
   group.members = group.members.filter((m) => !sameId(idOf(m.user), userId));
+  group.linkRequests = (group.linkRequests || []).filter((r) => !sameId(idOf(r.by), userId));
+  for (const v of group.tripVotes || []) {
+    v.yes = v.yes.filter((id) => !sameId(id, userId));
+    v.no = v.no.filter((id) => !sameId(id, userId));
+  }
   if (group.deleteVote) {
     group.deleteVote.yes = group.deleteVote.yes.filter((id) => !sameId(id, userId));
     group.deleteVote.no = group.deleteVote.no.filter((id) => !sameId(id, userId));
@@ -121,9 +127,18 @@ async function notify(users, type, { actor = null, group = null, data = {} } = {
 const leaderIds = (group) => group.members.filter((m) => leads(m.role)).map((m) => idOf(m.user));
 const memberIds = (group) => group.members.map((m) => idOf(m.user));
 
-// Deletes a group and tells everyone who was in it
+// "passed", "lapsed" or "open" for a vote to delete a linked trip
+function tripVoteState(group, vote) {
+  if (vote.yes.length >= votesNeeded(group)) return "passed";
+  if (new Date(vote.endsAt) <= new Date()) return "lapsed";
+  return "open";
+}
+
+// Deletes a group and tells everyone who was in it. Its trips go back to
+// whoever made them.
 async function deleteGroup(group, actor) {
   const ids = memberIds(group);
+  await Trip.updateMany({ group: group._id }, { $set: { group: null } });
   await Group.deleteOne({ _id: group._id });
   await notify(ids, "group_deleted", { actor, group: { _id: null, name: group.name } });
   return { deleted: true };
@@ -145,6 +160,7 @@ module.exports = {
   removeMember,
   successor,
   voteState,
+  tripVoteState,
   changeGroup,
   notify,
   leaderIds,

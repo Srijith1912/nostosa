@@ -2,12 +2,16 @@ const mongoose = require("mongoose");
 const Group = require("../models/Group");
 const User = require("../models/User");
 const Notification = require("../models/Notification");
+const Trip = require("../models/Trip");
+const Post = require("../models/Post");
+const TripChange = require("../models/TripChange");
+const TripSuggestion = require("../models/TripSuggestion");
 
 // Once someone has dealt with a bell line, it stops looking new
 const settled = (filter) => Notification.updateMany({ ...filter, read: false }, { $set: { read: true } }).catch(() => {});
 const {
   VOTE_DAYS, KINDS, GroupError, sameId, idOf, memberOf, roleOf, leads, newInviteCode, votesNeeded,
-  addMember, removeMember, voteState, changeGroup, notify, leaderIds, memberIds, deleteGroup,
+  addMember, removeMember, voteState, tripVoteState, changeGroup, notify, leaderIds, memberIds, deleteGroup,
 } = require("../utils/groups");
 
 // Groups (step 1 of roadmap 5): making them, finding them, joining, invites,
@@ -72,6 +76,7 @@ function detail(group, me) {
     ...summary(group, me),
     createdAt: group.createdAt,
     inviteCode: group.inviteCode,
+    editMode: group.editMode || "anyone",
     members,
     deleteVote: v
       ? {
@@ -94,7 +99,51 @@ function detail(group, me) {
   out.invites = group.invites
     .filter((i) => i.user && i.user._id && (leads(role) || sameId(idOf(i.invitedBy), me)))
     .map((i) => ({ user: person(i.user), invitedBy: person(i.invitedBy), at: i.at }));
+  // Trips waiting to be linked: leaders see all, others their own
+  out.linkRequests = (group.linkRequests || [])
+    .filter((r) => r.trip && r.trip._id && r.by && r.by._id && (leads(role) || sameId(r.by._id, me)))
+    .map((r) => ({ trip: tripCard(r.trip), by: person(r.by), at: r.at }));
+  out.tripVotes = (group.tripVotes || [])
+    .filter((v) => v.trip && v.trip._id)
+    .map((v) => ({
+      trip: { id: v.trip._id, title: v.trip.title || v.trip.destination },
+      by: person(v.by) || { id: v.by },
+      startedAt: v.startedAt,
+      endsAt: v.endsAt,
+      yes: v.yes.length,
+      no: v.no.length,
+      needed: votesNeeded(group),
+      myVote: v.yes.some((id) => sameId(id, me)) ? "yes" : v.no.some((id) => sameId(id, me)) ? "no" : null,
+    }));
   return out;
+}
+
+// A trip as a group's Trips list shows it
+const TRIP_CARD = "title destination duration startDate endDate userId updatedAt version generatedItinerary.days.activities.imageQuery";
+function tripCard(t, maker) {
+  const firstStop = t.generatedItinerary?.days?.[0]?.activities?.[0];
+  return {
+    id: t._id,
+    title: t.title || `Trip to ${t.destination}`,
+    destination: t.destination,
+    duration: t.duration,
+    startDate: t.startDate,
+    endDate: t.endDate,
+    updatedAt: t.updatedAt,
+    imageQuery: firstStop?.imageQuery || t.destination,
+    madeBy: maker ? person(maker) : null,
+  };
+}
+
+// The group's linked trips, newest first, for a member's view
+async function withTrips(body, groupId) {
+  const trips = await Trip.find({ group: groupId })
+    .select(TRIP_CARD)
+    .populate({ path: "userId", select: PERSON })
+    .sort({ startDate: 1, createdAt: -1 })
+    .lean();
+  body.trips = trips.map((t) => tripCard(t, t.userId));
+  return body;
 }
 
 const POPULATE = [
@@ -104,6 +153,10 @@ const POPULATE = [
   { path: "invites.user", select: PERSON },
   { path: "invites.invitedBy", select: PERSON },
   { path: "deleteVote.by", select: PERSON },
+  { path: "linkRequests.trip", select: TRIP_CARD },
+  { path: "linkRequests.by", select: PERSON },
+  { path: "tripVotes.trip", select: "title destination" },
+  { path: "tripVotes.by", select: PERSON },
 ];
 
 const load = (id) => Group.findById(id).populate(POPULATE);
@@ -116,6 +169,13 @@ async function settle(group, actor) {
     await Group.updateOne({ _id: group._id }, { $set: { deleteVote: null } });
     group.deleteVote = null;
   }
+  // Trip votes past their 7 days are dropped too
+  const lapsed = (group.tripVotes || []).filter((v) => tripVoteState(group, v) === "lapsed");
+  if (lapsed.length) {
+    const ids = lapsed.map((v) => idOf(v.trip));
+    await Group.updateOne({ _id: group._id }, { $pull: { tripVotes: { trip: { $in: ids } } } });
+    group.tripVotes = group.tripVotes.filter((v) => !ids.some((id) => sameId(id, idOf(v.trip))));
+  }
   return null;
 }
 
@@ -123,7 +183,7 @@ async function settle(group, actor) {
 async function answer(res, groupId, me, extra = {}, status = 200) {
   const group = await load(groupId);
   if (!group) return res.status(200).json({ success: true, deleted: true, ...extra });
-  const body = memberOf(group, me) ? detail(group, me) : summary(group, me);
+  const body = memberOf(group, me) ? await withTrips(detail(group, me), group._id) : summary(group, me);
   return res.status(status).json({ success: true, group: body, ...extra });
 }
 
@@ -189,9 +249,16 @@ exports.byLink = async (req, res) => {
 
 // ---- one group ----
 
-// POST /api/groups: { name, about?, photo?, kind } — you lead it
+// POST /api/groups: { name, about?, photo?, kind, tripId? } — you lead it.
+// tripId ("Plan with friends" on a trip) links a trip you made straight away.
 exports.createGroup = async (req, res) => {
   try {
+    let trip = null;
+    if (req.body.tripId) {
+      trip = validId(req.body.tripId) ? await Trip.findById(req.body.tripId).select("userId group") : null;
+      if (!trip || !sameId(trip.userId, req.user.id)) return res.status(404).json({ success: false, message: "Trip not found" });
+      if (trip.group) return res.status(409).json({ success: false, message: "That trip is already in a group." });
+    }
     const name = cleanText(req.body.name, 60);
     if (!name) return res.status(400).json({ success: false, message: "Give the group a name." });
     const kind = KINDS.includes(req.body.kind) ? req.body.kind : "private";
@@ -205,6 +272,7 @@ exports.createGroup = async (req, res) => {
       members: [{ user: req.user.id, role: "leader", joinedAt: new Date() }],
       inviteCode: newInviteCode(),
     });
+    if (trip) await Trip.updateOne({ _id: trip._id, group: null }, { $set: { group: group._id } });
     return answer(res, group._id, req.user.id, {}, 201);
   } catch (err) {
     fail(res, err, "Create group");
@@ -222,7 +290,9 @@ exports.getGroup = async (req, res) => {
     if (await settle(group, null)) {
       return res.status(404).json({ success: false, message: "This group was deleted." });
     }
-    if (memberOf(group, me)) return res.status(200).json({ success: true, group: detail(group, me) });
+    if (memberOf(group, me)) {
+      return res.status(200).json({ success: true, group: await withTrips(detail(group, me), group._id) });
+    }
     const allowed =
       group.kind !== "private" || statusOf(group, me) || (req.query.code && req.query.code === group.inviteCode);
     if (!allowed) return res.status(404).json({ success: false, message: "Group not found" });
@@ -249,6 +319,10 @@ exports.updateGroup = async (req, res) => {
       const photo = cleanPhoto(req.body.photo);
       if (photo === null) throw new GroupError(400, "That photo link doesn't work.");
       if (photo !== undefined) group.photo = photo;
+      if (req.body.editMode !== undefined) {
+        if (!["leaders", "anyone"].includes(req.body.editMode)) throw new GroupError(400, "Pick who can edit the trips.");
+        group.editMode = req.body.editMode;
+      }
       if (req.body.kind !== undefined) {
         if (!KINDS.includes(req.body.kind)) throw new GroupError(400, "Pick public, approval or private.");
         group.kind = req.body.kind;
@@ -586,5 +660,212 @@ exports.castBallot = async (req, res) => {
     return answer(res, req.params.id, me);
   } catch (err) {
     fail(res, err, "Vote");
+  }
+};
+
+// ---- linked trips (step 2) ----
+
+const tripData = (trip) => ({ trip: String(trip._id), tripTitle: trip.title || trip.destination });
+
+// Links a trip to a group if it's still free. false when someone beat us to it.
+async function linkTrip(tripId, makerId, groupId) {
+  // (already in this group counts: changeGroup may run this twice)
+  const r = await Trip.updateOne({ _id: tripId, userId: makerId, group: { $in: [null, groupId] } }, { $set: { group: groupId } });
+  return r.matchedCount === 1;
+}
+
+// POST /api/groups/:id/trips { tripId } — a member links a trip they made.
+// A leader's goes straight in; anyone else's waits for a leader.
+exports.linkTripToGroup = async (req, res) => {
+  try {
+    const me = req.user.id;
+    const trip = validId(req.body.tripId) ? await Trip.findById(req.body.tripId).select("userId group title destination") : null;
+    if (!trip || !sameId(trip.userId, me)) return res.status(404).json({ success: false, message: "You can only link a trip you made." });
+    if (trip.group) {
+      const here = sameId(trip.group, req.params.id);
+      return res.status(409).json({ success: false, message: here ? "That trip is already in this group." : "That trip is already in another group." });
+    }
+    let outcome = "linked";
+    await changeGroup(req.params.id, async (group) => {
+      const role = roleOf(group, me);
+      if (!role) throw new GroupError(403, "Only people in the group can add trips.");
+      group.lastActivityAt = new Date();
+      if (leads(role)) {
+        if (!(await linkTrip(trip._id, me, group._id))) throw new GroupError(409, "That trip is already in a group.");
+        group.linkRequests = group.linkRequests.filter((r) => !sameId(idOf(r.trip), trip._id));
+        outcome = "linked";
+        return { after: (g) => notify(memberIds(g), "trip_linked", { actor: me, group: g, data: tripData(trip) }) };
+      }
+      outcome = "requested";
+      if (group.linkRequests.some((r) => sameId(idOf(r.trip), trip._id))) return {};
+      group.linkRequests.push({ trip: trip._id, by: me, at: new Date() });
+      return { after: (g) => notify(leaderIds(g), "link_request", { actor: me, group: g, data: tripData(trip) }) };
+    });
+    return answer(res, req.params.id, me, { outcome });
+  } catch (err) {
+    fail(res, err, "Link trip");
+  }
+};
+
+// POST /api/groups/:id/trips/:tripId/decide { accept } — a leader or co-leader
+exports.decideLink = async (req, res) => {
+  try {
+    const me = req.user.id;
+    const accept = req.body.accept === true;
+    await changeGroup(req.params.id, async (group) => {
+      if (!leads(roleOf(group, me))) throw new GroupError(403, "Only the leader and co-leaders can add trips.");
+      const r = group.linkRequests.find((x) => sameId(idOf(x.trip), req.params.tripId));
+      if (!r) throw new GroupError(404, "That request isn't there any more.");
+      group.linkRequests = group.linkRequests.filter((x) => x !== r);
+      const trip = await Trip.findById(r.trip).select("title destination");
+      if (!trip) return {};
+      const by = idOf(r.by);
+      if (accept) {
+        // They might have left, or put the trip in another group meanwhile
+        if (!memberOf(group, by)) throw new GroupError(409, "They're not in the group any more.");
+        if (!(await linkTrip(trip._id, by, group._id))) {
+          await Group.updateOne({ _id: group._id }, { $pull: { linkRequests: { trip: trip._id } } });
+          throw new GroupError(409, "That trip is in another group now, or it was deleted.");
+        }
+        group.lastActivityAt = new Date();
+      }
+      return {
+        after: async (g) => {
+          await settled({ type: "link_request", group: g._id, "data.trip": String(trip._id) });
+          await notify(by, accept ? "link_accepted" : "link_declined", { actor: me, group: g, data: tripData(trip) });
+          if (accept) {
+            await notify(memberIds(g).filter((u) => !sameId(u, by)), "trip_linked", { actor: by, group: g, data: tripData(trip) });
+          }
+        },
+      };
+    });
+    return answer(res, req.params.id, me);
+  } catch (err) {
+    fail(res, err, "Decide link");
+  }
+};
+
+// DELETE /api/groups/:id/trips/:tripId/request — the person who asked takes it back
+exports.cancelLinkRequest = async (req, res) => {
+  try {
+    const me = req.user.id;
+    await changeGroup(req.params.id, (group) => {
+      group.linkRequests = group.linkRequests.filter(
+        (x) => !(sameId(idOf(x.trip), req.params.tripId) && sameId(idOf(x.by), me)),
+      );
+      return {};
+    });
+    await settled({ type: "link_request", group: req.params.id, "data.trip": String(req.params.tripId) });
+    return answer(res, req.params.id, me);
+  } catch (err) {
+    fail(res, err, "Cancel link request");
+  }
+};
+
+// Clears what a group kept about one of its trips (votes, suggestions)
+async function forgetTrip(groupId, tripId) {
+  await Group.updateOne({ _id: groupId }, { $pull: { tripVotes: { trip: tripId }, linkRequests: { trip: tripId } } });
+  await TripSuggestion.deleteMany({ trip: tripId });
+}
+
+// DELETE /api/groups/:id/trips/:tripId — a leader or co-leader unlinks it; it
+// goes back to the person who made it, who keeps it
+exports.unlinkTrip = async (req, res) => {
+  try {
+    const me = req.user.id;
+    if (!validId(req.params.tripId)) return res.status(404).json({ success: false, message: "Trip not found" });
+    const group = await Group.findById(req.params.id).select("name members");
+    if (!group) return res.status(404).json({ success: false, message: "Group not found" });
+    if (!leads(roleOf(group, me))) {
+      return res.status(403).json({ success: false, message: "Only the leader and co-leaders can unlink trips." });
+    }
+    const trip = await Trip.findOneAndUpdate({ _id: req.params.tripId, group: group._id }, { $set: { group: null } });
+    if (!trip) return res.status(404).json({ success: false, message: "That trip isn't in this group." });
+    await forgetTrip(group._id, trip._id);
+    await notify(trip.userId, "trip_unlinked", { actor: me, group, data: tripData(trip) });
+    return answer(res, req.params.id, me);
+  } catch (err) {
+    fail(res, err, "Unlink trip");
+  }
+};
+
+// Deletes a linked trip after its vote passed, and tells the group
+async function deleteLinkedTrip(group, tripId, actor) {
+  const trip = await Trip.findOneAndDelete({ _id: tripId, group: group._id });
+  if (!trip) return;
+  await Post.updateMany({ trip: trip._id }, { $set: { trip: null } });
+  await TripChange.deleteMany({ trip: trip._id });
+  await forgetTrip(group._id, trip._id);
+  await notify(memberIds(group), "trip_deleted", { actor, group, data: tripData(trip) });
+}
+
+// POST /api/groups/:id/trips/:tripId/vote — the leader proposes deleting a
+// linked trip, voting yes. Passes like the group vote: more than half say yes.
+exports.startTripVote = async (req, res) => {
+  try {
+    const me = req.user.id;
+    if (!validId(req.params.tripId)) return res.status(404).json({ success: false, message: "Trip not found" });
+    const trip = await Trip.findOne({ _id: req.params.tripId, group: req.params.id }).select("title destination");
+    if (!trip) return res.status(404).json({ success: false, message: "That trip isn't in this group." });
+    let passed = null;
+    await changeGroup(req.params.id, (group) => {
+      if (roleOf(group, me) !== "leader") throw new GroupError(403, "Only the leader can propose deleting a trip.");
+      const open = group.tripVotes.find((v) => sameId(idOf(v.trip), trip._id));
+      if (open && tripVoteState(group, open) === "open") throw new GroupError(409, "There's already a vote on this trip.");
+      group.tripVotes = group.tripVotes.filter((v) => !sameId(idOf(v.trip), trip._id));
+      const vote = { trip: trip._id, by: me, startedAt: new Date(), endsAt: new Date(Date.now() + VOTE_DAYS * 86400000), yes: [me], no: [] };
+      group.tripVotes.push(vote);
+      if (tripVoteState(group, vote) === "passed") {
+        passed = group;
+        return {};
+      }
+      return { after: (g) => notify(memberIds(g), "trip_vote", { actor: me, group: g, data: tripData(trip) }) };
+    });
+    if (passed) await deleteLinkedTrip(passed, trip._id, me);
+    return answer(res, req.params.id, me, passed ? { tripDeleted: true } : {});
+  } catch (err) {
+    fail(res, err, "Start trip vote");
+  }
+};
+
+// DELETE /api/groups/:id/trips/:tripId/vote — the leader calls it off
+exports.cancelTripVote = async (req, res) => {
+  try {
+    const me = req.user.id;
+    await changeGroup(req.params.id, (group) => {
+      if (roleOf(group, me) !== "leader") throw new GroupError(403, "Only the leader can call off the vote.");
+      group.tripVotes = group.tripVotes.filter((v) => !sameId(idOf(v.trip), req.params.tripId));
+      return {};
+    });
+    return answer(res, req.params.id, me);
+  } catch (err) {
+    fail(res, err, "Cancel trip vote");
+  }
+};
+
+// POST /api/groups/:id/trips/:tripId/vote/ballot { yes } — any member
+exports.castTripBallot = async (req, res) => {
+  try {
+    const me = req.user.id;
+    const yes = req.body.yes === true;
+    let passed = null;
+    await changeGroup(req.params.id, (group) => {
+      if (!memberOf(group, me)) throw new GroupError(403, "Only people in the group can vote.");
+      const v = group.tripVotes.find((x) => sameId(idOf(x.trip), req.params.tripId));
+      if (!v || tripVoteState(group, v) === "lapsed") throw new GroupError(409, "That vote has ended.");
+      v.yes = v.yes.filter((id) => !sameId(id, me));
+      v.no = v.no.filter((id) => !sameId(id, me));
+      (yes ? v.yes : v.no).push(me);
+      if (tripVoteState(group, v) === "passed") passed = group;
+      return {};
+    });
+    let tripDeleted = false;
+    if (passed) {
+      await deleteLinkedTrip(passed, req.params.tripId, me);
+      tripDeleted = true;
+    }
+    return answer(res, req.params.id, me, tripDeleted ? { tripDeleted } : {});
+  } catch (err) {
+    fail(res, err, "Trip vote");
   }
 };

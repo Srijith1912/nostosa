@@ -119,6 +119,45 @@ export function KindPicker({ value, onChange, name = "group-kind" }) {
   );
 }
 
+// Who changes the group's trips (the trip's maker always can)
+const EDIT_MODES = [
+  ["anyone", "Anyone", "Members suggest changes; a leader or co-leader accepts each one before the others see it."],
+  ["leaders", "Leaders only", "The leader and co-leaders edit. Everyone else looks."],
+];
+
+export function EditModePicker({ value, onChange, name = "group-edit" }) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-2 text-[13px] font-semibold text-text-2">Who changes the trips</legend>
+      {EDIT_MODES.map(([mode, label, text]) => {
+        const on = value === mode;
+        return (
+          <label
+            key={mode}
+            className={`flex gap-3 p-3 rounded-field border cursor-pointer transition ${
+              on ? "border-accent bg-raised" : "border-line bg-surface hover:bg-raised"
+            }`}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={mode}
+              checked={on}
+              onChange={() => onChange(mode)}
+              className="mt-1 h-[18px] w-[18px] shrink-0 accent-[rgb(var(--accent))]"
+            />
+            <span>
+              <span className="block font-semibold text-sm text-text">{label}</span>
+              <span className="block mt-0.5 text-[13px] text-text-2 leading-snug">{text}</span>
+            </span>
+          </label>
+        );
+      })}
+      <p className="text-[13px] text-text-muted">Whoever made a trip can always edit it.</p>
+    </fieldset>
+  );
+}
+
 // Picks a group photo: uploads to Cloudinary where that's set up
 export function GroupPhotoPicker({ group, photo, onChange, onError }) {
   const [busy, setBusy] = useState(false);

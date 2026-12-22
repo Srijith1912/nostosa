@@ -1,5 +1,11 @@
 const Trip = require("../models/Trip");
+const Group = require("../models/Group");
+const TripChange = require("../models/TripChange");
+const TripSuggestion = require("../models/TripSuggestion");
 const OpenAI = require("openai");
+const { tripAccess, tripFor } = require("../utils/tripAccess");
+const { describeChanges } = require("../utils/tripChanges");
+const { logTripChange } = require("../utils/tripLog");
 const { getPins } = require("./geoController");
 const { sendTripPlaces } = require("./placeController");
 const { sendWeather } = require("./weatherController");
@@ -283,15 +289,28 @@ const saveTrip = async (req, res) => {
   }
 };
 
-// @desc    Get all trips for the logged-in user
+// @desc    Your trips, and the trips linked to groups you're in. A group
+//          trip someone else made comes without its maker's notes, and with
+//          group: { _id, name } and mine: false. ?mine=1 gives only yours.
 // @route   GET /api/trips
 // @access  Private
 const getTrips = async (req, res) => {
   try {
+    const me = req.user.id;
+    const groupIds = req.query.mine ? [] : await Group.find({ "members.user": me }).distinct("_id");
     // ?summary=1 leaves out the itineraries and notes, for pickers and counts
-    const trips = await Trip.find({ userId: req.user.id })
-      .select(req.query.summary ? "title destination duration startDate shareId" : "")
-      .sort({ createdAt: -1 });
+    const found = await Trip.find(groupIds.length ? { $or: [{ userId: me }, { group: { $in: groupIds } }] } : { userId: me })
+      .select(req.query.summary ? "title destination duration startDate shareId group userId" : "")
+      .populate({ path: "group", select: "name" })
+      .populate({ path: "userId", select: "name" })
+      .sort({ createdAt: -1 })
+      .lean();
+    const trips = found.map((t) => {
+      const mine = String(t.userId?._id || t.userId) === me;
+      const { userId, ...rest } = t;
+      if (!mine) delete rest.notes;
+      return { ...rest, userId: userId?._id || userId, mine, madeBy: mine ? null : userId?.name || "" };
+    });
     res.status(200).json({ trips });
   } catch (error) {
     console.error("getTrips error:", error);
@@ -310,14 +329,16 @@ const getTripById = async (req, res) => {
       return res.status(404).json({ message: "Trip not found" });
     }
 
-    if (trip.userId.toString() !== req.user.id) {
+    const access = await tripAccess(trip, req.user.id);
+    if (!access) {
       return res
         .status(403)
         .json({ message: "Not authorized to view this trip" });
     }
 
-    res.status(200).json({ trip });
+    res.status(200).json({ trip: tripFor(trip, access) });
   } catch (error) {
+    if (error.name === "CastError") return res.status(404).json({ message: "Trip not found" });
     console.error("getTripById error:", error);
     res.status(500).json({ message: "Server error fetching trip" });
   }
@@ -339,8 +360,16 @@ const deleteTrip = async (req, res) => {
         .status(403)
         .json({ message: "Not authorized to delete this trip" });
     }
+    if (trip.group) {
+      return res.status(409).json({
+        message: "This trip is in a group. A leader can unlink it first, or start a vote to delete it.",
+      });
+    }
 
     await trip.deleteOne();
+    // What it gathered while it was in a group
+    await TripChange.deleteMany({ trip: trip._id });
+    await TripSuggestion.deleteMany({ trip: trip._id });
     res.status(200).json({ message: "Trip deleted successfully" });
   } catch (error) {
     console.error("deleteTrip error:", error);
@@ -348,7 +377,40 @@ const deleteTrip = async (req, res) => {
   }
 };
 
-// Update trip title
+// Plan fields: the ones a group's editors change and "what changed" describes
+const PLAN_FIELDS = ["title", "startDate", "generatedItinerary"];
+
+// Reads the plan fields of a save: { title?, startDate? (Date|null), generatedItinerary? },
+// or { error } for a date that isn't one
+function planChanges(body) {
+  const out = {};
+  if (body.title !== undefined) out.title = String(body.title).slice(0, 120);
+  if (body.startDate !== undefined) {
+    const start = body.startDate ? new Date(`${String(body.startDate).slice(0, 10)}T00:00:00Z`) : null;
+    if (start && Number.isNaN(start.getTime())) return { error: "That date isn't valid" };
+    out.startDate = start;
+  }
+  if (body.generatedItinerary !== undefined) out.generatedItinerary = body.generatedItinerary;
+  return out;
+}
+
+// Puts plan changes on a trip, keeping its length and last day in step
+function applyPlan(trip, plan) {
+  if (plan.title !== undefined) trip.title = plan.title;
+  if (plan.startDate !== undefined) trip.startDate = plan.startDate;
+  if (plan.generatedItinerary !== undefined) {
+    trip.generatedItinerary = plan.generatedItinerary;
+    const days = plan.generatedItinerary?.days;
+    if (Array.isArray(days) && days.length > 0) trip.duration = days.length;
+  }
+  if (plan.startDate !== undefined || plan.generatedItinerary !== undefined) {
+    trip.endDate = trip.startDate ? new Date(trip.startDate.getTime() + ((trip.duration || 1) - 1) * 86400000) : null;
+  }
+}
+
+// Update a trip: notes (the maker only), and the plan (whoever may edit it).
+// A plan save may name baseVersion, the version it started from; if someone
+// saved in between, it's refused with 409 and the trip as it is now.
 const updateTrip = async (req, res) => {
   try {
     const trip = await Trip.findById(req.params.id);
@@ -357,40 +419,50 @@ const updateTrip = async (req, res) => {
       return res.status(404).json({ message: "Trip not found" });
     }
 
-    if (trip.userId.toString() !== req.user.id) {
+    const access = await tripAccess(trip, req.user.id);
+    if (!access) {
       return res.status(403).json({ message: "Not authorized" });
     }
-
-    if (req.body.title !== undefined) {
-      trip.title = req.body.title;
+    const touchesPlan = PLAN_FIELDS.some((f) => req.body[f] !== undefined);
+    if (req.body.notes !== undefined && !access.isOwner) {
+      return res.status(403).json({ message: "Only the person who made the trip can change its notes." });
     }
+    if (touchesPlan && !access.canEdit) {
+      return res.status(403).json({
+        message: access.canSuggest
+          ? "In this group your changes go to a leader first. Use Suggest changes."
+          : "Only the leaders of this trip's group can change it.",
+      });
+    }
+    const plan = planChanges(req.body);
+    if (plan.error) return res.status(400).json({ message: plan.error });
+    if (touchesPlan && typeof req.body.baseVersion === "number" && req.body.baseVersion !== (trip.version || 0)) {
+      await trip.populate({ path: "editedBy", select: "name" });
+      const changedBy = trip.editedBy ? { id: trip.editedBy._id, name: trip.editedBy.name } : null;
+      return res.status(409).json({
+        message: `${changedBy?.name || "Someone"} changed this trip after you started editing.`,
+        conflict: true,
+        trip: tripFor(trip.depopulate("editedBy"), access),
+        changedBy,
+      });
+    }
+    // Only a real change counts (the editor sends the title back unchanged)
+    const lines = touchesPlan ? describeChanges(trip, plan) : [];
+
     if (req.body.notes !== undefined) {
       trip.notes = cleanNotes(req.body.notes);
     }
-    // Dates, picked later for a trip saved without them ("" or null clears them)
-    if (req.body.startDate !== undefined) {
-      const start = req.body.startDate ? new Date(`${String(req.body.startDate).slice(0, 10)}T00:00:00Z`) : null;
-      if (start && Number.isNaN(start.getTime())) {
-        return res.status(400).json({ message: "That date isn't valid" });
-      }
-      trip.startDate = start;
-    }
-    if (req.body.generatedItinerary !== undefined) {
-      trip.generatedItinerary = req.body.generatedItinerary;
-      // Keep the trip's duration in sync when days are added/removed.
-      const days = req.body.generatedItinerary?.days;
-      if (Array.isArray(days) && days.length > 0) {
-        trip.duration = days.length;
-      }
-    }
-    // The last day follows the first day and the (possibly new) length
-    if (req.body.startDate !== undefined || req.body.generatedItinerary !== undefined) {
-      trip.endDate = trip.startDate ? new Date(trip.startDate.getTime() + ((trip.duration || 1) - 1) * 86400000) : null;
+    if (touchesPlan) {
+      applyPlan(trip, plan);
+      trip.version = (trip.version || 0) + 1;
+      trip.editedBy = req.user.id;
     }
 
     const updatedTrip = await trip.save();
-    res.json({ trip: updatedTrip });
+    if (lines.length) await logTripChange(updatedTrip, req.user.id, lines);
+    res.json({ trip: tripFor(updatedTrip, access) });
   } catch (error) {
+    if (error.name === "CastError") return res.status(404).json({ message: "Trip not found" });
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
@@ -505,9 +577,9 @@ const sharedPins = async (req, res) => {
 // @access  Private (the trip's owner)
 const getTripPlaces = async (req, res) => {
   try {
-    const trip = await Trip.findById(req.params.id).select("userId destination startDate generatedItinerary").lean();
+    const trip = await Trip.findById(req.params.id).select("userId group destination startDate generatedItinerary").lean();
     if (!trip) return res.status(404).json({ message: "Trip not found" });
-    if (trip.userId.toString() !== req.user.id) {
+    if (!(await tripAccess(trip, req.user.id))) {
       return res.status(403).json({ message: "Not authorized to view this trip" });
     }
     return sendTripPlaces(res, trip);

@@ -2,19 +2,20 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Settings } from "lucide-react";
 import Layout from "../components/Layout";
-import { Button } from "../components/ui";
+import { Button, Tabs } from "../components/ui";
 import { useAuth } from "../contexts/useAuth";
 import JoinCard from "../components/groups/JoinCard";
 import PeoplePanel from "../components/groups/PeoplePanel";
+import TripsPanel from "../components/groups/TripsPanel";
 import GroupSettingsDialog from "../components/groups/GroupSettingsDialog";
 import { GroupTile, KindChip } from "../components/groups/groupParts";
 import { peopleCount } from "../components/groups/groupData";
 import { getGroup, groupByLink } from "../services/groupService";
 import { errorText } from "../services/serverStatus";
 
-// One group (/groups/:id): members see the group (People for now; the chat,
-// trips and costs come next); anyone else sees the join card. The invite link
-// (/g/:code) is GroupLinkPage below.
+// One group (/groups/:id): members see the group's tabs (Trips, People; the
+// chat and costs come next); anyone else sees the join card. ?tab= picks the
+// tab. The invite link (/g/:code) is GroupLinkPage below.
 
 function Shell({ children }) {
   return (
@@ -53,8 +54,15 @@ function useGroupAnswers(setGroup) {
 
 export default function GroupPage() {
   const { id } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const code = params.get("code") || "";
+  const tab = params.get("tab") === "people" ? "people" : "trips";
+  const pickTab = (t) => {
+    const next = new URLSearchParams(params);
+    if (t === "trips") next.delete("tab");
+    else next.set("tab", t);
+    setParams(next, { replace: true });
+  };
   const { user } = useAuth();
   const [state, setState] = useState({ for: null, group: null, error: "", missing: "" });
   const [editing, setEditing] = useState(false);
@@ -124,11 +132,23 @@ export default function GroupPage() {
         )}
       </header>
 
-      <div className="mt-6 shadow-[inset_0_-1px_0_rgb(var(--line))]">
-        <h2 className="inline-flex h-12 items-center border-b-2 border-accent text-sm font-semibold">People</h2>
+      <div className="mt-6">
+        <Tabs
+          label="Group"
+          value={tab}
+          onChange={pickTab}
+          tabs={[
+            { id: "trips", label: "Trips", panelId: "group-panel", count: (g.trips || []).length },
+            { id: "people", label: "People", panelId: "group-panel", count: g.memberCount },
+          ]}
+        />
       </div>
-      <div className="mt-5">
-        <PeoplePanel group={g} me={user?.id} onChange={apply} />
+      <div role="tabpanel" id="group-panel" aria-labelledby={`tab-${tab}`} className="mt-5">
+        {tab === "trips" ? (
+          <TripsPanel group={g} me={user?.id} onChange={apply} />
+        ) : (
+          <PeoplePanel group={g} me={user?.id} onChange={apply} />
+        )}
       </div>
 
       {editing && <GroupSettingsDialog group={g} onClose={() => setEditing(false)} onChange={apply} />}

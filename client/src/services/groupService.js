@@ -41,5 +41,14 @@ export const startDeleteVote = (id) => data(API.post(`/${id}/delete-vote`));
 export const cancelDeleteVote = (id) => data(API.delete(`/${id}/delete-vote`));
 export const vote = (id, yes) => data(API.post(`/${id}/delete-vote/ballot`, { yes }));
 
+// Linked trips. linkTrip answers with { group, outcome: "linked" | "requested" }.
+export const linkTrip = (id, tripId) => data(API.post(`/${id}/trips`, { tripId }));
+export const decideLink = (id, tripId, accept) => data(API.post(`/${id}/trips/${tripId}/decide`, { accept }));
+export const cancelLinkRequest = (id, tripId) => data(API.delete(`/${id}/trips/${tripId}/request`));
+export const unlinkTrip = (id, tripId) => data(API.delete(`/${id}/trips/${tripId}`));
+export const startTripVote = (id, tripId) => data(API.post(`/${id}/trips/${tripId}/vote`));
+export const cancelTripVote = (id, tripId) => data(API.delete(`/${id}/trips/${tripId}/vote`));
+export const tripVote = (id, tripId, yes) => data(API.post(`/${id}/trips/${tripId}/vote/ballot`, { yes }));
+
 // The address an invite link opens
 export const inviteUrl = (code) => `${window.location.origin}/g/${code}`;

@@ -7,17 +7,23 @@ const WIDTH = 224;
 
 // A trip's ⋮ menu. It opens below the button, or above it when there isn't
 // room below, and lines up with whichever side keeps it on screen.
-// onAction(kind, trip): edit, duplicate, dates, share, profile, delete
+// onAction(kind, trip): edit, duplicate, dates, share, profile, delete.
+// A group trip someone else made only opens or copies; one of yours that's in
+// a group can't be deleted from here (its group decides that).
 export default function TripMenu({ trip, onAction }) {
   const [open, setOpen] = useState(null); // null, or { up, left }
   const ref = useRef(null);
-  const items = [
+  const theirs = trip.mine === false;
+  const items = theirs ? [
+    ["edit", "Open trip", Pencil],
+    ["duplicate", "Make my own copy", Copy],
+  ] : [
     ["edit", "Edit itinerary", Pencil],
     ["duplicate", "Duplicate", Copy],
     phaseOf(trip) === "someday" && ["dates", "Pick dates", CalendarPlus],
     ["share", "Copy share link", Share2],
     ["profile", trip.showOnProfile ? "Hide from profile" : "Show on profile", trip.showOnProfile ? EyeOff : Eye],
-    ["delete", "Delete", Trash2, "text-coral-soft light:text-coral-deep"],
+    !trip.group && ["delete", "Delete", Trash2, "text-coral-soft light:text-coral-deep"],
   ].filter(Boolean);
 
   useEffect(() => {

@@ -7,7 +7,11 @@ const { ObjectId } = mongoose.Schema.Types;
 // migration. groupName is kept for groups that have since been deleted.
 //
 // type: group_invite · join_request · join_accepted · made_coleader ·
-//       new_leader · delete_vote · group_deleted · removed
+//       new_leader · delete_vote · group_deleted · removed ·
+//       (trips) link_request · link_accepted · link_declined · trip_linked ·
+//       trip_unlinked · trip_changed · trip_suggestion · suggestion_accepted ·
+//       suggestion_declined · trip_vote · trip_deleted
+// data.trip / data.tripTitle name the trip; data.line is the first change line
 const notificationSchema = new mongoose.Schema(
   {
     user: { type: ObjectId, ref: "User", required: true },

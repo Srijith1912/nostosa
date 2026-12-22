@@ -5,6 +5,8 @@ const User = require("../models/User");
 const Trip = require("../models/Trip");
 const Post = require("../models/Post");
 const Group = require("../models/Group");
+const TripChange = require("../models/TripChange");
+const TripSuggestion = require("../models/TripSuggestion");
 const { changeGroup, deleteGroup, notify, removeMember, voteState } = require("../utils/groups");
 const { forgetPerson } = require("./notificationController");
 
@@ -116,6 +118,13 @@ exports.deleteAccount = async (req, res) => {
       { $or: [{ "requests.user": me }, { "invites.user": me }, { "invites.invitedBy": me }] },
       { $pull: { requests: { user: me }, invites: { $or: [{ user: me }, { invitedBy: me }] } } },
     );
+    // Their trips leave the groups they were in, with what was waiting on them
+    await Group.updateMany(
+      { $or: [{ "linkRequests.trip": { $in: tripIds } }, { "tripVotes.trip": { $in: tripIds } }, { "linkRequests.by": me }] },
+      { $pull: { linkRequests: { $or: [{ trip: { $in: tripIds } }, { by: me }] }, tripVotes: { trip: { $in: tripIds } } } },
+    );
+    await TripChange.deleteMany({ trip: { $in: tripIds } });
+    await TripSuggestion.deleteMany({ $or: [{ trip: { $in: tripIds } }, { by: me }] });
     await forgetPerson(me);
     await User.deleteOne({ _id: me });
 

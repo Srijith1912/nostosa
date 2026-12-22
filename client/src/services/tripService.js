@@ -69,10 +69,11 @@ export const getTrips = async () => {
   }
 };
 
-// Titles, places and dates only (no itineraries), for pickers and counts
+// Titles, places and dates only (no itineraries), for pickers and counts.
+// Only the trips you made, not the ones your groups share with you.
 export const getTripSummaries = async () => {
   const response = await axios.get(BASE, {
-    params: { summary: 1 },
+    params: { summary: 1, mine: 1 },
     headers: getAuthHeader(),
   });
   return response.data.trips;
@@ -104,12 +105,44 @@ export const getTripById = async (id) => {
   }
 };
 
-// updates: { title?, generatedItinerary? }
+// updates: { title?, generatedItinerary?, startDate?, notes?, baseVersion? }.
+// With baseVersion, a save that someone else beat comes back as a 409 whose
+// data is { conflict: true, trip, changedBy: { id, name } }.
 export const updateTrip = async (id, updates) => {
   const response = await axios.put(`${BASE}/${id}`, updates, {
     headers: getAuthHeader(),
   });
   keepTrip(response.data?.trip || response.data);
+  return response.data;
+};
+
+// ---- Group trips: what changed, and members' suggested edits ----
+
+export const getTripChanges = async (id) => {
+  const response = await axios.get(`${BASE}/${id}/changes`, { headers: getAuthHeader() });
+  return response.data.changes;
+};
+
+export const getSuggestions = async (id) => {
+  const response = await axios.get(`${BASE}/${id}/suggestions`, { headers: getAuthHeader() });
+  return response.data.suggestions;
+};
+
+// changes: { generatedItinerary?, title?, startDate?, baseVersion }
+export const suggestChanges = async (id, changes) => {
+  const response = await axios.post(`${BASE}/${id}/suggestions`, changes, { headers: getAuthHeader() });
+  return response.data;
+};
+
+// Accepting answers with { trip }; declining with { declined: true }
+export const decideSuggestion = async (id, sid, accept) => {
+  const response = await axios.post(`${BASE}/${id}/suggestions/${sid}`, { accept }, { headers: getAuthHeader() });
+  if (response.data?.trip) keepTrip(response.data.trip);
+  return response.data;
+};
+
+export const withdrawSuggestion = async (id, sid) => {
+  const response = await axios.delete(`${BASE}/${id}/suggestions/${sid}`, { headers: getAuthHeader() });
   return response.data;
 };
 

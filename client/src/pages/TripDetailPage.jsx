@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, Link2, Loader2, MapPin, PencilLine, Share2, Sparkles, Trash2 } from "lucide-react";
-import { deleteTripById, getTripById, updateTrip } from "../services/tripService";
+import { ArrowLeft, Check, Eye, Link2, Loader2, MapPin, PencilLine, Send, Share2, Sparkles, Trash2, UsersRound } from "lucide-react";
+import { deleteTripById, getTripById, suggestChanges, updateTrip } from "../services/tripService";
 import Layout from "../components/Layout";
 import MapView from "../components/MapView";
 import PackingList from "../components/PackingList";
@@ -19,7 +19,8 @@ import TripBasics from "../components/itinerary/TripBasics";
 import { BeforeYouGo, PlaceSheet } from "../components/itinerary/PlaceInfo";
 import usePlaceInfo from "../components/itinerary/usePlaceInfo";
 import useDayRoutes from "../components/itinerary/useDayRoutes";
-import { Button, Tabs } from "../components/ui";
+import { Button, Dialog, Tabs } from "../components/ui";
+import TripGroupBar from "../components/groups/TripGroupBar";
 import { LatestBar, OfflineTrip } from "../components/offline/OfflineViews";
 import useLatest from "../components/offline/useLatest";
 import { usePullBlock } from "../utils/pullBlock";
@@ -37,6 +38,29 @@ const TABS = [
 ];
 
 const CARD = "rounded-card bg-surface border border-line-soft";
+
+// What the person may do with the trip (the server sends it; a copy saved on
+// this device before groups had none, and was always your own)
+const OWN = { isOwner: true, role: "owner", canEdit: true, canSuggest: false, canDecide: true, group: null };
+const accessOf = (trip) => trip?.access || OWN;
+
+// Someone saved the trip while you were editing it
+function ClashDialog({ clash, onTheirs, onMine, onClose }) {
+  const name = clash.changedBy?.name?.split(" ")[0] || "Someone";
+  return (
+    <Dialog role="alertdialog" labelledBy="clash-title" onClose={onClose} showClose={false} className="max-w-sm p-6">
+      <h2 id="clash-title" className="font-display font-semibold text-xl text-text">{name} changed this trip</h2>
+      <p className="mt-2 text-sm text-text-2">
+        They saved it after you started editing. Look at their version first, or save yours over it.
+      </p>
+      <div className="mt-6 flex flex-col gap-2">
+        <Button icon={Eye} onClick={onTheirs} data-autofocus>See their version</Button>
+        <Button variant="secondary" onClick={onMine}>Save mine anyway</Button>
+        <Button variant="ghost" onClick={onClose}>Keep editing</Button>
+      </div>
+    </Dialog>
+  );
+}
 
 export default function TripDetailPage() {
   const { id } = useParams();
@@ -93,7 +117,8 @@ export default function TripDetailPage() {
           const savedAt = data.offline?.savedAt || null;
           savedNotes.current = t.notes || "";
           setLoaded({ id, trip: t, error: "", savedAt });
-          if (openEditor.current && !savedAt) {
+          const may = accessOf(t);
+          if (openEditor.current && !savedAt && (may.canEdit || may.canSuggest)) {
             openEditor.current = false;
             setDraft(clone(t.generatedItinerary || { summary: "", days: [], tips: [] }));
             setDraftStart(t.startDate ? String(t.startDate).slice(0, 10) : "");
@@ -219,8 +244,8 @@ export default function TripDetailPage() {
       setTrip(updated.trip || updated);
       setRenaming(false);
       flash("Trip renamed.");
-    } catch {
-      setTitleError("Couldn't rename the trip. Try again.");
+    } catch (err) {
+      setTitleError(err.response?.status === 403 ? err.response.data?.message : "Couldn't rename the trip. Try again.");
     } finally {
       setSavingTitle(false);
     }
@@ -239,6 +264,7 @@ export default function TripDetailPage() {
   };
 
   const startEdit = () => {
+    setBaseVersion(trip.version || 0);
     setDraft(clone(itinerary || { summary: "", days: [], tips: [] }));
     setDraftStart(trip.startDate ? String(trip.startDate).slice(0, 10) : "");
     setEditMode(true);
@@ -250,18 +276,32 @@ export default function TripDetailPage() {
     setDraft(null);
   };
 
-  const saveEdit = async () => {
+  // Saving: someone who may edit saves; a member of an "anyone" group sends
+  // it to the leaders instead. The save names the version the edit started
+  // from, so one that someone else beat is caught (the clash dialog).
+  const [baseVersion, setBaseVersion] = useState(0);
+  const [clash, setClash] = useState(null); // { trip, changedBy } from a refused save
+  const [suggested, setSuggested] = useState(0); // bumps the group bar after a suggestion
+  const saveEdit = async (over) => {
     setSaving(true);
     try {
-      const changes = { title: trip.title, generatedItinerary: draft };
+      const changes = { generatedItinerary: draft, baseVersion: typeof over === "number" ? over : baseVersion };
       if (draftStart !== (trip.startDate ? String(trip.startDate).slice(0, 10) : "")) changes.startDate = draftStart;
-      const updated = await updateTrip(id, changes);
-      setTrip(updated.trip || updated);
+      if (accessOf(trip).canSuggest) {
+        await suggestChanges(id, changes);
+        setSuggested((n) => n + 1);
+        flash("Sent to the leaders. You'll hear when they decide.");
+      } else {
+        const updated = await updateTrip(id, changes);
+        setTrip(updated.trip || updated);
+        flash("Trip saved.");
+      }
       setEditMode(false);
       setDraft(null);
-      flash("Trip saved.");
-    } catch {
-      flash("Couldn't save the itinerary. Try again.");
+    } catch (err) {
+      const data = err.response?.data;
+      if (err.response?.status === 409 && data?.conflict) setClash(data);
+      else flash(data?.message && err.response?.status < 500 ? data.message : "Couldn't save the itinerary. Try again.");
     } finally {
       setSaving(false);
     }
@@ -325,6 +365,11 @@ export default function TripDetailPage() {
     error: "Couldn't save your notes. Keep typing to try again.",
   }[notesState];
   const shared = Boolean(trip.shareId);
+  const access = accessOf(trip);
+  const inGroup = Boolean(access.group);
+  const canChange = access.canEdit || access.canSuggest;
+  const tabs = access.isOwner ? TABS : TABS.filter((t) => t.id !== "notes");
+  const shownView = tabs.some((t) => t.id === view) ? view : "itinerary";
 
   const actionsCard = (
     <div className={`${CARD} p-4 sm:p-5`}>
@@ -358,20 +403,27 @@ export default function TripDetailPage() {
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
-            <Button icon={PencilLine} onClick={startEdit} disabled={editMode} className="flex-1">
-              Edit itinerary
-            </Button>
-            <Button
-              variant="secondary"
-              icon={Share2}
-              onClick={() => setShareOpen((v) => !v)}
-              aria-expanded={shareOpen}
-              aria-controls="share-panel"
-              className="flex-1"
-            >
-              Share
-            </Button>
+            {canChange && (
+              <Button icon={access.canEdit ? PencilLine : Send} onClick={startEdit} disabled={editMode} className="flex-1">
+                {access.canEdit ? "Edit itinerary" : "Suggest changes"}
+              </Button>
+            )}
+            {access.isOwner && (
+              <Button
+                variant="secondary"
+                icon={Share2}
+                onClick={() => setShareOpen((v) => !v)}
+                aria-expanded={shareOpen}
+                aria-controls="share-panel"
+                className="flex-1"
+              >
+                Share
+              </Button>
+            )}
           </div>
+          {!canChange && (
+            <p className="text-sm text-text-2">Only the group's leaders change this trip. You can look, and copy it from My trips.</p>
+          )}
           {shareOpen && (
             <div id="share-panel" className="mt-4 pt-4 border-t border-line-soft">
               <ShareCard
@@ -383,25 +435,37 @@ export default function TripDetailPage() {
               />
             </div>
           )}
-          <div className="mt-3 flex flex-wrap items-center gap-x-1 -ml-3">
-            <Button variant="ghost" onClick={startRename}>
-              Rename
-            </Button>
-            <Button
-              variant="ghost"
-              icon={Trash2}
-              onClick={() => setConfirmDelete(true)}
-              className="hover:!text-coral-soft light:hover:!text-coral-deep"
-            >
-              Delete
-            </Button>
+          <div className="mt-3 flex flex-wrap items-center gap-x-1 -ml-3 empty:hidden">
+            {access.canEdit && (
+              <Button variant="ghost" onClick={startRename}>
+                Rename
+              </Button>
+            )}
+            {access.isOwner && !inGroup && (
+              <Button variant="ghost" icon={UsersRound} as={Link} to={`/groups/new?trip=${trip._id}`}>
+                Plan with friends
+              </Button>
+            )}
+            {access.isOwner && !inGroup && (
+              <Button
+                variant="ghost"
+                icon={Trash2}
+                onClick={() => setConfirmDelete(true)}
+                className="hover:!text-coral-soft light:hover:!text-coral-deep"
+              >
+                Delete
+              </Button>
+            )}
           </div>
+          {access.isOwner && inGroup && (
+            <p className="mt-1 text-[13px] text-text-muted">It's in a group, so a leader unlinks it or starts a vote to delete it.</p>
+          )}
         </>
       )}
       <p role="status" className="mt-2 text-[13px] leading-snug empty:hidden">
         {statusMessage ? (
           <span className="font-semibold text-teal-soft light:text-teal-deep">{statusMessage}</span>
-        ) : shared && !shareOpen ? (
+        ) : shared && !shareOpen && access.isOwner ? (
           <span className="inline-flex items-center gap-1.5 text-text-muted">
             <Link2 size={14} aria-hidden="true" />
             Shared: anyone with the link can view.
@@ -432,16 +496,30 @@ export default function TripDetailPage() {
               summary={editMode ? null : itinerary?.summary}
             />
 
+            {inGroup && (
+              <TripGroupBar
+                tripId={trip._id}
+                version={`${trip.version || 0}.${suggested}`}
+                access={access}
+                onTrip={(t, msg) => {
+                  setTrip(t);
+                  if (msg) flash(msg);
+                }}
+              />
+            )}
+
             <div className="lg:hidden">{actionsCard}</div>
 
             {editMode ? (
               <section aria-labelledby="editing-title">
                 <h2 id="editing-title" className="font-display text-2xl font-semibold text-text">
-                  Editing itinerary
+                  {access.canSuggest ? "Suggesting changes" : "Editing itinerary"}
                 </h2>
                 <p className="mt-1 mb-5 text-sm text-text-2 max-w-[62ch]">
-                  Change the dates, the length or anything in the plan, reorder with the arrows, or ask the AI to reshape it. Nothing is saved until you
-                  press Save changes.
+                  Change the dates, the length or anything in the plan, reorder with the arrows, or ask the AI to reshape it.{" "}
+                  {access.canSuggest
+                    ? "A leader sees what you changed and accepts it before anyone else does."
+                    : "Nothing is saved until you press Save changes."}
                 </p>
                 <div className="space-y-6">
                   <TripBasics
@@ -462,9 +540,9 @@ export default function TripDetailPage() {
               </section>
             ) : (
               <div>
-                <Tabs tabs={TABS} value={view} onChange={setView} label="Trip views" />
-                <div role="tabpanel" id="trip-panel" aria-labelledby={`tab-${view}`} className="pt-6">
-                  {view === "itinerary" &&
+                <Tabs tabs={tabs} value={shownView} onChange={setView} label="Trip views" />
+                <div role="tabpanel" id="trip-panel" aria-labelledby={`tab-${shownView}`} className="pt-6">
+                  {shownView === "itinerary" &&
                     (days.length > 0 ? (
                       <div className="space-y-4">
                         <BeforeYouGo
@@ -491,14 +569,14 @@ export default function TripDetailPage() {
                     ) : (
                       <div className={`${CARD} px-6 py-10 text-center`}>
                         <p className="font-display text-lg font-semibold text-text">No days yet</p>
-                        <p className="mt-1 text-sm text-text-muted">Edit the itinerary to add some.</p>
+                        <p className="mt-1 text-sm text-text-muted">{canChange ? "Edit the itinerary to add some." : "The leaders haven't added any."}</p>
                       </div>
                     ))}
-                  {view === "timeline" && <ItineraryTimeline days={days} />}
-                  {view === "packing" && (
+                  {shownView === "timeline" && <ItineraryTimeline days={days} />}
+                  {shownView === "packing" && (
                     <PackingList packingList={itinerary?.packingList || []} storageKey={trip._id} />
                   )}
-                  {view === "notes" && (
+                  {shownView === "notes" && (
                     <TripNotes value={notes} onChange={setNotesDraft} status={notesStatus} />
                   )}
                 </div>
@@ -558,15 +636,35 @@ export default function TripDetailPage() {
               <Button variant="ghost" onClick={cancelEdit}>
                 Cancel
               </Button>
-              <Button onClick={saveEdit} disabled={saving} icon={Check}>
-                {saving ? "Saving…" : "Save changes"}
+              <Button onClick={() => saveEdit()} disabled={saving} icon={access.canSuggest ? Send : Check}>
+                {saving ? (access.canSuggest ? "Sending…" : "Saving…") : access.canSuggest ? "Send to leaders" : "Save changes"}
               </Button>
             </div>
           </div>
         </div>
       )}
 
-      {!editMode && !chatOpen && !confirmDelete && <AIPill onClick={() => setChatOpen(true)}>Refine with AI</AIPill>}
+      {!editMode && !chatOpen && !confirmDelete && canChange && <AIPill onClick={() => setChatOpen(true)}>Refine with AI</AIPill>}
+
+      {clash && (
+        <ClashDialog
+          clash={clash}
+          onClose={() => setClash(null)}
+          onTheirs={() => {
+            setTrip(clash.trip);
+            setClash(null);
+            setEditMode(false);
+            setDraft(null);
+            flash("This is their version. Edit again to change it.");
+          }}
+          onMine={() => {
+            const v = clash.trip?.version || 0;
+            setClash(null);
+            setBaseVersion(v);
+            saveEdit(v);
+          }}
+        />
+      )}
 
       {confirmDelete && (
         <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4" onClick={() => setConfirmDelete(false)}>

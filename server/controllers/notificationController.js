@@ -26,7 +26,7 @@ exports.list = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(40)
       .populate({ path: "actor", select: PERSON })
-      .populate({ path: "group", select: "name kind photo invites.user requests.user" })
+      .populate({ path: "group", select: "name kind photo invites.user requests.user linkRequests.trip" })
       .lean();
 
     const out = items.map((n) => {
@@ -36,6 +36,7 @@ exports.list = async (req, res) => {
       if (g && n.type === "join_request" && n.actor) {
         pending = (g.requests || []).some((r) => r.user.toString() === n.actor._id.toString());
       }
+      if (g && n.type === "link_request") pending = (g.linkRequests || []).some((r) => r.trip.toString() === n.data?.trip);
       return {
         id: n._id,
         type: n.type,
