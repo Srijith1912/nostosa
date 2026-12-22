@@ -9,6 +9,7 @@ import {
 } from "../services/tripService";
 import Layout from "../components/Layout";
 import { errorText, isOffline } from "../services/serverStatus";
+import { usePullBlock } from "../utils/pullBlock";
 import PlannerChat from "../components/PlannerChat";
 import DestinationInput from "../components/DestinationInput";
 import PackingList from "../components/PackingList";
@@ -126,6 +127,8 @@ export default function TripPlannerPage() {
 
   // Discard-confirm modal: holds the destination string to use if the user confirms.
   const [hasUnsavedItinerary, setHasUnsavedItinerary] = useState(false);
+  // Pull to refresh would lose a plan that isn't saved, one being made, or a chat
+  usePullBlock(hasUnsavedItinerary || loading || validating || chatOpen);
   const [discardModal, setDiscardModal] = useState(null);
   const [dontShowAgain, setDontShowAgain] = useState(false);
 

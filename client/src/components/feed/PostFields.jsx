@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePullBlock } from "../../utils/pullBlock";
 import { Link } from "react-router-dom";
 import { Ban, Camera, Check, MapPin, Palette, Route, X } from "lucide-react";
 import DestinationInput from "../DestinationInput";
@@ -202,6 +203,8 @@ export default function PostFields({ draft, placeholder, onSubmit, avatar, actio
   const fileRef = useRef(null);
   const textRef = useRef(null);
   const showPlace = placeOpen || Boolean(draft.place);
+  // A post being written isn't lost to pull to refresh
+  usePullBlock(Boolean(draft.caption?.trim() || draft.photos.length || draft.place));
 
   // The text box grows with what you write, up to a point
   useLayoutEffect(() => {

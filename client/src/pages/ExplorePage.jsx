@@ -225,6 +225,9 @@ export default function ExplorePage() {
               if (!e.currentTarget.dataset.fb) {
                 e.currentTarget.dataset.fb = '1';
                 e.currentTarget.src = heroPhoto(HERO_FALLBACK, 1920);
+              } else {
+                // Both failed (offline): no broken-image icon, just the dusk tint
+                e.currentTarget.style.visibility = 'hidden';
               }
             }}
           />

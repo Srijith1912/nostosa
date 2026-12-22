@@ -22,6 +22,7 @@ import useDayRoutes from "../components/itinerary/useDayRoutes";
 import { Button, Tabs } from "../components/ui";
 import { LatestBar, OfflineTrip } from "../components/offline/OfflineViews";
 import useLatest from "../components/offline/useLatest";
+import { usePullBlock } from "../utils/pullBlock";
 import { unreachable } from "../utils/offline";
 import { formatTripDates, tripChips } from "../utils/tripOptions";
 import { closedStops, mergePins, moveRequest, placeLabel } from "../utils/places";
@@ -69,6 +70,8 @@ export default function TripDetailPage() {
 
   const [shareOpen, setShareOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Pull to refresh would lose an edit in progress or a chat
+  usePullBlock(editMode || chatOpen || renaming);
   const [deleting, setDeleting] = useState(false);
 
   // Notes: what's typed (null = untouched) and the last text the server has
