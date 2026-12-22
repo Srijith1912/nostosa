@@ -78,23 +78,38 @@ export default function TripDetailPage() {
 
   useEffect(() => {
     let active = true;
-    getTripById(id)
-      .then((data) => {
-        if (!active) return;
-        const t = data.trip || data;
-        const savedAt = data.offline?.savedAt || null;
-        savedNotes.current = t.notes || "";
-        setLoaded({ id, trip: t, error: "", savedAt });
-        if (openEditor.current && !savedAt) {
-          openEditor.current = false;
-          setDraft(clone(t.generatedItinerary || { summary: "", days: [], tips: [] }));
-          setDraftStart(t.startDate ? String(t.startDate).slice(0, 10) : "");
-          setEditMode(true);
-        }
-      })
-      .catch((err) => active && setLoaded({ id, trip: null, error: unreachable(err) ? "offline" : "We couldn't load this trip.", savedAt: null }));
+    let ask = 0;
+    let done = false;
+    const run = () => {
+      const n = ++ask;
+      getTripById(id)
+        .then((data) => {
+          if (!active || n !== ask) return;
+          done = true;
+          const t = data.trip || data;
+          const savedAt = data.offline?.savedAt || null;
+          savedNotes.current = t.notes || "";
+          setLoaded({ id, trip: t, error: "", savedAt });
+          if (openEditor.current && !savedAt) {
+            openEditor.current = false;
+            setDraft(clone(t.generatedItinerary || { summary: "", days: [], tips: [] }));
+            setDraftStart(t.startDate ? String(t.startDate).slice(0, 10) : "");
+            setEditMode(true);
+          }
+        })
+        .catch((err) => {
+          if (!active || n !== ask) return;
+          done = true;
+          setLoaded({ id, trip: null, error: unreachable(err) ? "offline" : "We couldn't load this trip.", savedAt: null });
+        });
+    };
+    run();
+    // Still loading when the connection drops: show the copy now instead
+    const onOffline = () => !done && run();
+    window.addEventListener("offline", onOffline);
     return () => {
       active = false;
+      window.removeEventListener("offline", onOffline);
     };
   }, [id]);
 

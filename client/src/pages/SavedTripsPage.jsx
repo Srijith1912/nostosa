@@ -80,17 +80,29 @@ export default function SavedTripsPage() {
   const waiting = useRef(new Map()); // trip id → the timer that deletes it
   const closeToast = useCallback(() => setToast(null), []);
 
+  // Only the latest load counts (one can be overtaken by the copy, below)
+  const loads = useRef(0);
   const load = useCallback(() => {
+    const n = ++loads.current;
     getTrips()
       .then((found) => {
+        if (n !== loads.current) return;
         setTrips(Array.isArray(found) ? found : found?.trips || []);
         setCopyFrom(found?.offline?.savedAt || null);
       })
-      .catch(() => setTrips("error"));
+      .catch(() => n === loads.current && setTrips("error"));
   }, []);
   useEffect(() => {
     load();
   }, [load]);
+
+  // Still loading when the connection drops: show the copy now instead
+  const stillLoading = trips === null;
+  useEffect(() => {
+    if (!stillLoading) return undefined;
+    window.addEventListener("offline", load);
+    return () => window.removeEventListener("offline", load);
+  }, [stillLoading, load]);
 
   // Showing the saved copy: the real list loads in the background once there's
   // a connection, and comes in when "Show it" is tapped

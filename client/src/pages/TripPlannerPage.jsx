@@ -8,6 +8,7 @@ import {
   updateTrip,
 } from "../services/tripService";
 import Layout from "../components/Layout";
+import { errorText, isOffline } from "../services/serverStatus";
 import PlannerChat from "../components/PlannerChat";
 import DestinationInput from "../components/DestinationInput";
 import PackingList from "../components/PackingList";
@@ -30,6 +31,8 @@ import {
   travellersLabel,
 } from "../utils/tripOptions";
 import { isRealDestination } from "../utils/geocode";
+
+const PLAN_OFFLINE = "You're offline. Planning a trip needs a connection. Your saved trips still open from My trips.";
 
 // endDate = startDate + (duration - 1) days
 const computeEndDate = (startDate, duration) => {
@@ -226,7 +229,7 @@ export default function TripPlannerPage() {
       setView("itinerary");
       setHasUnsavedItinerary(true);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to generate trip. Please try again.");
+      setError(errorText(err, "Failed to generate trip. Please try again.", PLAN_OFFLINE));
     } finally {
       setLoading(false);
     }
@@ -267,6 +270,12 @@ export default function TripPlannerPage() {
     }
     setError("");
     setDestinationIssue(null);
+    // Without a connection nothing can be checked or planned: say so, rather
+    // than calling the place unknown
+    if (isOffline()) {
+      setError(PLAN_OFFLINE);
+      return;
+    }
 
     // Picked from the dropdown: a known real place, so no need to check it
     if (pickedPlace && formData.destination === pickedPlace) {
@@ -280,13 +289,21 @@ export default function TripPlannerPage() {
     // that Mapbox would happily resolve as-is.
     const [geo, aiCheck] = await Promise.all([
       isRealDestination(formData.destination),
-      suggestDestination(formData.destination).catch(() => ({
+      suggestDestination(formData.destination).catch((err) => ({
         isRealPlace: false,
         canonical: null,
         suggestions: [],
+        failed: err,
       })),
     ]);
     setValidating(false);
+
+    // The check itself got no answer (connection lost, server down): that says
+    // nothing about the place
+    if (!geo.valid && aiCheck.failed && !aiCheck.failed.response) {
+      setError(errorText(aiCheck.failed, "", PLAN_OFFLINE));
+      return;
+    }
 
     const norm = (s) => s.toLowerCase().split(",")[0].trim();
 
@@ -392,7 +409,7 @@ export default function TripPlannerPage() {
       setSavedMessage("Trip saved to your collection.");
       setHasUnsavedItinerary(false);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to save trip.");
+      setError(errorText(err, "Failed to save trip.", "You're offline. Connect to the internet to save this trip."));
     } finally {
       setSaving(false);
     }
@@ -580,6 +597,13 @@ export default function TripPlannerPage() {
             </Button>
           </div>
 
+          {/* Right under the button, so it's seen on a phone */}
+          {error && (
+            <p role="alert" className="mt-3 text-sm font-semibold text-coral-soft light:text-coral-deep">
+              {error}
+            </p>
+          )}
+
           {/* Row 2: budget, pace, interests */}
           <div className="mt-5 pt-5 border-t border-line-soft flex flex-wrap gap-x-8 gap-y-5">
             <div role="group" aria-labelledby="planner-budget-label">
@@ -706,11 +730,6 @@ export default function TripPlannerPage() {
             </div>
           )}
 
-          {error && (
-            <p role="alert" className="mt-4 text-sm font-semibold text-coral-soft light:text-coral-deep">
-              {error}
-            </p>
-          )}
         </form>
 
         {/* Empty state */}

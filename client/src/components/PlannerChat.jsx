@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, SendHorizontal, Sparkles, X } from "lucide-react";
 import { refineItinerary } from "../services/tripService";
+import { errorText } from "../services/serverStatus";
 
 const SUGGESTIONS_WITH_ITINERARY = [
   "Add more food experiences",
@@ -101,7 +102,7 @@ export default function PlannerChat({
         onSuggestDestination(data.suggestedDestination);
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Something went wrong. Try again.");
+      setError(errorText(err, "Something went wrong. Try again.", "You're offline. The AI needs a connection."));
     } finally {
       setLoading(false);
     }

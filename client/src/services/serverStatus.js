@@ -17,9 +17,13 @@ export function wakeServer() {
   });
 }
 
-// What to tell the person when a request fails
-export function errorText(err, fallback) {
-  if (err.response) return err.response.data?.message || fallback;
+export const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
+// What to tell the person when a request fails. `offline` is said instead
+// when the device has no connection at all.
+export function errorText(err, fallback, offline = "You're offline. Connect to the internet, then try again.") {
+  if (err?.response) return err.response.data?.message || fallback;
+  if (isOffline()) return offline;
   if (err.code === "ECONNABORTED" || err.code === "ETIMEDOUT") {
     return "The server is taking too long to answer. Wait a minute, then try again.";
   }

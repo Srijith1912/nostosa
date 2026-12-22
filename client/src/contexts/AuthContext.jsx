@@ -3,6 +3,7 @@ import * as authService from '../services/authService';
 import { errorText } from '../services/serverStatus';
 import { AuthContext } from './useAuth';
 import { forgetCopies, saveAccount, savedAccount, unreachable } from '../utils/offline';
+import { isOffline } from '../services/serverStatus';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -25,6 +26,8 @@ export const AuthProvider = ({ children }) => {
       if (storedToken) {
         try {
           setToken(storedToken);
+          // No connection: go on with the copy at once rather than wait on the network
+          if (isOffline() && savedAccount()) throw { offline: true };
           const userData = await authService.getCurrentUser(storedToken);
           if (localStorage.getItem('token') === storedToken) {
             setUser(userData);
@@ -35,7 +38,7 @@ export const AuthProvider = ({ children }) => {
         } catch (err) {
           // Someone may have logged in again while this was waiting
           if (localStorage.getItem('token') === storedToken) {
-            const copy = unreachable(err) && savedAccount();
+            const copy = (err?.offline || unreachable(err)) && savedAccount();
             if (copy) {
               // No answer, but this device knows the account: carry on with it
               setUser(copy.user);

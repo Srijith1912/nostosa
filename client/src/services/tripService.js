@@ -1,4 +1,5 @@
 import axios from "axios";
+import { isOffline } from "./serverStatus";
 import {
   forgetTrip, savedTrip, savedTrips, savePlaces, saveTrip as keepTrip, saveTrips, unreachable,
 } from "../utils/offline";
@@ -52,6 +53,9 @@ export const saveTrip = async (tripData) => {
 // { trips }. When the server can't be reached, the copy saved on this device
 // comes back instead, as { trips, offline: { savedAt } }.
 export const getTrips = async () => {
+  // No connection at all: the copy straight away, without waiting on the network
+  const kept = isOffline() && savedTrips();
+  if (kept) return { trips: kept.trips, offline: { savedAt: kept.savedAt } };
   try {
     const response = await axios.get(BASE, {
       headers: getAuthHeader(),
@@ -85,6 +89,8 @@ export const deleteTripById = async (id) => {
 // The trip. Offline (or with the server unreachable) the copy saved on this
 // device instead, as { trip, offline: { savedAt } }.
 export const getTripById = async (id) => {
+  const kept = isOffline() && savedTrip(id);
+  if (kept) return { trip: kept.trip, offline: { savedAt: kept.savedAt } };
   try {
     const response = await axios.get(`${BASE}/${id}`, {
       headers: getAuthHeader(),
@@ -148,6 +154,8 @@ export const removeTripOnLeave = (id) =>
 // from `places` is still being looked up: ask again in a few seconds.
 // Offline, the place info saved with the trip's copy (when it was complete).
 export const getTripPlaces = async (id) => {
+  const kept = isOffline() && savedTrip(id)?.places;
+  if (kept) return { places: kept, incomplete: false, offline: true };
   try {
     const response = await axios.get(`${BASE}/${encodeURIComponent(id)}/places`, { headers: getAuthHeader() });
     if (!response.data?.incomplete) savePlaces(id, response.data?.places || {});
