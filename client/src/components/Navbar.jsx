@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Compass, Download, LogIn, LogOut, Mail, Map as MapIcon, Menu, Moon, Plus, Settings, Share2, Shield, Sun, User, Users, UsersRound, X,
+  Compass, Download, GalleryVerticalEnd, LogIn, LogOut, Luggage, Mail, Menu, Moon, Settings, Share2, Shield, SquarePlus, Sun, User, UsersRound, X,
 } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 import Avatar from "./ui/Avatar";
@@ -17,16 +17,19 @@ import { askToInstall, installState, watchInstall } from "../utils/pwa";
 // variant="public": transparent with white text, laid over the dusk hero
 //                   (Explore, auth pages). The page must start with a hero.
 //
-// Right side: Get the app (until it's installed) · theme (in the menu on
-// phones) · the bell (signed in) · your picture, which opens your profile · ☰, the menu with
-// everything else (pages on phones, settings, share, contact, privacy, log out).
+// Laptops: the wordmark on the left, the pages in the middle, and on the right
+// Get the app (until it's installed) · theme · the bell (signed in) · your
+// picture, which opens your profile · ☰, the menu with everything else.
+// Phones: signed in, the pages are in the bottom bar (BottomBar.jsx) and the
+// top keeps the bell, your picture and ☰, which opens as a sheet from the
+// bottom; signed out, ☰ still lists the pages.
 
 const LINKS = [
   { to: "/", label: "Explore", end: true, icon: Compass },
-  { to: "/planner", label: "Plan a trip", auth: true, icon: Plus },
-  { to: "/feed", label: "Community", auth: true, icon: Users },
+  { to: "/planner", label: "Plan a trip", auth: true, icon: SquarePlus },
+  { to: "/feed", label: "Feed", auth: true, icon: GalleryVerticalEnd },
   { to: "/groups", label: "Groups", auth: true, icon: UsersRound },
-  { to: "/trips", label: "My trips", auth: true, icon: MapIcon },
+  { to: "/trips", label: "My trips", auth: true, icon: Luggage },
 ];
 
 // Signed-out visitors go through login and come back to where they were heading.
@@ -127,9 +130,9 @@ export default function Navbar({ variant = "app" }) {
 
   return (
     <header className={header}>
-      <div className="max-w-page mx-auto px-5 sm:px-8">
-        <div className="h-[72px] flex items-center justify-between gap-3">
-          <Wordmark tone={isPublic ? "white" : "auto"} className="min-h-[44px] shrink-0" />
+      <div className="px-5 sm:px-8">
+        <div className="h-[72px] flex items-center justify-between gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+          <Wordmark tone={isPublic ? "white" : "auto"} className="min-h-[44px] shrink-0 lg:justify-self-start" />
 
           {/* Desktop links */}
           <nav aria-label="Main" className="hidden lg:flex items-center gap-1">
@@ -147,14 +150,14 @@ export default function Navbar({ variant = "app" }) {
             )}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 lg:justify-self-end">
             {canInstall && (
               <button
                 type="button"
                 onClick={getApp}
                 aria-label="Get the app"
                 title="Install Nostosa on this device"
-                className={`${user ? "inline-flex" : "hidden lg:inline-flex"} h-11 min-w-[44px] items-center justify-center gap-2 rounded-full border px-0 lg:px-4 text-[15px] font-semibold transition ${iconBtn}`}
+                className={`hidden lg:inline-flex h-11 min-w-[44px] items-center justify-center gap-2 rounded-full border px-4 text-[15px] font-semibold transition ${iconBtn}`}
               >
                 <Download size={18} aria-hidden="true" />
                 <span className="hidden lg:inline">Get the app</span>
@@ -166,7 +169,7 @@ export default function Navbar({ variant = "app" }) {
               onClick={toggleTheme}
               aria-label={theme === "light" ? "Switch to Night theme" : "Switch to Daybreak theme"}
               title={theme === "light" ? "Night theme" : "Daybreak theme"}
-              className={`hidden sm:inline-flex w-11 h-11 items-center justify-center rounded-full border transition ${iconBtn}`}
+              className={`hidden lg:inline-flex w-11 h-11 items-center justify-center rounded-full border transition ${iconBtn}`}
             >
               {theme === "light" ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
             </button>
@@ -217,26 +220,33 @@ export default function Navbar({ variant = "app" }) {
               </button>
 
               {menuOpen && (
+                // Phones: a dimmed page behind a sheet from the bottom
+                <div aria-hidden="true" onClick={closeMenu} className="lg:hidden fixed inset-0 z-40 bg-[#060812]/60" />
+              )}
+              {menuOpen && (
                 <nav
                   id={menuId}
                   aria-label="Menu"
-                  className="absolute right-0 top-full mt-2 w-[min(18rem,calc(100vw-2.5rem))] max-h-[calc(100dvh-96px)] overflow-y-auto py-2 bg-surface border border-line rounded-card shadow-float text-left"
+                  className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-[24px] border-t border-line bg-surface px-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 text-left shadow-float lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-0 lg:top-full lg:mt-2 lg:w-[18rem] lg:max-h-[calc(100dvh-96px)] lg:rounded-card lg:border lg:px-0 lg:py-2"
                 >
+                  <span aria-hidden="true" className="lg:hidden mx-auto mb-2 block h-1 w-10 rounded-full bg-line" />
                   {user && (
                     <div className="px-4 py-3 border-b border-line">
                       <p className="text-sm font-semibold text-text truncate">{user.name}</p>
-                      <p className="text-[13px] text-text-muted truncate">{user.email}</p>
+                      <p className="text-[13px] text-text-muted truncate">{user.username ? `@${user.username}` : user.email}</p>
                     </div>
                   )}
 
-                  {/* The pages, on phones (the bar shows them on larger screens) */}
-                  <div className="lg:hidden py-1 border-b border-line">
-                    {LINKS.map((l) => (
-                      <Item key={l.to} to={hrefFor(l, user)} icon={l.icon} end={l.end} plain={l.auth && !user}>
-                        {l.label}
-                      </Item>
-                    ))}
-                  </div>
+                  {/* The pages, on phones for visitors (signed in, the bottom bar has them) */}
+                  {!user && (
+                    <div className="lg:hidden py-1 border-b border-line">
+                      {LINKS.map((l) => (
+                        <Item key={l.to} to={hrefFor(l, user)} icon={l.icon} end={l.end} plain={l.auth && !user}>
+                          {l.label}
+                        </Item>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="py-1">
                     {user ? (
@@ -247,11 +257,11 @@ export default function Navbar({ variant = "app" }) {
                     ) : (
                       <Item to="/login" icon={LogIn} plain>Log in</Item>
                     )}
-                    <Item as="button" icon={theme === "light" ? Moon : Sun} onClick={toggleTheme} className="sm:hidden">
+                    <Item as="button" icon={theme === "light" ? Moon : Sun} onClick={toggleTheme} className="lg:hidden">
                       {theme === "light" ? "Night theme" : "Daybreak theme"}
                     </Item>
                     {canInstall && (
-                      <Item as="button" icon={Download} onClick={getApp}>Get the app</Item>
+                      <Item as="button" icon={Download} onClick={getApp} className="lg:hidden">Get the app</Item>
                     )}
                     <Item as="button" icon={Share2} onClick={share}>
                       <span role="status">{shared || "Share Nostosa"}</span>

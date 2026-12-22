@@ -15,7 +15,7 @@ export function OfflineBanner({ floating = false }) {
   return (
     <div
       role="status"
-      className={floating ? "fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-raised pb-[env(safe-area-inset-bottom)]" : "border-b border-line-soft bg-raised"}
+      className={floating ? "above-nav fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-raised pb-[env(safe-area-inset-bottom)]" : "border-b border-line-soft bg-raised"}
     >
       <p className="mx-auto flex min-h-[44px] max-w-page items-center gap-x-2 px-5 py-0.5 text-[13px] font-semibold text-text-2 sm:px-8">
         <CloudOff size={16} aria-hidden="true" className="shrink-0 text-accent" />

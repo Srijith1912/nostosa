@@ -184,7 +184,7 @@ export function Toast({ toast, onClose }) {
   const Icon = toast.undo ? Trash2 : toast.error ? AlertCircle : CheckCircle2;
   const look = toast.undo || toast.error ? labelClasses("coral").tint : labelClasses("teal").tint;
   return (
-    <div role="status" className="fixed inset-x-3 bottom-4 z-50 mx-auto max-w-md overflow-hidden rounded-2xl border border-line bg-raised text-text shadow-float sm:bottom-6">
+    <div role="status" className="above-nav fixed inset-x-3 bottom-4 z-50 mx-auto max-w-md overflow-hidden rounded-2xl border border-line bg-raised text-text shadow-float sm:bottom-6">
       <div className="flex items-center gap-3 py-2 pl-3 pr-1.5">
         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${look}`}>
           <Icon size={18} aria-hidden="true" />

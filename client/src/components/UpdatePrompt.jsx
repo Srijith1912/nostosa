@@ -33,7 +33,7 @@ export default function UpdatePrompt() {
   return (
     <div
       role="status"
-      className="fixed inset-x-3 bottom-4 z-[70] mx-auto max-w-md rounded-2xl border border-line bg-raised text-text shadow-float sm:bottom-6"
+      className="above-nav fixed inset-x-3 bottom-4 z-[70] mx-auto max-w-md rounded-2xl border border-line bg-raised text-text shadow-float sm:bottom-6"
     >
       <div className="flex items-center gap-3 py-2 pl-4 pr-1.5">
         <RefreshCw size={18} aria-hidden="true" className="shrink-0 text-accent" />

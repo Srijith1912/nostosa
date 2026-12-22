@@ -150,7 +150,7 @@ function Profile({ userId }) {
         <Empty
           title="This Voyager isn't here"
           body="The account may have been deleted."
-          action={<Button as={Link} to="/feed" variant="secondary">Back to Community</Button>}
+          action={<Button as={Link} to="/feed" variant="secondary">Back to the Feed</Button>}
         />
       </div>
     );
