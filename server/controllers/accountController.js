@@ -7,6 +7,7 @@ const Post = require("../models/Post");
 const Group = require("../models/Group");
 const TripChange = require("../models/TripChange");
 const GroupMessage = require("../models/GroupMessage");
+const Cost = require("../models/Cost");
 const TripSuggestion = require("../models/TripSuggestion");
 const { changeGroup, deleteGroup, notify, removeMember, voteState } = require("../utils/groups");
 const { forgetPerson } = require("./notificationController");
@@ -21,13 +22,14 @@ exports.exportMyData = async (req, res) => {
     const user = await User.findById(me).populate("followers following", "name").lean();
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    const [trips, posts, commentedOn, liked, groups, messages] = await Promise.all([
+    const [trips, posts, commentedOn, liked, groups, messages, costs] = await Promise.all([
       Trip.find({ userId: me }).sort({ createdAt: 1 }).lean(),
       Post.find({ userId: me }).sort({ createdAt: 1 }).lean(),
       Post.find({ userId: { $ne: me }, "comments.userId": me }, { comments: 1 }).lean(),
       Post.find({ likes: me }, { _id: 1 }).lean(),
       Group.find({ "members.user": me }, { name: 1, kind: 1, members: 1 }).lean(),
       GroupMessage.find({ user: me, deleted: false }, { group: 1, text: 1, photos: 1, share: 1, createdAt: 1 }).sort({ _id: 1 }).lean(),
+      Cost.find({ $or: [{ paidBy: me }, { "people.user": me }, { addedBy: me }] }).sort({ date: 1 }).lean(),
     ]);
 
     const data = {
@@ -58,6 +60,18 @@ exports.exportMyData = async (req, res) => {
         const mine = g.members.find((m) => String(m.user) === String(me));
         return { id: g._id, name: g.name, kind: g.kind, yourRole: mine?.role, joined: mine?.joinedAt };
       }),
+      groupCostsYouAreIn: costs.map((c) => ({
+        group: c.group,
+        trip: c.trip,
+        what: c.title,
+        date: c.date,
+        amount: c.amount,
+        currency: c.currency,
+        note: "Amounts are in minor units (cents).",
+        youPaid: String(c.paidBy) === String(me),
+        yourPart: c.people.find((p) => String(p.user) === String(me))?.owe ?? 0,
+        inCurrency: c.homeCurrency,
+      })),
       yourGroupMessages: messages.map((m) => ({ group: m.group, at: m.createdAt, text: m.text, photos: m.photos, shared: m.share?.title || undefined })),
       yourCommentsOnOtherPosts: commentedOn.flatMap((p) =>
         p.comments

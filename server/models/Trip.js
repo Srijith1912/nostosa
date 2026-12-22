@@ -90,6 +90,12 @@ const tripSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    // The currency a group trip's costs add up in ("" until the first cost,
+    // which sets it; it can change only while there are no costs)
+    homeCurrency: {
+      type: String,
+      default: "",
+    },
   },
   { timestamps: true },
 );

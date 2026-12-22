@@ -3,11 +3,13 @@ const router = express.Router();
 const protect = require("../middleware/authMiddleware");
 const g = require("../controllers/groupController");
 const chat = require("../controllers/chatController");
+const costs = require("../controllers/costController");
 
 // Groups (controllers/groupController.js). Fixed paths before "/:id".
 router.get("/mine", protect, g.myGroups);
 router.get("/find", protect, g.findGroups);
 router.get("/link/:code", protect, g.byLink);
+router.get("/currencies", protect, costs.currencies);
 router.post("/", protect, g.createGroup);
 
 router.get("/:id", protect, g.getGroup);
@@ -32,6 +34,14 @@ router.post("/:id/delete-vote/ballot", protect, g.castBallot);
 router.get("/:id/messages", protect, chat.listMessages);
 router.post("/:id/messages", protect, chat.sendMessage);
 router.delete("/:id/messages/:mid", protect, chat.deleteMessage);
+
+router.get("/:id/costs", protect, costs.listCosts);
+router.post("/:id/costs", protect, costs.addCost);
+router.put("/:id/costs/:cid", protect, costs.updateCost);
+router.delete("/:id/costs/:cid", protect, costs.deleteCost);
+router.post("/:id/payments", protect, costs.markPaid);
+router.delete("/:id/payments/:pid", protect, costs.undoPaid);
+router.put("/:id/trips/:tripId/currency", protect, costs.setHomeCurrency);
 
 router.post("/:id/trips", protect, g.linkTripToGroup);
 router.post("/:id/trips/:tripId/decide", protect, g.decideLink);
