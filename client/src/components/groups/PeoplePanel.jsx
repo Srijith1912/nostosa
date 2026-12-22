@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Check, Copy, LogOut, MoreHorizontal, Trash2, UserPlus } from "lucide-react";
 import { Avatar, Button, ConfirmDialog, Dialog } from "../ui";
 import InviteDialog from "./InviteDialog";
+import DeleteVoteCard from "./DeleteVoteCard";
 import { ROLE_LABEL } from "./groupData";
 import * as groups from "../../services/groupService";
 import { errorText } from "../../services/serverStatus";
@@ -20,7 +21,6 @@ function nextLeader(members) {
   return co[0] || members.filter((m) => m.role === "member").sort(byJoin)[0] || null;
 }
 
-const daysLeft = (endsAt) => Math.max(1, Math.ceil((new Date(endsAt) - Date.now()) / 864e5));
 
 export default function PeoplePanel({ group, me, onChange }) {
   const [inviting, setInviting] = useState(false);
@@ -70,37 +70,7 @@ export default function PeoplePanel({ group, me, onChange }) {
 
       {error && <p role="alert" className="text-sm text-coral-soft light:text-coral-deep">{error}</p>}
 
-      {v && (
-        <section aria-labelledby="vote-h" className="rounded-card border border-violet/60 bg-violet/[0.12] p-4">
-          <p className="text-xs font-bold tracking-[0.04em] text-violet-soft light:text-violet-deep">
-            VOTE · ENDS IN {daysLeft(v.endsAt)} {daysLeft(v.endsAt) === 1 ? "DAY" : "DAYS"}
-          </p>
-          <h2 id="vote-h" className="mt-1.5 font-semibold">Delete {group.name}?</h2>
-          <p className="mt-1 text-sm text-text-2">
-            {String(v.by?.id) === String(me) ? "You" : v.by?.name || "The leader"} asked. It's deleted if more than half of the {group.members.length} people say yes.
-          </p>
-          <div className="mt-3 h-2 rounded-full bg-raised overflow-hidden" aria-hidden="true">
-            <div className="h-full bg-violet" style={{ width: `${Math.min(100, (v.yes / v.needed) * 100)}%` }} />
-          </div>
-          <p className="mt-1.5 text-[13px] text-violet-soft light:text-violet-deep">
-            {v.yes} yes · {v.no} no · needs {v.needed} yes
-            {v.myVote ? ` · you said ${v.myVote}` : ""}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button className="!bg-violet !text-violet-ink !h-10" disabled={busy === "vote" || v.myVote === "yes"} onClick={() => run("vote", () => groups.vote(group.id, true), "Couldn't vote.")}>
-              Yes, delete
-            </Button>
-            <Button variant="secondary" className="!h-10" disabled={busy === "vote" || v.myVote === "no"} onClick={() => run("vote", () => groups.vote(group.id, false), "Couldn't vote.")}>
-              No, keep it
-            </Button>
-            {role === "leader" && (
-              <Button variant="ghost" className="!h-10" disabled={busy === "vote"} onClick={() => run("vote", () => groups.cancelDeleteVote(group.id), "Couldn't call it off.")}>
-                Call it off
-              </Button>
-            )}
-          </div>
-        </section>
-      )}
+      <DeleteVoteCard group={group} me={me} onChange={onChange} />
 
       {canLead && group.requests.length > 0 && (
         <section aria-labelledby="waiting-h">
@@ -201,7 +171,7 @@ export default function PeoplePanel({ group, me, onChange }) {
               ? `If you leave, ${heir.name} leads (${heir.role === "coleader" ? "the co-leader who joined first" : "the first to join after you"}); co-leaders stay co-leaders. `
               : "You're the only one here: leaving deletes the group. "
             : ""}
-          The group is deleted only if more than half of its people vote yes, the leader included.
+          Once more than half of its people vote yes (the leader included), the leader can delete it.
         </p>
       </section>
 
@@ -236,7 +206,7 @@ export default function PeoplePanel({ group, me, onChange }) {
       {confirm === "vote" && (
         <ConfirmDialog
           title="Start a vote to delete the group?"
-          body={`Everyone gets 7 days to vote. Your vote counts as yes. The group is deleted once more than half of the ${group.members.length} people say yes.`}
+          body={`Everyone gets 7 days to vote. Your vote counts as yes. Once more than half of the ${group.members.length} people say yes, you can delete it.`}
           confirmLabel="Start the vote"
           cancelLabel="Not now"
           onClose={() => setConfirm(null)}

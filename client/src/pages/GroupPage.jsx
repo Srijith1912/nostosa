@@ -147,9 +147,9 @@ export default function GroupPage() {
       </div>
       <div role="tabpanel" id="group-panel" aria-labelledby={`tab-${tab}`} className="mt-5">
         {tab === "chat" ? (
-          <ChatPanel group={g} />
+          <ChatPanel group={g} me={user?.id} onChange={apply} />
         ) : tab === "trips" ? (
-          <TripsPanel group={g} me={user?.id} onChange={apply} />
+          <TripsPanel group={g} onChange={apply} />
         ) : (
           <PeoplePanel group={g} me={user?.id} onChange={apply} />
         )}

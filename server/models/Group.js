@@ -64,19 +64,6 @@ const linkRequestSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// The leader's proposal to delete a linked trip (same rule as the group vote)
-const tripVoteSchema = new mongoose.Schema(
-  {
-    trip: { type: ObjectId, ref: "Trip", required: true },
-    by: { type: ObjectId, ref: "User", required: true },
-    startedAt: { type: Date, default: Date.now },
-    endsAt: { type: Date, required: true },
-    yes: [{ type: ObjectId, ref: "User" }],
-    no: [{ type: ObjectId, ref: "User" }],
-  },
-  { _id: false },
-);
-
 const groupSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 60 },
@@ -92,7 +79,6 @@ const groupSchema = new mongoose.Schema(
     // too) or "anyone" (members' edits wait for a leader to accept them)
     editMode: { type: String, enum: ["leaders", "anyone"], default: "anyone" },
     linkRequests: [linkRequestSchema],
-    tripVotes: [tripVoteSchema],
     lastActivityAt: { type: Date, default: Date.now },
   },
   { timestamps: true, optimisticConcurrency: true },

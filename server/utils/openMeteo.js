@@ -105,7 +105,11 @@ async function dailyForecast(place, start, end) {
       `&daily=weather_code,temperature_2m_max,temperature_2m_min` +
       `&timezone=${encodeURIComponent(place.timezone || "auto")}&start_date=${start}&end_date=${end}`;
     const resp = await fetch(url);
-    if (!resp.ok) throw new Error(`Open-Meteo forecast ${resp.status}`);
+    if (!resp.ok) {
+      // Open-Meteo says why in its body ({ error, reason }); keep it short
+      const why = await resp.text().then((t) => t.slice(0, 160)).catch(() => "");
+      throw new Error(`Open-Meteo forecast ${resp.status} ${why}`.trim());
+    }
     const d = (await resp.json()).daily || {};
     return (d.time || []).map((date, i) => ({
       date,

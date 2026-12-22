@@ -40,22 +40,24 @@ export const removeMember = (id, userId) => data(API.delete(`/${id}/members/${us
 export const startDeleteVote = (id) => data(API.post(`/${id}/delete-vote`));
 export const cancelDeleteVote = (id) => data(API.delete(`/${id}/delete-vote`));
 export const vote = (id, yes) => data(API.post(`/${id}/delete-vote/ballot`, { yes }));
+// Once the vote passed, the leader deletes the group: { deleted: true }
+export const confirmDelete = (id) => data(API.post(`/${id}/delete-vote/confirm`));
 
 // Linked trips. linkTrip answers with { group, outcome: "linked" | "requested" }.
 export const linkTrip = (id, tripId) => data(API.post(`/${id}/trips`, { tripId }));
 export const decideLink = (id, tripId, accept) => data(API.post(`/${id}/trips/${tripId}/decide`, { accept }));
 export const cancelLinkRequest = (id, tripId) => data(API.delete(`/${id}/trips/${tripId}/request`));
 export const unlinkTrip = (id, tripId) => data(API.delete(`/${id}/trips/${tripId}`));
-export const startTripVote = (id, tripId) => data(API.post(`/${id}/trips/${tripId}/vote`));
-export const cancelTripVote = (id, tripId) => data(API.delete(`/${id}/trips/${tripId}/vote`));
-export const tripVote = (id, tripId, yes) => data(API.post(`/${id}/trips/${tripId}/vote/ballot`, { yes }));
 
 // The chat. listMessages(id) → { messages (oldest first), more };
 // { before: messageId } for earlier ones, { after: messageId } for new ones.
 export const listMessages = (id, params = {}) => data(API.get(`/${id}/messages`, { params }));
 // message: { text?, photos?, replyTo?, share?: { kind: "trip" | "day" | "stop", trip, day?, stop? } }
 export const sendMessage = (id, message) => data(API.post(`/${id}/messages`, message)).then((d) => d.message);
-export const deleteMessage = (id, mid) => data(API.delete(`/${id}/messages/${mid}`)).then((d) => d.message);
+// who: "everyone" (yours, or anyone's for a leader) answers with the message
+// as it is now; "me" hides it on your side and answers { hidden: true }
+export const deleteMessage = (id, mid, who = "everyone") => data(API.delete(`/${id}/messages/${mid}`, { params: { for: who } }));
+export const removePhoto = (id, mid, url) => data(API.delete(`/${id}/messages/${mid}/photos`, { data: { url } })).then((d) => d.message);
 
 // The address an invite link opens
 export const inviteUrl = (code) => `${window.location.origin}/g/${code}`;

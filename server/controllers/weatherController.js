@@ -86,7 +86,9 @@ const sendWeather = async (res, { city, start: startParam, days: daysParam } = {
     });
   } catch (error) {
     console.error("Weather error:", error.message);
-    res.status(500).json({ message: "Server error fetching weather", forecast: [] });
+    // reason: the upstream's own words (no keys involved), so a failure on the
+    // live server can be told apart from a bug here
+    res.status(500).json({ message: "Server error fetching weather", reason: String(error.message || "").slice(0, 200), forecast: [] });
   }
 };
 
