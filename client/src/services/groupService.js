@@ -61,3 +61,16 @@ export const removePhoto = (id, mid, url) => data(API.delete(`/${id}/messages/${
 
 // The address an invite link opens
 export const inviteUrl = (code) => `${window.location.origin}/g/${code}`;
+
+// Costs. Amounts go up in ordinary numbers ("12.50") and come back in minor
+// units (1250). listCosts(id, trip?) → { trips, costs, payments, balances,
+// people, members }; leave trip out for all of the group's trips.
+export const listCurrencies = () => data(API.get("/currencies")).then((d) => d.currencies);
+export const listCosts = (id, trip) => data(API.get(`/${id}/costs`, { params: trip ? { trip } : {} }));
+// cost: { trip, title, amount, currency, date, paidBy, mode: "shares" | "exact", people: [{ user, share? , exact? }] }
+export const addCost = (id, cost) => data(API.post(`/${id}/costs`, cost)).then((d) => d.cost);
+export const updateCost = (id, cid, cost) => data(API.put(`/${id}/costs/${cid}`, cost)).then((d) => d.cost);
+export const deleteCost = (id, cid) => data(API.delete(`/${id}/costs/${cid}`));
+// payment: { from, to, amount, currency, trip? }
+export const markPaid = (id, payment) => data(API.post(`/${id}/payments`, payment));
+export const undoPaid = (id, pid) => data(API.delete(`/${id}/payments/${pid}`));
