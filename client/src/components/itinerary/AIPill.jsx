@@ -9,7 +9,7 @@ export default function AIPill({ onClick, children = "Ask the AI" }) {
       type="button"
       onClick={onClick}
       aria-label={`${children}: open the AI chat`}
-      className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-30 inline-flex items-center gap-2.5 h-12 pl-4 pr-5 rounded-full bg-text text-bg font-semibold text-sm shadow-float hover:scale-[1.03] transition"
+      className="above-nav fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-30 inline-flex items-center gap-2.5 h-12 pl-4 pr-5 rounded-full bg-text text-bg font-semibold text-sm shadow-float hover:scale-[1.03] transition"
     >
       <Sparkles size={18} aria-hidden="true" className="text-violet-deep light:text-violet-soft" />
       {children}

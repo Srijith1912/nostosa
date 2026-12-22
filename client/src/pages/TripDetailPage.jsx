@@ -625,7 +625,7 @@ export default function TripDetailPage() {
 
       {/* Save bar while editing */}
       {editMode && (
-        <div className="fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t border-line shadow-float">
+        <div className="above-nav fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t border-line shadow-float">
           <div className="max-w-page mx-auto px-4 sm:px-8 py-3 flex items-center justify-between gap-2">
             <Button variant="ghost" icon={Sparkles} onClick={() => setChatOpen(true)} className="-ml-3">
               <span className="hidden sm:inline">Refine with AI</span>

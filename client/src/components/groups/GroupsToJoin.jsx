@@ -5,7 +5,7 @@ import { GroupTile } from "./groupParts";
 import { KINDS, peopleCount } from "./groupData";
 import { findGroups } from "../../services/groupService";
 
-// Community's side card: a few public and approval groups you're not in yet
+// The Feed's side card: a few public and approval groups you're not in yet
 export default function GroupsToJoin() {
   const [list, setList] = useState(null);
   useEffect(() => {

@@ -146,7 +146,7 @@ function PlaceCard({ stop, own, onStep, at, total, onClose, onShowPosts, style }
       : stop.hook;
   const arrow = "inline-flex h-11 w-11 items-center justify-center rounded-full text-text-2 hover:bg-raised hover:text-text transition";
   return (
-    <section data-chrome aria-label={stop.name} aria-live="polite" style={style} className="pf-card fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-[420px] overflow-hidden rounded-[22px] bg-surface/95 shadow-float backdrop-blur lg:absolute lg:inset-x-auto lg:bottom-12 lg:w-[400px]">
+    <section data-chrome aria-label={stop.name} aria-live="polite" style={style} className="pf-card above-nav fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-[420px] overflow-hidden rounded-[22px] bg-surface/95 shadow-float backdrop-blur lg:absolute lg:inset-x-auto lg:bottom-12 lg:w-[400px]">
       <div className="relative w-24 shrink-0 overflow-hidden bg-raised sm:w-32">
         <SmartImage key={stop.id} src={stop.photo} query={stop.query} alt="" className="absolute inset-0 h-full w-full object-cover" />
       </div>

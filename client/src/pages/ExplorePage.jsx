@@ -521,7 +521,7 @@ export default function ExplorePage() {
         {user ? (
           <>
             <SectionHeader
-              eyebrow="Community"
+              eyebrow="Feed"
               eyebrowClass="text-blossom-soft light:text-blossom-deep"
               title="Fresh from the community"
               sub="Where other travellers have just been."
@@ -587,7 +587,7 @@ export default function ExplorePage() {
                 <Users size={26} aria-hidden="true" />
               </span>
               <div>
-                <p className={`${EYEBROW} text-blossom-soft light:text-blossom-deep mb-2`}>Community</p>
+                <p className={`${EYEBROW} text-blossom-soft light:text-blossom-deep mb-2`}>Feed</p>
                 <h2 className="font-display text-3xl sm:text-4xl font-semibold leading-tight text-text">
                   Fresh from the community
                 </h2>

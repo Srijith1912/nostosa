@@ -274,6 +274,15 @@
   }
 }
 
+/* The phone bottom bar (components/BottomBar.jsx): --nav-bottom is its height
+   while it shows, 0 on laptops. .pad-nav keeps the page clear of it;
+   .above-nav lifts something pinned to the bottom of the screen above it. */
+:root { --nav-bottom: 0px; }
+html.has-bottom-bar { --nav-bottom: calc(4rem + 1px + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) { html.has-bottom-bar { --nav-bottom: 0px; } }
+.pad-nav { padding-bottom: var(--nav-bottom); }
+.above-nav { margin-bottom: var(--nav-bottom); }
+
 @layer utilities {
   /* Editorial accent — italic serif word inside a headline */
   .accent-word {
