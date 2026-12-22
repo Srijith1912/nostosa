@@ -66,7 +66,7 @@ const sections = [
           <li><strong>OpenAI</strong> gets your trip details and planner chat messages, to write and change plans.</li>
           <li><strong>Mapbox</strong> draws the maps and suggests places as you type.</li>
           <li><strong>Wikipedia and OpenStreetMap</strong> get place names, to find them on the map and find photos.</li>
-          <li><strong>Open-Meteo</strong> gets a place, to show its weather.</li>
+          <li><strong>Open-Meteo</strong> (or, when it's busy, <strong>MET Norway</strong>) gets a place, to show its weather.</li>
           <li><strong>Pexels</strong> gets place names, to find photos.</li>
           <li><strong>Cloudinary</strong> stores the photos you upload.</li>
           <li><strong>Google</strong> handles sign-in if you choose &ldquo;Continue with Google&rdquo;.</li>

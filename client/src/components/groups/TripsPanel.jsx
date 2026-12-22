@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { Link2, Link2Off, Plus, Trash2 } from "lucide-react";
+import { Link2, Link2Off, Plus } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Avatar, Button, ConfirmDialog, Dialog } from "../ui";
 import * as groups from "../../services/groupService";
@@ -9,12 +9,10 @@ import { errorText } from "../../services/serverStatus";
 import { formatTripDates } from "../../utils/tripOptions";
 
 // The Trips part of a group: its linked trips, trips waiting for a leader,
-// votes to delete a trip, and adding one you made.
+// and adding one you made. Leaders unlink trips; only a trip's maker deletes it.
 
 const leads = (role) => role === "leader" || role === "coleader";
-const daysLeft = (endsAt) => Math.max(1, Math.ceil((new Date(endsAt) - Date.now()) / 864e5));
 const datesOf = (t) => formatTripDates(t.startDate, t.duration) || "No dates yet";
-const first = (name = "") => name.split(" ")[0] || "Someone";
 
 // Pick one of your own trips that isn't in a group yet
 function AddTripDialog({ group, onClose, onDone }) {
@@ -87,7 +85,7 @@ function AddTripDialog({ group, onClose, onDone }) {
   );
 }
 
-function TripTile({ trip, canLead, onUnlink, onVote, voting }) {
+function TripTile({ trip, canLead, onUnlink }) {
   return (
     <li className="rounded-card border border-line bg-surface overflow-hidden">
       <Link to={`/trips/${trip.id}`} className="flex items-center gap-3 p-3 hover:bg-raised/40">
@@ -103,20 +101,15 @@ function TripTile({ trip, canLead, onUnlink, onVote, voting }) {
       {canLead && (
         <div className="flex flex-wrap gap-x-1 border-t border-line-soft px-1.5 py-1">
           <Button variant="ghost" icon={Link2Off} className="!h-10 !text-[13px]" onClick={() => onUnlink(trip)}>Unlink</Button>
-          {onVote && !voting && (
-            <Button variant="ghost" icon={Trash2} className="!h-10 !text-[13px] hover:!text-coral-soft light:hover:!text-coral-deep" onClick={() => onVote(trip)}>
-              Vote to delete
-            </Button>
-          )}
         </div>
       )}
     </li>
   );
 }
 
-export default function TripsPanel({ group, me, onChange }) {
+export default function TripsPanel({ group, onChange }) {
   const [adding, setAdding] = useState(false);
-  const [confirm, setConfirm] = useState(null); // { unlink: trip } | { vote: trip }
+  const [confirm, setConfirm] = useState(null); // { unlink: trip }
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -125,7 +118,6 @@ export default function TripsPanel({ group, me, onChange }) {
   const canLead = leads(role);
   const trips = group.trips || [];
   const waiting = group.linkRequests || [];
-  const votes = group.tripVotes || [];
 
   const run = async (key, call, fallback, done = "") => {
     setBusy(key);
@@ -134,7 +126,7 @@ export default function TripsPanel({ group, me, onChange }) {
     try {
       const res = await call();
       onChange(res);
-      setNote(res?.tripDeleted ? "The vote passed. The trip is deleted." : done);
+      setNote(done);
     } catch (err) {
       setError(errorText(err, fallback));
     } finally {
@@ -154,36 +146,6 @@ export default function TripsPanel({ group, me, onChange }) {
       <p role="status" className="text-sm font-semibold text-teal-soft light:text-teal-deep empty:hidden">{note}</p>
       {error && <p role="alert" className="text-sm text-coral-soft light:text-coral-deep">{error}</p>}
 
-      {votes.map((v) => (
-        <section key={v.trip.id} aria-label={`Vote on ${v.trip.title}`} className="rounded-card border border-violet/60 bg-violet/[0.12] p-4">
-          <p className="text-xs font-bold tracking-[0.04em] text-violet-soft light:text-violet-deep">
-            VOTE · ENDS IN {daysLeft(v.endsAt)} {daysLeft(v.endsAt) === 1 ? "DAY" : "DAYS"}
-          </p>
-          <h2 className="mt-1.5 font-semibold">Delete {v.trip.title}?</h2>
-          <p className="mt-1 text-sm text-text-2">
-            {String(v.by?.id) === String(me) ? "You" : first(v.by?.name)} asked. It's deleted for good if more than half of the {group.members.length} people say yes.
-          </p>
-          <div className="mt-3 h-2 rounded-full bg-raised overflow-hidden" aria-hidden="true">
-            <div className="h-full bg-violet" style={{ width: `${Math.min(100, (v.yes / v.needed) * 100)}%` }} />
-          </div>
-          <p className="mt-1.5 text-[13px] text-violet-soft light:text-violet-deep">
-            {v.yes} yes · {v.no} no · needs {v.needed} yes{v.myVote ? ` · you said ${v.myVote}` : ""}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button className="!bg-violet !text-violet-ink !h-10" disabled={busy === v.trip.id || v.myVote === "yes"} onClick={() => run(v.trip.id, () => groups.tripVote(group.id, v.trip.id, true), "Couldn't vote.")}>
-              Yes, delete
-            </Button>
-            <Button variant="secondary" className="!h-10" disabled={busy === v.trip.id || v.myVote === "no"} onClick={() => run(v.trip.id, () => groups.tripVote(group.id, v.trip.id, false), "Couldn't vote.")}>
-              No, keep it
-            </Button>
-            {role === "leader" && (
-              <Button variant="ghost" className="!h-10" disabled={busy === v.trip.id} onClick={() => run(v.trip.id, () => groups.cancelTripVote(group.id, v.trip.id), "Couldn't call it off.")}>
-                Call it off
-              </Button>
-            )}
-          </div>
-        </section>
-      ))}
 
       {waiting.length > 0 && (
         <section aria-labelledby="links-h">
@@ -231,9 +193,7 @@ export default function TripsPanel({ group, me, onChange }) {
                 key={t.id}
                 trip={t}
                 canLead={canLead}
-                voting={votes.some((v) => String(v.trip.id) === String(t.id))}
                 onUnlink={(trip) => setConfirm({ unlink: trip })}
-                onVote={role === "leader" ? (trip) => setConfirm({ vote: trip }) : null}
               />
             ))}
           </ul>
@@ -253,15 +213,6 @@ export default function TripsPanel({ group, me, onChange }) {
           body={`It goes back to ${confirm.unlink.madeBy?.name || "the person who made it"}, who keeps it. The group can't see it any more.`}
           confirmLabel="Unlink"
           onConfirm={() => run(confirm.unlink.id, () => groups.unlinkTrip(group.id, confirm.unlink.id), "Couldn't unlink it.", "Unlinked.")}
-          onClose={() => setConfirm(null)}
-        />
-      )}
-      {confirm?.vote && (
-        <ConfirmDialog
-          title={`Start a vote to delete ${confirm.vote.title}?`}
-          body={`Everyone gets 7 days to vote. If more than half of the ${group.members.length} people say yes, the trip is deleted for everyone, its maker too.`}
-          confirmLabel="Start the vote"
-          onConfirm={() => run(confirm.vote.id, () => groups.startTripVote(group.id, confirm.vote.id), "Couldn't start the vote.")}
           onClose={() => setConfirm(null)}
         />
       )}

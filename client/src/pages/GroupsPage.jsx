@@ -28,7 +28,7 @@ export default function GroupsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-[34px] font-bold leading-tight tracking-[-0.02em] sm:text-[42px]">Groups</h1>
-            <p className="mt-1 text-text-2">Travel together: the people, and soon a chat, trips and costs.</p>
+            <p className="mt-1 text-text-2">Travel together: the people, the chat and the trips, all in one place.</p>
           </div>
           <Button as={Link} to="/groups/new" icon={Plus}>New group</Button>
         </div>

@@ -35,6 +35,8 @@ function describe(n) {
       return { icon: Crown, tone: "amber", text: <><b>{who}</b> made you a co-leader of <b>{group}</b></>, to };
     case "new_leader":
       return { icon: Crown, tone: "amber", text: <>You lead <b>{group}</b> now{n.actor ? <> ({who} left)</> : null}</>, to };
+    case "delete_vote_passed":
+      return { icon: Vote, tone: "coral", text: <>The vote to delete <b>{group}</b> passed. It's yours to delete or call off.</>, to: n.group ? `/groups/${n.group.id}?tab=people` : null };
     case "delete_vote":
       return { icon: Vote, tone: "violet", text: <><b>{who}</b> started a vote to delete <b>{group}</b></>, to };
     case "group_deleted":
@@ -72,7 +74,7 @@ function describe(n) {
     case "trip_vote":
       return { icon: Vote, tone: "violet", text: <><b>{who}</b> started a vote to delete <b>{trip}</b> in <b>{group}</b></>, to };
     case "trip_deleted":
-      return { icon: Trash2, tone: "coral", text: <>The group voted to delete <b>{trip}</b></>, to };
+      return { icon: Trash2, tone: "coral", text: <><b>{who}</b> deleted their trip <b>{trip}</b> from <b>{group}</b></>, to };
     default:
       return { icon: BellIcon, tone: "sky", text: <>Something new in <b>{group}</b></>, to };
   }

@@ -359,7 +359,7 @@ export default function TripDetailPage() {
   const known = Object.values(places).filter(Boolean);
   const notes = notesDraft ?? trip.notes ?? "";
   const notesStatus = {
-    idle: "Saved with your trip as you type.",
+    idle: !accessOf(trip).isOwner ? "Only you see these notes. They save as you type." : "Saved with your trip as you type.",
     saving: "Saving…",
     saved: "Saved to your trip.",
     error: "Couldn't save your notes. Keep typing to try again.",
@@ -368,7 +368,8 @@ export default function TripDetailPage() {
   const access = accessOf(trip);
   const inGroup = Boolean(access.group);
   const canChange = access.canEdit || access.canSuggest;
-  const tabs = access.isOwner ? TABS : TABS.filter((t) => t.id !== "notes");
+  // Everyone has Notes: the maker's are on the trip, anyone else's are their own
+  const tabs = TABS;
   const shownView = tabs.some((t) => t.id === view) ? view : "itinerary";
 
   const actionsCard = (
@@ -446,7 +447,7 @@ export default function TripDetailPage() {
                 Plan with friends
               </Button>
             )}
-            {access.isOwner && !inGroup && (
+            {access.isOwner && (
               <Button
                 variant="ghost"
                 icon={Trash2}
@@ -457,9 +458,7 @@ export default function TripDetailPage() {
               </Button>
             )}
           </div>
-          {access.isOwner && inGroup && (
-            <p className="mt-1 text-[13px] text-text-muted">It's in a group, so a leader unlinks it or starts a vote to delete it.</p>
-          )}
+
         </>
       )}
       <p role="status" className="mt-2 text-[13px] leading-snug empty:hidden">
@@ -681,7 +680,8 @@ export default function TripDetailPage() {
             </h3>
             <p id="delete-body" className="text-sm text-text-2 mb-5">
               "{trip.title || placeName}" will be gone for good, along with its notes
-              {shared ? " and its shared link" : ""}.
+              {shared ? " and its shared link" : ""}
+              {inGroup ? `. It goes from ${access.group.name} for everyone too` : ""}.
             </p>
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="ghost" onClick={() => setConfirmDelete(false)} autoFocus>

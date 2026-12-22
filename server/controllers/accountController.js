@@ -8,8 +8,9 @@ const Group = require("../models/Group");
 const TripChange = require("../models/TripChange");
 const GroupMessage = require("../models/GroupMessage");
 const Cost = require("../models/Cost");
+const TripNote = require("../models/TripNote");
 const TripSuggestion = require("../models/TripSuggestion");
-const { changeGroup, deleteGroup, notify, removeMember, voteState } = require("../utils/groups");
+const { changeGroup, deleteGroup, notify, removeMember } = require("../utils/groups");
 const { forgetPerson } = require("./notificationController");
 
 // Drops Mongo's bookkeeping (__v) and turns ids into plain strings
@@ -22,7 +23,7 @@ exports.exportMyData = async (req, res) => {
     const user = await User.findById(me).populate("followers following", "name").lean();
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    const [trips, posts, commentedOn, liked, groups, messages, costs] = await Promise.all([
+    const [trips, posts, commentedOn, liked, groups, messages, costs, notes] = await Promise.all([
       Trip.find({ userId: me }).sort({ createdAt: 1 }).lean(),
       Post.find({ userId: me }).sort({ createdAt: 1 }).lean(),
       Post.find({ userId: { $ne: me }, "comments.userId": me }, { comments: 1 }).lean(),
@@ -30,6 +31,7 @@ exports.exportMyData = async (req, res) => {
       Group.find({ "members.user": me }, { name: 1, kind: 1, members: 1 }).lean(),
       GroupMessage.find({ user: me, deleted: false }, { group: 1, text: 1, photos: 1, share: 1, createdAt: 1 }).sort({ _id: 1 }).lean(),
       Cost.find({ $or: [{ paidBy: me }, { "people.user": me }, { addedBy: me }] }).sort({ date: 1 }).lean(),
+      TripNote.find({ user: me }, { trip: 1, text: 1, updatedAt: 1 }).lean(),
     ]);
 
     const data = {
@@ -72,6 +74,7 @@ exports.exportMyData = async (req, res) => {
         yourPart: c.people.find((p) => String(p.user) === String(me))?.owe ?? 0,
         inCurrency: c.homeCurrency,
       })),
+      yourNotesOnGroupTrips: notes.map((n) => ({ trip: n.trip, notes: n.text, updated: n.updatedAt })),
       yourGroupMessages: messages.map((m) => ({ group: m.group, at: m.createdAt, text: m.text, photos: m.photos, shared: m.share?.title || undefined })),
       yourCommentsOnOtherPosts: commentedOn.flatMap((p) =>
         p.comments
@@ -127,7 +130,7 @@ exports.deleteAccount = async (req, res) => {
     for (const id of groupIds) {
       await changeGroup(id, (group) => {
         const { newLeader } = removeMember(group, me);
-        if (!group.members.length || voteState(group) === "passed") return deleteGroup(group, me);
+        if (!group.members.length) return deleteGroup(group, me);
         return { after: (g) => newLeader && notify(newLeader.user, "new_leader", { group: g }) };
       }).catch((err) => console.error("Delete account, group:", err.message));
     }
@@ -137,11 +140,12 @@ exports.deleteAccount = async (req, res) => {
     );
     // Their trips leave the groups they were in, with what was waiting on them
     await Group.updateMany(
-      { $or: [{ "linkRequests.trip": { $in: tripIds } }, { "tripVotes.trip": { $in: tripIds } }, { "linkRequests.by": me }] },
-      { $pull: { linkRequests: { $or: [{ trip: { $in: tripIds } }, { by: me }] }, tripVotes: { trip: { $in: tripIds } } } },
+      { $or: [{ "linkRequests.trip": { $in: tripIds } }, { "linkRequests.by": me }] },
+      { $pull: { linkRequests: { $or: [{ trip: { $in: tripIds } }, { by: me }] } } },
     );
     await TripChange.deleteMany({ trip: { $in: tripIds } });
     await GroupMessage.deleteMany({ user: me });
+    await TripNote.deleteMany({ $or: [{ user: me }, { trip: { $in: tripIds } }] });
     await TripSuggestion.deleteMany({ $or: [{ trip: { $in: tripIds } }, { by: me }] });
     await forgetPerson(me);
     await User.deleteOne({ _id: me });

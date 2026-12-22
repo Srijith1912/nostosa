@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera } from "lucide-react";
+import { Camera, Crown, ShieldCheck } from "lucide-react";
 import { cloudinaryConfigured, uploadToCloudinary } from "../../utils/cloudinary";
 import { colorForSeed, labelClasses } from "../ui/labels";
 import { KINDS, peopleCount } from "./groupData";
@@ -64,7 +64,15 @@ export function GroupRow({ group, action, note, footer }) {
       <Link to={`/groups/${group.id}`} className="flex items-center gap-3 min-w-0 flex-1 rounded-xl">
         <GroupTile group={group} />
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold text-[15px] text-text truncate">{group.name}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-semibold text-[15px] text-text">{group.name}</span>
+            {group.myRole === "leader" && (
+              <Crown size={15} strokeWidth={2.25} className="shrink-0 text-amber-soft light:text-amber-deep" role="img" aria-label="You lead it" />
+            )}
+            {group.myRole === "coleader" && (
+              <ShieldCheck size={15} strokeWidth={2.25} className="shrink-0 text-violet-soft light:text-violet-deep" role="img" aria-label="You're a co-leader" />
+            )}
+          </span>
           <span className="mt-1 flex items-center gap-2 min-w-0 text-[13px] text-text-muted">
             <KindChip kind={group.kind} className="shrink-0" />
             <span className="truncate">{note || `${peopleCount(group.memberCount)}${group.about ? ` · ${group.about}` : ""}`}</span>

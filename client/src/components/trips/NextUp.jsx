@@ -120,7 +120,7 @@ export default function NextUp({ trip, then, packing, onAction }) {
 
         <div className="mt-7 flex flex-wrap gap-2">
           <Button as={Link} to={`/trips/${trip._id}`} iconRight={ArrowRight}>{now ? "Open today" : "Open trip"}</Button>
-          <Button variant="secondary" icon={Pencil} onClick={() => onAction("edit", trip)}>Edit itinerary</Button>
+          {trip.mine !== false && <Button variant="secondary" icon={Pencil} onClick={() => onAction("edit", trip)}>Edit itinerary</Button>}
           {!now && packing.total > 0 && <Button variant="ghost" onClick={() => onAction("pack", trip)}>Pack</Button>}
         </div>
         {then && (

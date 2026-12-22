@@ -131,7 +131,12 @@ export default function SavedTripsPage() {
     };
   }, []);
 
-  const all = useMemo(() => (Array.isArray(trips) ? trips.filter((t) => !hidden.has(t._id)) : []), [trips, hidden]);
+  // Mine (everything you made, in a group or not) or Shared with me (group
+  // trips other people made): ?whose=shared
+  const everything = useMemo(() => (Array.isArray(trips) ? trips.filter((t) => !hidden.has(t._id)) : []), [trips, hidden]);
+  const sharedCount = everything.filter((t) => t.mine === false).length;
+  const whose = params.get("whose") === "shared" && sharedCount ? "shared" : "mine";
+  const all = useMemo(() => everything.filter((t) => (whose === "shared" ? t.mine === false : t.mine !== false)), [everything, whose]);
   const packing = useMemo(() => new Map(all.map((t) => [t._id, packingOf(t)])), [all]);
 
   const tabs = TABS.map((t) => ({ ...t, count: inTab(all, t.id).length }));
@@ -316,6 +321,27 @@ export default function SavedTripsPage() {
           </div>
           <Button as={Link} to="/planner" icon={Plus} className="self-start sm:self-auto">Plan a new trip</Button>
         </header>
+        {sharedCount > 0 && Array.isArray(trips) && (
+          <Segmented
+            label="Whose trips"
+            className="mb-6 w-full max-w-[340px]"
+            options={[
+              { value: "mine", label: `Mine · ${everything.length - sharedCount}` },
+              { value: "shared", label: `Shared with me · ${sharedCount}` },
+            ]}
+            value={whose}
+            onChange={(v) => {
+              const next = new URLSearchParams(params);
+              if (v === "mine") next.delete("whose");
+              else next.set("whose", v);
+              next.delete("tab");
+              setParams(next, { replace: true });
+            }}
+          />
+        )}
+        {whose === "shared" && all.length > 0 && (
+          <p className="-mt-3 mb-6 text-sm text-text-2">Trips your groups share with you. Their makers keep them; you can open them, keep your own notes, or make your own copy.</p>
+        )}
         {body}
       </div>
 
@@ -323,7 +349,7 @@ export default function SavedTripsPage() {
       {asking && (
         <ConfirmDialog
           title="Delete this trip?"
-          body="Its itinerary, notes and packing list go with it. You'll have a few seconds to undo."
+          body={`Its itinerary, notes and packing list go with it${asking.group?.name ? `, and it leaves ${asking.group.name} for everyone` : ""}. You'll have a few seconds to undo.`}
           confirmLabel="Delete trip"
           onConfirm={() => remove(asking)}
           onClose={() => setAsking(null)}
