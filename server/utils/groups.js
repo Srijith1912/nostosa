@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const Group = require("../models/Group");
 const Trip = require("../models/Trip");
+const GroupMessage = require("../models/GroupMessage");
 const Notification = require("../models/Notification");
 
 // The rules of groups (models/Group.js), kept apart from the routes so they
@@ -135,10 +136,11 @@ function tripVoteState(group, vote) {
 }
 
 // Deletes a group and tells everyone who was in it. Its trips go back to
-// whoever made them.
+// whoever made them; its chat goes with it.
 async function deleteGroup(group, actor) {
   const ids = memberIds(group);
   await Trip.updateMany({ group: group._id }, { $set: { group: null } });
+  await GroupMessage.deleteMany({ group: group._id });
   await Group.deleteOne({ _id: group._id });
   await notify(ids, "group_deleted", { actor, group: { _id: null, name: group.name } });
   return { deleted: true };

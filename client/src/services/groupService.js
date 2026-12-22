@@ -50,5 +50,12 @@ export const startTripVote = (id, tripId) => data(API.post(`/${id}/trips/${tripI
 export const cancelTripVote = (id, tripId) => data(API.delete(`/${id}/trips/${tripId}/vote`));
 export const tripVote = (id, tripId, yes) => data(API.post(`/${id}/trips/${tripId}/vote/ballot`, { yes }));
 
+// The chat. listMessages(id) → { messages (oldest first), more };
+// { before: messageId } for earlier ones, { after: messageId } for new ones.
+export const listMessages = (id, params = {}) => data(API.get(`/${id}/messages`, { params }));
+// message: { text?, photos?, replyTo?, share?: { kind: "trip" | "day" | "stop", trip, day?, stop? } }
+export const sendMessage = (id, message) => data(API.post(`/${id}/messages`, message)).then((d) => d.message);
+export const deleteMessage = (id, mid) => data(API.delete(`/${id}/messages/${mid}`)).then((d) => d.message);
+
 // The address an invite link opens
 export const inviteUrl = (code) => `${window.location.origin}/g/${code}`;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bell as BellIcon, Check, Crown, History, Link2, Link2Off, LogOut, Map as MapIcon, Send, ShieldCheck, Trash2, UserPlus, Users, Vote, X } from "lucide-react";
+import { Bell as BellIcon, Check, Crown, History, Link2, Link2Off, LogOut, Map as MapIcon, MessageCircle, Send, ShieldCheck, Trash2, UserPlus, Users, Vote, X } from "lucide-react";
 import Avatar from "../ui/Avatar";
 import Button from "../ui/Button";
 import { listNotifications, markRead, unreadCount } from "../../services/notificationService";
@@ -9,7 +9,8 @@ import { errorText, isOffline } from "../../services/serverStatus";
 
 // The bell in the navbar: a count of what's new, and a list that opens under
 // it. It checks every minute while the page is in view (the free server can't
-// push), and when you come back to the tab. Opening the list marks it read.
+// push), when you come back to the tab, and when a page fires "nostosa:bell".
+// Opening the list marks it read.
 
 const EVERY = 60_000;
 
@@ -40,6 +41,15 @@ function describe(n) {
       return { icon: Trash2, tone: "coral", text: <><b>{n.groupName || "A group"}</b> was deleted</>, to: null };
     case "removed":
       return { icon: LogOut, tone: "coral", text: <><b>{who}</b> removed you from <b>{group}</b></>, to: null };
+    case "chat": {
+      const count = n.data?.count || 1;
+      return {
+        icon: MessageCircle,
+        tone: "lime",
+        text: <><b>{who}</b> in <b>{group}</b>: {n.data?.last || "a message"}{count > 1 ? <> · {count} new messages</> : null}</>,
+        to,
+      };
+    }
     // Linked trips (step 2)
     case "link_request":
       return { icon: Link2, tone: "violet", text: <><b>{who}</b> wants to add <b>{trip}</b> to <b>{group}</b></>, to };
@@ -108,10 +118,13 @@ export default function Bell({ className = "" }) {
     const onShow = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onShow);
     window.addEventListener("online", check);
+    // A page that has just put lines to rest (the chat, say) asks for a fresh count
+    window.addEventListener("nostosa:bell", check);
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", onShow);
       window.removeEventListener("online", check);
+      window.removeEventListener("nostosa:bell", check);
     };
   }, [check]);
 

@@ -12,6 +12,26 @@ export const cloudinaryConfigured = Boolean(CLOUD_NAME && UPLOAD_PRESET);
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB
 
+// Makes a photo smaller before it's uploaded: the longest side at most
+// `side` pixels, saved as JPEG. Anything it can't read goes up as it is.
+export async function shrinkImage(file, side = 1600, quality = 0.82) {
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 1.5 * 1024 * 1024) return file;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 // Uploads a File to Cloudinary and resolves with the secure HTTPS URL.
 // onProgress(0..100) is called during upload if provided.
 export function uploadToCloudinary(file, { onProgress } = {}) {

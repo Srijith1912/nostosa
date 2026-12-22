@@ -7,15 +7,16 @@ import { useAuth } from "../contexts/useAuth";
 import JoinCard from "../components/groups/JoinCard";
 import PeoplePanel from "../components/groups/PeoplePanel";
 import TripsPanel from "../components/groups/TripsPanel";
+import ChatPanel from "../components/groups/ChatPanel";
 import GroupSettingsDialog from "../components/groups/GroupSettingsDialog";
 import { GroupTile, KindChip } from "../components/groups/groupParts";
 import { peopleCount } from "../components/groups/groupData";
 import { getGroup, groupByLink } from "../services/groupService";
 import { errorText } from "../services/serverStatus";
 
-// One group (/groups/:id): members see the group's tabs (Trips, People; the
-// chat and costs come next); anyone else sees the join card. ?tab= picks the
-// tab. The invite link (/g/:code) is GroupLinkPage below.
+// One group (/groups/:id): members see the group's tabs (Chat, Trips, People;
+// costs come next); anyone else sees the join card. ?tab=trips|people picks
+// the tab. The invite link (/g/:code) is GroupLinkPage below.
 
 function Shell({ children }) {
   return (
@@ -56,10 +57,10 @@ export default function GroupPage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const code = params.get("code") || "";
-  const tab = params.get("tab") === "people" ? "people" : "trips";
+  const tab = ["trips", "people"].includes(params.get("tab")) ? params.get("tab") : "chat";
   const pickTab = (t) => {
     const next = new URLSearchParams(params);
-    if (t === "trips") next.delete("tab");
+    if (t === "chat") next.delete("tab");
     else next.set("tab", t);
     setParams(next, { replace: true });
   };
@@ -138,13 +139,16 @@ export default function GroupPage() {
           value={tab}
           onChange={pickTab}
           tabs={[
+            { id: "chat", label: "Chat", panelId: "group-panel" },
             { id: "trips", label: "Trips", panelId: "group-panel", count: (g.trips || []).length },
             { id: "people", label: "People", panelId: "group-panel", count: g.memberCount },
           ]}
         />
       </div>
       <div role="tabpanel" id="group-panel" aria-labelledby={`tab-${tab}`} className="mt-5">
-        {tab === "trips" ? (
+        {tab === "chat" ? (
+          <ChatPanel group={g} />
+        ) : tab === "trips" ? (
           <TripsPanel group={g} me={user?.id} onChange={apply} />
         ) : (
           <PeoplePanel group={g} me={user?.id} onChange={apply} />

@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const protect = require("../middleware/authMiddleware");
 const g = require("../controllers/groupController");
+const chat = require("../controllers/chatController");
 
 // Groups (controllers/groupController.js). Fixed paths before "/:id".
 router.get("/mine", protect, g.myGroups);
@@ -27,6 +28,10 @@ router.delete("/:id/members/:userId", protect, g.removeFromGroup);
 router.post("/:id/delete-vote", protect, g.startDeleteVote);
 router.delete("/:id/delete-vote", protect, g.cancelDeleteVote);
 router.post("/:id/delete-vote/ballot", protect, g.castBallot);
+
+router.get("/:id/messages", protect, chat.listMessages);
+router.post("/:id/messages", protect, chat.sendMessage);
+router.delete("/:id/messages/:mid", protect, chat.deleteMessage);
 
 router.post("/:id/trips", protect, g.linkTripToGroup);
 router.post("/:id/trips/:tripId/decide", protect, g.decideLink);

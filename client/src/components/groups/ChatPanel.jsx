@@ -1,0 +1,484 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowDown, ImagePlus, Loader2, MapPinned, MoreHorizontal, Reply, SendHorizontal, Trash2, X } from "lucide-react";
+import SmartImage from "../SmartImage";
+import { Avatar, Button, ConfirmDialog } from "../ui";
+import ShareToChatDialog from "./ShareToChatDialog";
+import { deleteMessage, listMessages, sendMessage } from "../../services/groupService";
+import { errorText, isOffline } from "../../services/serverStatus";
+import { cloudinaryConfigured, shrinkImage, uploadToCloudinary } from "../../utils/cloudinary";
+import { usePullBlock } from "../../utils/pullBlock";
+
+// A group's chat. Everyone in the group sees the whole history. The free
+// server can't push, so new messages are fetched every few seconds while the
+// page is in view. Tap a message (or its ⋯) to reply to it or delete your own.
+
+const EVERY = 4000;
+const MAX_PHOTOS = 4;
+const SHARE_LABEL = { trip: "Trip", day: "Day", stop: "Stop" };
+
+// Adds messages that aren't there yet, keeping the order they were sent in
+function merge(list, more) {
+  const seen = new Set(list.map((m) => String(m.id)));
+  const added = more.filter((m) => !seen.has(String(m.id)));
+  if (!added.length) return list;
+  return [...list, ...added].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
+}
+
+const dayKey = (at) => new Date(at).toDateString();
+function dayLabel(at) {
+  const d = new Date(at);
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 864e5);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+const timeOf = (at) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const first = (name = "") => name.split(" ")[0] || "Someone";
+
+function Photo({ url, many, name }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <span className="flex h-16 items-center justify-center rounded-xl bg-raised p-2 text-center text-[12px] text-text-muted">Photo can't load</span>;
+  }
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl bg-raised">
+      <img src={url} alt={`Photo from ${name || "someone"}`} loading="lazy" onError={() => setFailed(true)} className={`w-full object-cover ${many ? "aspect-square" : "max-h-72"}`} />
+    </a>
+  );
+}
+
+function ShareCard({ share }) {
+  return (
+    <Link
+      to={`/trips/${share.trip}`}
+      className="flex w-[260px] max-w-full items-center gap-3 rounded-2xl border border-line bg-surface p-2 pr-3 hover:bg-raised"
+    >
+      <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-raised">
+        <SmartImage query={share.imageQuery} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] font-bold tracking-[0.04em] text-amber-soft light:text-amber-deep">{SHARE_LABEL[share.kind].toUpperCase()}</span>
+        <span className="block truncate text-sm font-semibold text-text">{share.title}</span>
+        <span className="block truncate text-[12px] text-text-muted">{share.subtitle}</span>
+      </span>
+    </Link>
+  );
+}
+
+function Message({ m, head, tail, selected, onSelect, onReply, onDelete }) {
+  const hasBubble = m.deleted || m.text || m.replyTo;
+  const bubble = m.mine
+    ? "bg-accent/[0.16] border-accent/40 light:bg-accent/[0.22]"
+    : "bg-raised border-line";
+  return (
+    <div className={`group/msg flex gap-2 ${m.mine ? "flex-row-reverse" : ""} ${head ? "mt-3" : "mt-1"}`}>
+      {!m.mine && (head ? <Avatar name={m.user?.name} src={m.user?.profilePicture} seed={m.user?.id} size={32} /> : <span className="w-8 shrink-0" aria-hidden="true" />)}
+      <div className={`flex min-w-0 max-w-[82%] flex-col ${m.mine ? "items-end" : "items-start"}`}>
+        {head && !m.mine && (
+          <p className="mb-0.5 px-1 text-[13px] font-semibold text-text-2">
+            {m.user ? <Link to={`/profile/${m.user.id}`} className="hover:underline">{m.user.name}</Link> : "Someone"}
+          </p>
+        )}
+        {hasBubble && (
+          <div onClick={onSelect} className={`rounded-2xl border px-3 py-2 text-[15px] leading-snug ${bubble} ${m.mine ? "rounded-tr-md" : "rounded-tl-md"}`}>
+            {m.replyTo && (
+              <p className="mb-1.5 border-l-2 border-accent pl-2 text-[13px] text-text-muted line-clamp-2">
+                {m.replyTo.deleted ? (
+                  "A deleted message"
+                ) : (
+                  <>
+                    <span className="font-semibold text-text-2">{first(m.replyTo.user?.name)}</span> {m.replyTo.text}
+                  </>
+                )}
+              </p>
+            )}
+            {m.deleted ? (
+              <p className="italic text-text-muted">Message deleted</p>
+            ) : (
+              m.text && <p className="whitespace-pre-wrap break-words text-text">{m.text}</p>
+            )}
+          </div>
+        )}
+        {m.photos?.length > 0 && (
+          <div className={`mt-1 grid gap-1 ${m.photos.length > 1 ? "grid-cols-2" : "grid-cols-1"} w-[260px] max-w-full`}>
+            {m.photos.map((url) => <Photo key={url} url={url} many={m.photos.length > 1} name={m.user?.name} />)}
+          </div>
+        )}
+        {m.share && <div className="mt-1"><ShareCard share={m.share} /></div>}
+        {tail && <span className="mt-0.5 px-1 text-[11px] text-text-muted">{timeOf(m.at)}</span>}
+        {selected && !m.deleted && (
+          <div className="mt-1 flex gap-1">
+            <Button variant="secondary" icon={Reply} className="!h-9 !px-3 !text-[13px]" onClick={onReply}>Reply</Button>
+            {m.mine && (
+              <Button variant="secondary" icon={Trash2} className="!h-9 !px-3 !text-[13px] hover:!text-coral-soft light:hover:!text-coral-deep" onClick={onDelete}>
+                Delete
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="flex shrink-0 items-start">
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-expanded={selected}
+          aria-label={`Options for ${m.mine ? "your" : `${first(m.user?.name)}'s`} message at ${timeOf(m.at)}`}
+          className="flex h-11 w-9 items-center justify-center rounded-full text-text-muted opacity-60 hover:text-text hover:opacity-100 focus:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100 data-[on=true]:opacity-100"
+          data-on={selected}
+          disabled={m.deleted}
+        >
+          <MoreHorizontal size={16} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function ChatPanel({ group }) {
+  const [state, setState] = useState({ for: null, messages: [], more: false, error: "" });
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [text, setText] = useState("");
+  const [photos, setPhotos] = useState([]); // [{ key, url?, busy? }]
+  const [replyTo, setReplyTo] = useState(null);
+  const [share, setShare] = useState(null);
+  const [picking, setPicking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState(null);
+  const [asking, setAsking] = useState(null); // the message behind "Delete?"
+  const [newBelow, setNewBelow] = useState(0);
+  const list = useRef(null);
+  const input = useRef(null);
+  const fileInput = useRef(null);
+  const last = useRef(null); // the newest message's id, for the checks
+  const inner = useRef(null);
+  const stick = useRef(true); // at the bottom: stay there as photos and cards load
+  const ready = useRef(false);
+  usePullBlock(Boolean(text.trim() || photos.length || share));
+
+  const nearBottom = () => {
+    const box = list.current;
+    return !box || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  };
+  const toBottom = () =>
+    requestAnimationFrame(() => {
+      const box = list.current;
+      if (box) box.scrollTop = box.scrollHeight;
+      stick.current = true;
+      setNewBelow(0);
+    });
+
+  // Pictures load after the words: keep the newest message in view meanwhile
+  useEffect(() => {
+    const box = list.current;
+    if (!inner.current || !box || typeof ResizeObserver === "undefined") return undefined;
+    const watch = new ResizeObserver(() => {
+      if (stick.current) box.scrollTop = box.scrollHeight;
+    });
+    watch.observe(inner.current);
+    return () => watch.disconnect();
+  }, []);
+  const onScroll = () => {
+    stick.current = nearBottom();
+    if (stick.current) setNewBelow(0);
+  };
+
+  // The latest messages
+  useEffect(() => {
+    let live = true;
+    ready.current = false;
+    listMessages(group.id)
+      .then((d) => {
+        if (!live) return;
+        setState({ for: group.id, messages: d.messages, more: d.more, error: "" });
+        ready.current = true;
+        toBottom();
+        window.dispatchEvent(new Event("nostosa:bell"));
+      })
+      .catch((err) => live && setState({ for: group.id, messages: [], more: false, error: errorText(err, "Couldn't load the chat.") }));
+    return () => {
+      live = false;
+    };
+  }, [group.id]);
+
+  useEffect(() => {
+    last.current = state.messages.at(-1)?.id || null;
+  }, [state.messages]);
+
+  // New messages every few seconds while the page is in view
+  useEffect(() => {
+    let live = true;
+    const check = () => {
+      if (!ready.current || document.visibilityState === "hidden" || isOffline()) return;
+      listMessages(group.id, last.current ? { after: last.current } : {})
+        .then((d) => {
+          if (!live || !d.messages.length) return;
+          const stay = stick.current;
+          setState((s) => ({ ...s, messages: merge(s.messages, d.messages) }));
+          if (stay) toBottom();
+          else setNewBelow((n) => n + d.messages.filter((m) => !m.mine).length);
+        })
+        .catch(() => {});
+    };
+    const timer = setInterval(check, EVERY);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [group.id]);
+
+  const loadOlder = async () => {
+    const box = list.current;
+    const before = box?.scrollHeight || 0;
+    setLoadingOlder(true);
+    try {
+      const d = await listMessages(group.id, { before: state.messages[0].id });
+      setState((s) => ({ ...s, messages: merge(d.messages, s.messages), more: d.more }));
+      requestAnimationFrame(() => {
+        if (box) box.scrollTop += box.scrollHeight - before;
+      });
+    } catch (err) {
+      setError(errorText(err, "Couldn't load earlier messages."));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const addPhotos = async (files) => {
+    const room = MAX_PHOTOS - photos.length;
+    const picked = [...files].slice(0, room);
+    if (files.length > room) setError(`Up to ${MAX_PHOTOS} photos in one message.`);
+    for (const file of picked) {
+      const key = `${file.name}-${Math.random()}`;
+      setPhotos((p) => [...p, { key, busy: true }]);
+      try {
+        const url = await uploadToCloudinary(await shrinkImage(file));
+        setPhotos((p) => p.map((x) => (x.key === key ? { key, url } : x)));
+      } catch (err) {
+        setPhotos((p) => p.filter((x) => x.key !== key));
+        setError(err.message || "Couldn't upload that photo.");
+      }
+    }
+  };
+
+  const uploading = photos.some((p) => p.busy);
+  const canSend = !sending && !uploading && Boolean(text.trim() || photos.length || share);
+
+  const send = async () => {
+    if (!canSend) return;
+    setSending(true);
+    setError("");
+    try {
+      const body = { text: text.trim(), photos: photos.map((p) => p.url) };
+      if (replyTo) body.replyTo = replyTo.id;
+      if (share) body.share = { kind: share.kind, trip: share.trip, day: share.day, stop: share.stop };
+      const m = await sendMessage(group.id, body);
+      setState((s) => ({ ...s, messages: merge(s.messages, [m]) }));
+      setText("");
+      setPhotos([]);
+      setReplyTo(null);
+      setShare(null);
+      if (input.current) input.current.style.height = "";
+      toBottom();
+    } catch (err) {
+      setError(errorText(err, "Couldn't send that. Try again."));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const remove = async (m) => {
+    try {
+      const updated = await deleteMessage(group.id, m.id);
+      setState((s) => ({ ...s, messages: s.messages.map((x) => (x.id === m.id ? updated : x)) }));
+      setSelected(null);
+    } catch (err) {
+      setError(errorText(err, "Couldn't delete it."));
+    }
+  };
+
+  const reply = (m) => {
+    setReplyTo(m);
+    setSelected(null);
+    input.current?.focus();
+  };
+
+  const loading = state.for !== group.id && !state.error;
+  const messages = state.messages;
+
+  return (
+    <div className="flex flex-col rounded-card border border-line bg-surface">
+      <div ref={list} onScroll={onScroll} className="relative h-[calc(100dvh-390px)] min-h-[300px] max-h-[600px] overflow-y-auto overscroll-contain px-3 py-3 sm:px-4" aria-live="polite" aria-relevant="additions">
+        {loading && (
+          <p role="status" className="flex h-full items-center justify-center gap-2 text-sm text-text-muted">
+            <Loader2 size={18} aria-hidden="true" className="animate-spin" /> Loading the chat…
+          </p>
+        )}
+        {state.error && <p role="alert" className="p-4 text-center text-sm text-coral-soft light:text-coral-deep">{state.error}</p>}
+        {!loading && !state.error && messages.length === 0 && (
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <p className="font-semibold">No messages yet</p>
+            <p className="mt-1 max-w-[260px] text-sm text-text-2">Say hello, or share one of the group's trips, a day or a stop.</p>
+          </div>
+        )}
+        <div ref={inner}>
+        {state.more && (
+          <div className="mb-2 flex justify-center">
+            <Button variant="secondary" className="!h-9 !text-[13px]" disabled={loadingOlder} onClick={loadOlder}>
+              {loadingOlder ? "Loading…" : "Earlier messages"}
+            </Button>
+          </div>
+        )}
+        {messages.map((m, i) => {
+          const prev = messages[i - 1];
+          const newDay = !prev || dayKey(prev.at) !== dayKey(m.at);
+          const next = messages[i + 1];
+          const together = (a, b) => a && b && dayKey(a.at) === dayKey(b.at) && String(a.user?.id) === String(b.user?.id) && new Date(b.at) - new Date(a.at) <= 5 * 60000;
+          const head = !together(prev, m);
+          const tail = !together(m, next);
+          return (
+            <div key={m.id}>
+              {newDay && (
+                <p className="my-3 text-center text-[12px] font-semibold text-text-muted">{dayLabel(m.at)}</p>
+              )}
+              <Message
+                m={m}
+                head={head}
+                tail={tail}
+                selected={selected === m.id}
+                onSelect={() => !m.deleted && setSelected(selected === m.id ? null : m.id)}
+                onReply={() => reply(m)}
+                onDelete={() => setAsking(m)}
+              />
+            </div>
+          );
+        })}
+        </div>
+      </div>
+      {newBelow > 0 && (
+        <div className="relative">
+          <Button variant="light" icon={ArrowDown} className="absolute -top-14 left-1/2 -translate-x-1/2 !h-10 shadow-float" onClick={toBottom}>
+            {newBelow} new
+          </Button>
+        </div>
+      )}
+
+      <div className="border-t border-line p-2 sm:p-3">
+        {error && <p role="alert" className="mb-2 px-1 text-[13px] text-coral-soft light:text-coral-deep">{error}</p>}
+        {replyTo && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl bg-raised px-3 py-1.5">
+            <p className="min-w-0 flex-1 truncate border-l-2 border-accent pl-2 text-[13px] text-text-2">
+              Replying to <b>{replyTo.mine ? "yourself" : first(replyTo.user?.name)}</b>: {replyTo.text || (replyTo.photos?.length ? "a photo" : replyTo.share?.title || "")}
+            </p>
+            <button type="button" aria-label="Don't reply" onClick={() => setReplyTo(null)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        {share && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl bg-raised px-3 py-1.5">
+            <MapPinned size={16} aria-hidden="true" className="shrink-0 text-amber-soft light:text-amber-deep" />
+            <p className="min-w-0 flex-1 truncate text-[13px] text-text-2">
+              Sharing {SHARE_LABEL[share.kind].toLowerCase()}: <b>{share.label}</b>
+            </p>
+            <button type="button" aria-label="Don't share it" onClick={() => setShare(null)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        {photos.length > 0 && (
+          <ul className="mb-2 flex gap-2">
+            {photos.map((p) => (
+              <li key={p.key} className="relative h-16 w-16 overflow-hidden rounded-xl bg-raised">
+                {p.busy ? (
+                  <span role="status" aria-label="Uploading a photo" className="flex h-full w-full items-center justify-center text-text-muted">
+                    <Loader2 size={18} aria-hidden="true" className="animate-spin" />
+                  </span>
+                ) : (
+                  <>
+                    <img src={p.url} alt="" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      aria-label="Remove this photo"
+                      onClick={() => setPhotos((list) => list.filter((x) => x.key !== p.key))}
+                      className="absolute right-0.5 top-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#1A1F33]/80 text-[#FFFFFF]"
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex items-end gap-1">
+          {cloudinaryConfigured && (
+            <>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(e) => {
+                  addPhotos(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              <Button variant="ghost" iconOnly icon={ImagePlus} aria-label="Add photos" title="Add photos" disabled={photos.length >= MAX_PHOTOS} onClick={() => fileInput.current?.click()} />
+            </>
+          )}
+          <Button variant="ghost" iconOnly icon={MapPinned} aria-label="Share a trip, a day or a stop" title="Share a trip, a day or a stop" onClick={() => setPicking(true)} />
+          <label htmlFor={`chat-${group.id}`} className="sr-only">Message</label>
+          <textarea
+            id={`chat-${group.id}`}
+            ref={input}
+            rows={1}
+            maxLength={2000}
+            value={text}
+            placeholder="Message"
+            onChange={(e) => {
+              setText(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !window.matchMedia("(pointer: coarse)").matches) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            className="min-h-[44px] min-w-0 flex-1 resize-none rounded-[22px] border border-line bg-bg px-4 py-[11px] text-[15px] leading-snug text-text placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+          />
+          <Button iconOnly icon={sending ? Loader2 : SendHorizontal} aria-label="Send" disabled={!canSend} onClick={send} />
+        </div>
+      </div>
+
+      {picking && (
+        <ShareToChatDialog
+          trips={group.trips || []}
+          onPick={(s) => {
+            setShare(s);
+            input.current?.focus();
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+      {asking && (
+        <ConfirmDialog
+          title="Delete this message?"
+          body="It's taken out of the chat for everyone."
+          confirmLabel="Delete"
+          onConfirm={() => remove(asking)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </div>
+  );
+}
