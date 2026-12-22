@@ -1,0 +1,173 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronRight, Crown, Plus, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Button } from "../ui";
+import { GroupTile } from "./groupParts";
+import { myGroups } from "../../services/groupService";
+import { errorText, isOffline } from "../../services/serverStatus";
+
+// The Groups tab: your groups as chats. Each row has the last message, when
+// it was sent and how many you haven't read; groups with new messages come
+// first. Above it: Find groups to join, a new group, and one line for invites
+// waiting for you and people waiting for your yes. activeId: the open chat
+// (laptops show the list beside it). It checks again every 20 s while the page
+// is in view, and when a chat is read or a message sent ("nostosa:groups").
+
+const EVERY = 20000;
+// The last answer, so moving between screens doesn't flash "Loading". Kept
+// for the login it was loaded with, so it never shows to another account.
+let cached = null; // { token, state }
+const fromCache = () => (cached && cached.token === localStorage.getItem("token") ? cached.state : null);
+
+const timeOf = (at) => {
+  const d = new Date(at);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (now - d < 6 * 864e5) return d.toLocaleDateString(undefined, { weekday: "short" });
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+};
+const whenOf = (g) => new Date(g.last?.at || g.lastActivityAt || 0).getTime();
+const firstName = (p) => (p?.name || "").split(" ")[0] || "Someone";
+
+function lastText(g) {
+  if (!g.last) return "No messages yet";
+  const who = g.last.mine ? "You" : firstName(g.last.by);
+  return `${who}: ${g.last.text}`;
+}
+
+// "2 invites and a join request"
+function waitingLine(invites, requests) {
+  const parts = [];
+  if (invites) parts.push(invites === 1 ? "An invite for you" : `${invites} invites for you`);
+  if (requests) parts.push(requests === 1 ? "a request to join" : `${requests} requests to join`);
+  const line = parts.join(" and ");
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+function Row({ g, active }) {
+  const unread = g.unread > 0;
+  return (
+    <li>
+      <Link
+        to={`/groups/${g.id}`}
+        aria-current={active ? "page" : undefined}
+        className={`flex min-h-[72px] items-center gap-3 px-4 py-2.5 transition ${active ? "bg-raised" : "hover:bg-surface"}`}
+      >
+        <GroupTile group={g} size={48} />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="flex items-baseline gap-2">
+            <span className={`min-w-0 flex-1 truncate text-[15px] text-text ${unread ? "font-bold" : "font-semibold"}`}>
+              {g.name}
+              {g.myRole === "leader" && <Crown size={13} strokeWidth={2.25} className="ml-1 inline -mt-0.5 text-amber-soft light:text-amber-deep" role="img" aria-label="You lead it" />}
+              {g.myRole === "coleader" && <ShieldCheck size={13} strokeWidth={2.25} className="ml-1 inline -mt-0.5 text-violet-soft light:text-violet-deep" role="img" aria-label="You're a co-leader" />}
+            </span>
+            {(g.last || g.lastActivityAt) && (
+              <span className={`shrink-0 text-xs ${unread ? "font-bold text-accent light:text-amber-deep" : "text-text-muted"}`}>{timeOf(g.last?.at || g.lastActivityAt)}</span>
+            )}
+          </span>
+          <span className="mt-1 flex items-center gap-2">
+            <span className={`min-w-0 flex-1 truncate text-sm ${unread ? "text-text-2" : "text-text-muted"} ${g.last ? "" : "italic"}`}>{lastText(g)}</span>
+            {unread && (
+              <span className="grid h-5 min-w-[20px] shrink-0 place-items-center rounded-full bg-accent px-1.5 text-xs font-bold text-accent-on">
+                <span className="sr-only">Unread: </span>
+                {g.unread > 99 ? "99+" : g.unread}
+              </span>
+            )}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+export default function ChatList({ activeId }) {
+  const [state, setState] = useState(() => fromCache() || { loading: true, groups: [], invites: [], requests: [], error: "" });
+
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      if (document.visibilityState === "hidden" || isOffline()) return;
+      myGroups()
+        .then((d) => {
+          const next = { loading: false, groups: d.groups || [], invites: d.invites || [], requests: d.requests || [], error: "" };
+          cached = { token: localStorage.getItem("token"), state: next };
+          if (live) setState(next);
+        })
+        .catch((err) => live && setState((s) => ({ ...s, loading: false, error: s.groups.length ? "" : errorText(err, "Couldn't load your groups.") })));
+    };
+    load();
+    const timer = setInterval(load, EVERY);
+    window.addEventListener("nostosa:groups", load);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      window.removeEventListener("nostosa:groups", load);
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, []);
+
+  const list = [...state.groups].sort((a, b) => whenOf(b) - whenOf(a));
+  const asks = state.requests.reduce((n, r) => n + r.count, 0);
+  const waiting = state.invites.length + asks;
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex gap-2 px-4 pb-2.5 pt-1 lg:pt-4">
+        <Link
+          to="/groups?tab=find"
+          className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-raised px-3.5 text-sm text-text-muted transition hover:text-text-2"
+        >
+          <Search size={18} aria-hidden="true" className="shrink-0" />
+          <span className="truncate">Find groups to join</span>
+        </Link>
+        <Link
+          to="/groups/new"
+          aria-label="New group"
+          title="New group"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-accent-on transition hover:brightness-105"
+        >
+          <Plus size={22} aria-hidden="true" />
+        </Link>
+      </div>
+
+      {waiting > 0 && (
+        <Link
+          to="/groups?tab=invites"
+          className="mx-4 mb-1.5 flex min-h-[48px] items-center gap-2.5 rounded-[14px] border border-violet/35 bg-violet/[0.12] px-3.5 text-sm font-semibold text-violet-soft light:text-violet-deep"
+        >
+          <UserPlus size={18} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 flex-1">{waitingLine(state.invites.length, asks)}</span>
+          <ChevronRight size={16} aria-hidden="true" className="shrink-0" />
+        </Link>
+      )}
+
+      {state.error && <p role="alert" className="px-4 py-2 text-sm text-coral-soft light:text-coral-deep">{state.error}</p>}
+      {state.loading ? (
+        <p role="status" className="px-4 py-6 text-sm text-text-muted">Loading your groups…</p>
+      ) : list.length ? (
+        <>
+          <h2 className="sr-only">Your groups</h2>
+          <ul>
+            {list.map((g) => (
+              <Row key={g.id} g={g} active={String(g.id) === String(activeId)} />
+            ))}
+          </ul>
+          <p className="px-4 pb-6 pt-3 text-center text-xs text-text-muted">Groups with new messages come first.</p>
+        </>
+      ) : (
+        !state.error && (
+          <div className="mx-4 mt-3 rounded-card border border-dashed border-line p-7 text-center">
+            <Users size={28} aria-hidden="true" className="mx-auto text-text-muted" />
+            <p className="mt-3 font-semibold">No groups yet</p>
+            <p className="mt-1 text-sm text-text-2">Make one for the people you travel with, or find one to join.</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button as={Link} to="/groups/new" icon={Plus}>New group</Button>
+              <Button as={Link} to="/groups?tab=find" variant="secondary" icon={Search}>Find groups</Button>
+            </div>
+          </div>
+        )
+      )}
+    </div>
+  );
+}

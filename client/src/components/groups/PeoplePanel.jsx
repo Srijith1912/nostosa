@@ -188,20 +188,7 @@ export default function PeoplePanel({ group, me, onChange }) {
       )}
 
       {confirm === "leave" && (
-        <ConfirmDialog
-          title={`Leave ${group.name}?`}
-          body={
-            role === "leader" && heir
-              ? `${heir.name} will lead the group. You can come back only by an invite or the link${group.kind === "public" ? ", or by joining again" : ""}.`
-              : role === "leader"
-                ? "You're the only one here, so the group will be deleted."
-                : "You can come back by an invite or the link."
-          }
-          confirmLabel="Leave"
-          cancelLabel="Stay"
-          onClose={() => setConfirm(null)}
-          onConfirm={() => run("leave", () => groups.leaveGroup(group.id), "Couldn't leave. Try again.")}
-        />
+        <LeaveDialog group={group} me={me} onClose={() => setConfirm(null)} onLeave={() => run("leave", () => groups.leaveGroup(group.id), "Couldn't leave. Try again.")} />
       )}
       {confirm === "vote" && (
         <ConfirmDialog
@@ -223,6 +210,29 @@ export default function PeoplePanel({ group, me, onChange }) {
         />
       )}
     </div>
+  );
+}
+
+// "Leave the group?", saying who leads next when the leader goes. onLeave
+// does the leaving (the People section and Group info each handle the answer).
+export function LeaveDialog({ group, me, onClose, onLeave }) {
+  const role = group.myRole;
+  const heir = role === "leader" ? nextLeader(group.members.filter((m) => String(m.id) !== String(me))) : null;
+  return (
+    <ConfirmDialog
+      title={`Leave ${group.name}?`}
+      body={
+        role === "leader" && heir
+          ? `${heir.name} will lead the group. You can come back only by an invite or the link${group.kind === "public" ? ", or by joining again" : ""}.`
+          : role === "leader"
+            ? "You're the only one here, so the group will be deleted."
+            : "You can come back by an invite or the link."
+      }
+      confirmLabel="Leave"
+      cancelLabel="Stay"
+      onClose={onClose}
+      onConfirm={onLeave}
+    />
   );
 }
 

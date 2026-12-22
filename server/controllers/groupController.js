@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Group = require("../models/Group");
 const User = require("../models/User");
 const Notification = require("../models/Notification");
+const GroupMessage = require("../models/GroupMessage");
 const Trip = require("../models/Trip");
 const TripSuggestion = require("../models/TripSuggestion");
 
@@ -45,6 +46,24 @@ function statusOf(group, me) {
 }
 
 // The card for lists and the join page: no members list, no chat
+// The chat list's preview of a message: who and what, in a few words
+function lastLine(m, me) {
+  if (!m) return null;
+  let text = "";
+  if (m.deleted) text = "Message deleted";
+  else if (m.text) text = m.text.slice(0, 140);
+  else if (m.photos?.length) text = m.photos.length === 1 ? "Sent a photo" : `Sent ${m.photos.length} photos`;
+  else if (m.share) text = `Shared ${m.share.title}`;
+  return { at: m.createdAt, text, by: person(m.user), mine: sameId(m.user?._id || m.user, me) };
+}
+
+// People waiting for a leader of yours, for the chat list's one line
+function requestsFor(groups, me) {
+  return groups
+    .filter((g) => leads(roleOf(g, me)) && (g.requests || []).length)
+    .map((g) => ({ id: g._id, name: g.name, count: g.requests.length }));
+}
+
 function summary(group, me) {
   const leader = group.members.find((m) => m.role === "leader");
   return {
@@ -185,7 +204,26 @@ exports.myGroups = async (req, res) => {
       ...summary(g, me),
       invitedBy: person(g.invites.find((i) => sameId(i.user, me))?.invitedBy),
     }));
-    res.status(200).json({ success: true, groups: groups.map((g) => summary(g, me)), invites });
+    // For the chat list: each group's last message you can see, and how many
+    // you haven't read (the chat's bell line counts them)
+    const [lasts, unread] = await Promise.all([
+      Promise.all(
+        groups.map((g) =>
+          GroupMessage.findOne({ group: g._id, hiddenFor: { $ne: me } })
+            .sort({ _id: -1 })
+            .select("user text photos share deleted createdAt")
+            .populate({ path: "user", select: PERSON }),
+        ),
+      ),
+      Notification.find({ user: me, type: "chat", read: false, group: { $in: groups.map((g) => g._id) } }).select("group data"),
+    ]);
+    const counts = new Map(unread.map((n) => [String(n.group), n.data?.count || 0]));
+    const list = groups.map((g, i) => ({
+      ...summary(g, me),
+      last: lastLine(lasts[i], me),
+      unread: counts.get(String(g._id)) || 0,
+    }));
+    res.status(200).json({ success: true, groups: list, invites, requests: requestsFor(groups, me) });
   } catch (err) {
     fail(res, err, "My groups");
   }

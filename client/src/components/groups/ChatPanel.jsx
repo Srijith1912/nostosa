@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ImagePlus, Loader2, MapPinned, MoreHorizontal, Reply, SendHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDown, ImagePlus, Loader2, MapPinned, MoreHorizontal, Navigation, Plus, Reply, SendHorizontal, Trash2, X } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Avatar, Button, ConfirmDialog } from "../ui";
 import ShareToChatDialog from "./ShareToChatDialog";
@@ -14,7 +14,9 @@ import { usePullBlock } from "../../utils/pullBlock";
 // server can't push, so new messages are fetched every few seconds while the
 // page is in view. Tap a message (or its ⋯) to reply, delete it for yourself,
 // or delete it for everyone (your own; anyone's for a leader or co-leader).
-// A vote to delete the group is pinned at the top.
+// A vote to delete the group is pinned at the top. It fills the space it's
+// given (the whole phone screen under the chat's header, or the laptop pane).
+// The ＋ in the composer adds photos or shares a trip, a day or a stop.
 
 const EVERY = 4000;
 const MAX_PHOTOS = 4;
@@ -164,6 +166,26 @@ function Message({ m, head, tail, selected, canModerate, onSelect, onReply, onDe
   );
 }
 
+function AddItem({ icon, label, hint, disabled = false, onClick }) {
+  const Icon = icon;
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-2.5 text-left transition hover:bg-surface disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-bg text-accent">
+        <Icon size={19} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block text-sm font-semibold text-text">{label}</span>
+        <span className="block text-xs text-text-muted">{hint}</span>
+      </span>
+    </button>
+  );
+}
+
 export default function ChatPanel({ group, me, onChange }) {
   const [state, setState] = useState({ for: null, messages: [], more: false, error: "" });
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -178,6 +200,8 @@ export default function ChatPanel({ group, me, onChange }) {
   const [asking, setAsking] = useState(null); // { m, who: "me" | "everyone" } behind "Delete?"
   const [canModerate, setCanModerate] = useState(false);
   const [newBelow, setNewBelow] = useState(0);
+  const [adding, setAdding] = useState(false); // the ＋ menu
+  const addMenu = useRef(null);
   const list = useRef(null);
   const input = useRef(null);
   const fileInput = useRef(null);
@@ -226,6 +250,7 @@ export default function ChatPanel({ group, me, onChange }) {
         ready.current = true;
         toBottom();
         window.dispatchEvent(new Event("nostosa:bell"));
+        window.dispatchEvent(new Event("nostosa:groups")); // read now: the list's count goes
       })
       .catch((err) => live && setState({ for: group.id, messages: [], more: false, error: errorText(err, "Couldn't load the chat.") }));
     return () => {
@@ -236,6 +261,20 @@ export default function ChatPanel({ group, me, onChange }) {
   useEffect(() => {
     last.current = state.messages.at(-1)?.id || null;
   }, [state.messages]);
+
+  useEffect(() => {
+    if (!adding) return undefined;
+    const onDown = (e) => {
+      if (!addMenu.current?.contains(e.target)) setAdding(false);
+    };
+    const onKey = (e) => e.key === "Escape" && setAdding(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [adding]);
 
   // New messages every few seconds while the page is in view
   useEffect(() => {
@@ -249,6 +288,7 @@ export default function ChatPanel({ group, me, onChange }) {
           setState((s) => ({ ...s, messages: merge(s.messages, d.messages) }));
           if (stay) toBottom();
           else setNewBelow((n) => n + d.messages.filter((m) => !m.mine).length);
+          window.dispatchEvent(new Event("nostosa:groups"));
         })
         .catch(() => {});
     };
@@ -314,6 +354,7 @@ export default function ChatPanel({ group, me, onChange }) {
       setShare(null);
       if (input.current) input.current.style.height = "";
       toBottom();
+      window.dispatchEvent(new Event("nostosa:groups"));
     } catch (err) {
       setError(errorText(err, "Couldn't send that. Try again."));
     } finally {
@@ -354,9 +395,9 @@ export default function ChatPanel({ group, me, onChange }) {
   const messages = state.messages;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-card border border-line bg-surface">
+    <div className="flex min-h-0 flex-1 flex-col">
       {group.deleteVote && <DeleteVoteCard key={`${group.deleteVote.startedAt}:${group.deleteVote.yes >= group.deleteVote.needed}`} group={group} me={me} onChange={onChange} pinned />}
-      <div ref={list} onScroll={onScroll} className="relative h-[calc(100dvh-390px)] min-h-[300px] max-h-[600px] overflow-y-auto overscroll-contain px-3 py-3 sm:px-4" aria-live="polite" aria-relevant="additions">
+      <div ref={list} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5" aria-live="polite" aria-relevant="additions">
         {loading && (
           <p role="status" className="flex h-full items-center justify-center gap-2 text-sm text-text-muted">
             <Loader2 size={18} aria-hidden="true" className="animate-spin" /> Loading the chat…
@@ -413,7 +454,7 @@ export default function ChatPanel({ group, me, onChange }) {
         </div>
       )}
 
-      <div className="border-t border-line p-2 sm:p-3">
+      <div className="shrink-0 border-t border-line-soft bg-bg px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-3">
         {error && <p role="alert" className="mb-2 px-1 text-[13px] text-coral-soft light:text-coral-deep">{error}</p>}
         {replyTo && (
           <div className="mb-2 flex items-center gap-2 rounded-xl bg-raised px-3 py-1.5">
@@ -461,26 +502,60 @@ export default function ChatPanel({ group, me, onChange }) {
             ))}
           </ul>
         )}
-        <div className="flex items-end gap-1">
+        <div className="flex items-end gap-1.5">
           {cloudinaryConfigured && (
-            <>
-              <input
-                ref={fileInput}
-                type="file"
-                accept="image/*"
-                multiple
-                className="sr-only"
-                tabIndex={-1}
-                aria-hidden="true"
-                onChange={(e) => {
-                  addPhotos(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              <Button variant="ghost" iconOnly icon={ImagePlus} aria-label="Add photos" title="Add photos" disabled={photos.length >= MAX_PHOTOS} onClick={() => fileInput.current?.click()} />
-            </>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => {
+                addPhotos(e.target.files);
+                e.target.value = "";
+              }}
+            />
           )}
-          <Button variant="ghost" iconOnly icon={MapPinned} aria-label="Share a trip, a day or a stop" title="Share a trip, a day or a stop" onClick={() => setPicking(true)} />
+          <div ref={addMenu} className="relative shrink-0">
+            <button
+              type="button"
+              aria-expanded={adding}
+              aria-label="Add a photo, or share a trip, a day or a stop"
+              title="Add"
+              onClick={() => setAdding((v) => !v)}
+              className={`grid h-11 w-11 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text ${adding ? "bg-raised text-text" : ""}`}
+            >
+              <Plus size={24} aria-hidden="true" className={`transition-transform ${adding ? "rotate-45" : ""}`} />
+            </button>
+            {adding && (
+              <div role="group" aria-label="Add to your message" className="absolute bottom-full left-0 z-20 mb-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-[18px] border border-line bg-raised p-1.5 shadow-float">
+                {cloudinaryConfigured && (
+                  <AddItem
+                    icon={ImagePlus}
+                    label="Photos"
+                    hint={photos.length >= MAX_PHOTOS ? `${MAX_PHOTOS} is the most in one message` : `Up to ${MAX_PHOTOS} in one message`}
+                    disabled={photos.length >= MAX_PHOTOS}
+                    onClick={() => {
+                      setAdding(false);
+                      fileInput.current?.click();
+                    }}
+                  />
+                )}
+                <AddItem
+                  icon={MapPinned}
+                  label="Share a trip, a day or a stop"
+                  hint="From the group's trips"
+                  onClick={() => {
+                    setAdding(false);
+                    setPicking(true);
+                  }}
+                />
+                <AddItem icon={Navigation} label="Share my location" hint="Coming later" disabled />
+              </div>
+            )}
+          </div>
           <label htmlFor={`chat-${group.id}`} className="sr-only">Message</label>
           <textarea
             id={`chat-${group.id}`}
@@ -500,7 +575,7 @@ export default function ChatPanel({ group, me, onChange }) {
                 send();
               }
             }}
-            className="min-h-[44px] min-w-0 flex-1 resize-none rounded-[22px] border border-line bg-bg px-4 py-[11px] text-[15px] leading-snug text-text placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+            className="min-h-[44px] min-w-0 flex-1 resize-none rounded-[22px] border border-line bg-raised px-4 py-[11px] text-[15px] leading-snug text-text placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
           />
           <Button iconOnly icon={sending ? Loader2 : SendHorizontal} aria-label="Send" disabled={!canSend} onClick={send} />
         </div>
