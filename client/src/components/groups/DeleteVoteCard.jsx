@@ -5,7 +5,9 @@ import * as groups from "../../services/groupService";
 import { errorText } from "../../services/serverStatus";
 
 // The vote to delete the group: on the People tab, and pinned at the top of
-// the chat (there it folds away; it stays folded for that vote on this device).
+// the chat as a slim strip that opens to vote (open or folded is remembered
+// for that vote on this device). It starts open only for the leader once the
+// vote has passed, so they see the Delete button.
 // More than half saying yes doesn't delete the group by itself: the leader
 // presses Delete.
 
@@ -21,7 +23,12 @@ export default function DeleteVoteCard({ group, me, onChange, pinned = false }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
-  const [folded, setFolded] = useState(() => pinned && localStorage.getItem(foldKey(group)) === "1");
+  const [folded, setFolded] = useState(() => {
+    if (!pinned) return false;
+    const saved = localStorage.getItem(foldKey(group));
+    if (saved) return saved === "1";
+    return !(passedOf(group.deleteVote) && group.myRole === "leader");
+  });
   if (!v) return null;
 
   const isLeader = group.myRole === "leader";
@@ -30,8 +37,7 @@ export default function DeleteVoteCard({ group, me, onChange, pinned = false }) 
   const leaderName = group.members.find((m) => m.role === "leader")?.name?.split(" ")[0] || "the leader";
   const fold = (on) => {
     setFolded(on);
-    if (on) localStorage.setItem(foldKey(group), "1");
-    else localStorage.removeItem(foldKey(group));
+    localStorage.setItem(foldKey(group), on ? "1" : "0");
   };
 
   const run = async (call, fallback) => {
@@ -56,13 +62,13 @@ export default function DeleteVoteCard({ group, me, onChange, pinned = false }) 
         type="button"
         onClick={() => fold(false)}
         aria-expanded="false"
-        className="flex min-h-[44px] w-full items-center gap-2 border-b border-violet/40 bg-violet/[0.12] px-4 text-left text-[13px]"
+        className="flex min-h-[44px] w-full shrink-0 items-center gap-2 border-b border-violet/30 bg-violet/[0.1] px-4 text-left text-[13px] text-violet-soft light:text-violet-deep"
       >
-        <Vote size={15} aria-hidden="true" className="shrink-0 text-violet-soft light:text-violet-deep" />
+        <Vote size={16} aria-hidden="true" className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">
-          <b className="text-violet-soft light:text-violet-deep">{status}:</b> delete {group.name}? {v.yes} yes · {v.no} no
+          <b>{passed ? "The vote passed:" : "Vote:"}</b> delete the group? {v.yes} yes of {v.needed}
         </span>
-        <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-text-muted" />
+        <span className="shrink-0 font-bold">{passed && isLeader ? "Decide" : v.myVote ? "Open" : "Vote"}</span>
       </button>
     );
   }
@@ -70,7 +76,7 @@ export default function DeleteVoteCard({ group, me, onChange, pinned = false }) 
   return (
     <section
       aria-label={`Vote to delete ${group.name}`}
-      className={pinned ? "border-b border-violet/40 bg-violet/[0.12] px-4 py-3" : "rounded-card border border-violet/60 bg-violet/[0.12] p-4"}
+      className={pinned ? "max-h-[45vh] shrink-0 overflow-y-auto border-b border-violet/40 bg-violet/[0.12] px-4 py-3" : "rounded-card border border-violet/60 bg-violet/[0.12] p-4"}
     >
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 text-xs font-bold tracking-[0.04em] text-violet-soft light:text-violet-deep">{status.toUpperCase()}</p>

@@ -72,7 +72,7 @@ export default function JoinCard({ group, code, onChange }) {
         </li>
         <li className="flex items-center gap-2.5">
           <MessageCircle size={18} aria-hidden="true" className="text-sky-soft light:text-sky-deep shrink-0" />
-          Soon: the group chat, linked trips and shared costs
+          The group chat, its trips and the costs you share
         </li>
       </ul>
       <div className="mt-7 mx-auto max-w-[360px]">

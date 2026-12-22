@@ -1,35 +1,61 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Settings } from "lucide-react";
-import Layout from "../components/Layout";
-import { Button, Tabs } from "../components/ui";
+import { ArrowLeft, Wallet } from "lucide-react";
+import { Button } from "../components/ui";
 import { useAuth } from "../contexts/useAuth";
+import GroupsShell, { ScreenHeader } from "../components/groups/GroupsShell";
 import JoinCard from "../components/groups/JoinCard";
 import PeoplePanel from "../components/groups/PeoplePanel";
 import TripsPanel from "../components/groups/TripsPanel";
 import ChatPanel from "../components/groups/ChatPanel";
 import CostsPanel from "../components/groups/CostsPanel";
-import GroupSettingsDialog from "../components/groups/GroupSettingsDialog";
-import { GroupTile, KindChip } from "../components/groups/groupParts";
-import { peopleCount } from "../components/groups/groupData";
+import GroupInfo from "../components/groups/GroupInfo";
+import { GroupTile } from "../components/groups/groupParts";
 import { getGroup, groupByLink } from "../services/groupService";
 import { errorText } from "../services/serverStatus";
 
-// One group (/groups/:id): members see the group's tabs (Chat, Trips, Costs,
-// People); anyone else sees the join card. ?tab=trips|costs|people picks the
-// tab; with costs, ?trip=<id> picks one trip. The invite link (/g/:code) is GroupLinkPage below.
+// One group (/groups/:id), inside the Groups panes (GroupsShell): members get
+// the chat, full screen on phones, with the group's name on top (tap it for
+// Group info, ?view=info) and a Costs shortcut. From Group info,
+// ?tab=trips|costs|people opens that part (with costs, ?trip=<id> picks one
+// trip). Anyone else gets the join card. The invite link (/g/:code) is
+// GroupLinkPage below.
 
-function Shell({ children }) {
+const SECTIONS = { trips: "Trips", costs: "Costs", people: "People" };
+
+// A screen with a header and something scrolling under it
+function Pane({ title, back = "/groups", backLabel = "Back to groups", backOnLaptop = false, children }) {
   return (
-    <Layout>
-      <div className="mx-auto w-full max-w-[760px] px-5 pb-20 pt-6 sm:px-8 sm:pt-8">
-        <Link to="/groups" className="inline-flex items-center gap-1.5 h-11 -ml-1 px-1 text-sm font-semibold text-text-2 hover:text-text">
-          <ArrowLeft size={16} aria-hidden="true" />
-          Groups
-        </Link>
-        <div className="mt-3">{children}</div>
+    <>
+      <ScreenHeader back={back} backLabel={backLabel} backOnLaptop={backOnLaptop} title={title} />
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-4 sm:px-6">
+        <div className="mx-auto max-w-[720px]">{children}</div>
       </div>
-    </Layout>
+    </>
+  );
+}
+
+// The chat's header: back to the list (phones), the group (tap for Group
+// info) with who's in it, and the Costs shortcut
+function ChatHeader({ group, me }) {
+  const others = group.members.filter((m) => String(m.id) !== String(me)).map((m) => m.name.split(" ")[0]);
+  const who = others.length ? others.slice(0, 3).join(", ") + (others.length > 3 ? ` +${others.length - 3}` : "") : "Just you";
+  return (
+    <header className="flex h-[60px] shrink-0 items-center gap-1 border-b border-line-soft pl-0.5 pr-1.5 lg:pl-3">
+      <Link to="/groups" aria-label="Back to groups" title="Back to groups" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text lg:hidden">
+        <ArrowLeft size={22} aria-hidden="true" />
+      </Link>
+      <Link to={`/groups/${group.id}?view=info`} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1 pr-2">
+        <GroupTile group={group} size={40} />
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-base font-bold text-text">{group.name}</span>
+          <span className="block truncate text-xs text-text-muted">{who} · tap for trips and costs</span>
+        </span>
+      </Link>
+      <Link to={`/groups/${group.id}?tab=costs`} aria-label="Costs" title="Costs" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text">
+        <Wallet size={21} aria-hidden="true" />
+      </Link>
+    </header>
   );
 }
 
@@ -58,14 +84,8 @@ export default function GroupPage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const code = params.get("code") || "";
-  const tab = ["trips", "costs", "people"].includes(params.get("tab")) ? params.get("tab") : "chat";
-  const pickTab = (t) => {
-    const next = new URLSearchParams(params);
-    if (t === "chat") next.delete("tab");
-    else next.set("tab", t);
-    next.delete("trip");
-    setParams(next, { replace: true });
-  };
+  const tab = SECTIONS[params.get("tab")] ? params.get("tab") : null;
+  const screen = tab || (params.get("view") === "info" ? "info" : "chat");
   // Costs: ?trip=<id> shows one trip's, none shows all of them
   const costTrip = params.get("trip") || "";
   const pickCostTrip = (t) => {
@@ -76,7 +96,6 @@ export default function GroupPage() {
   };
   const { user } = useAuth();
   const [state, setState] = useState({ for: null, group: null, error: "", missing: "" });
-  const [editing, setEditing] = useState(false);
   const setGroup = (group) => setState((s) => ({ ...s, group }));
   const apply = useGroupAnswers(setGroup);
 
@@ -94,83 +113,57 @@ export default function GroupPage() {
     };
   }, [id, code]);
 
-  if (state.for !== id) {
-    return (
-      <Shell>
-        <p role="status" className="text-text-2">Loading the group…</p>
-      </Shell>
-    );
-  }
-  if (state.missing) {
-    return (
-      <Shell>
-        <Missing text={state.missing === "Group not found" ? "We couldn't find that group." : state.missing} />
-      </Shell>
-    );
-  }
-  if (!state.group) {
-    return (
-      <Shell>
-        <p role="alert" className="text-coral-soft light:text-coral-deep">{state.error}</p>
-      </Shell>
-    );
-  }
-
+  let body;
   const g = state.group;
-  if (!g.myRole) {
-    return (
-      <Shell>
-        <JoinCard group={g} code={code} onChange={apply} />
-      </Shell>
+  if (state.for !== id) {
+    body = (
+      <Pane title="Group">
+        <p role="status" className="text-text-2">Loading the group…</p>
+      </Pane>
     );
-  }
-
-  const canLead = g.myRole === "leader" || g.myRole === "coleader";
-  return (
-    <Shell>
-      <header className="flex items-start gap-4">
-        <GroupTile group={g} size={64} />
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-[26px] sm:text-[30px] font-bold leading-tight break-words">{g.name}</h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-text-muted">
-            <KindChip kind={g.kind} />
-            <span>{peopleCount(g.memberCount)}</span>
-          </div>
-          {g.about && <p className="mt-2 text-sm text-text-2 leading-relaxed">{g.about}</p>}
-        </div>
-        {canLead && (
-          <Button variant="secondary" iconOnly icon={Settings} aria-label="Group settings" title="Group settings" onClick={() => setEditing(true)} />
-        )}
-      </header>
-
-      <div className="mt-6">
-        <Tabs
-          label="Group"
-          value={tab}
-          onChange={pickTab}
-          tabs={[
-            { id: "chat", label: "Chat", panelId: "group-panel" },
-            { id: "trips", label: "Trips", panelId: "group-panel", count: (g.trips || []).length },
-            { id: "costs", label: "Costs", panelId: "group-panel" },
-            { id: "people", label: "People", panelId: "group-panel", count: g.memberCount },
-          ]}
-        />
-      </div>
-      <div role="tabpanel" id="group-panel" aria-labelledby={`tab-${tab}`} className="mt-5">
-        {tab === "chat" ? (
-          <ChatPanel group={g} me={user?.id} onChange={apply} />
-        ) : tab === "trips" ? (
+  } else if (state.missing) {
+    body = (
+      <Pane title="Group">
+        <Missing text={state.missing === "Group not found" ? "We couldn't find that group." : state.missing} />
+      </Pane>
+    );
+  } else if (!g) {
+    body = (
+      <Pane title="Group">
+        <p role="alert" className="text-coral-soft light:text-coral-deep">{state.error}</p>
+      </Pane>
+    );
+  } else if (!g.myRole) {
+    body = (
+      <Pane title={g.name}>
+        <JoinCard group={g} code={code} onChange={apply} />
+      </Pane>
+    );
+  } else if (screen === "info") {
+    body = <GroupInfo group={g} me={user?.id} onChange={apply} />;
+  } else if (tab) {
+    body = (
+      <Pane title={SECTIONS[tab]} back={`/groups/${g.id}?view=info`} backLabel="Back to group info" backOnLaptop>
+        {tab === "trips" ? (
           <TripsPanel group={g} onChange={apply} />
         ) : tab === "costs" ? (
           <CostsPanel group={g} me={user?.id} tripId={costTrip} onPickTrip={pickCostTrip} />
         ) : (
           <PeoplePanel group={g} me={user?.id} onChange={apply} />
         )}
-      </div>
+      </Pane>
+    );
+  } else {
+    body = (
+      <>
+        <h1 className="sr-only">{g.name}</h1>
+        <ChatHeader group={g} me={user?.id} />
+        <ChatPanel group={g} me={user?.id} onChange={apply} />
+      </>
+    );
+  }
 
-      {editing && <GroupSettingsDialog group={g} onClose={() => setEditing(false)} onChange={apply} />}
-    </Shell>
-  );
+  return <GroupsShell activeId={id}>{body}</GroupsShell>;
 }
 
 // The invite link (/g/:code): members go straight to the group; others get
@@ -191,24 +184,18 @@ export function GroupLinkPage() {
     };
   }, [code]);
 
-  if (state.for !== code) {
-    return (
-      <Shell>
-        <p role="status" className="text-text-2">Opening the invite…</p>
-      </Shell>
-    );
-  }
-  if (!state.group) {
-    return (
-      <Shell>
-        <Missing text={state.error} />
-      </Shell>
-    );
-  }
-  if (state.group.myRole) return <Navigate to={`/groups/${state.group.id}`} replace />;
+  if (state.group?.myRole) return <Navigate to={`/groups/${state.group.id}`} replace />;
   return (
-    <Shell>
-      <JoinCard group={state.group} code={code} onChange={apply} />
-    </Shell>
+    <GroupsShell>
+      <Pane title={state.group?.name || "Invite"}>
+        {state.for !== code ? (
+          <p role="status" className="text-text-2">Opening the invite…</p>
+        ) : !state.group ? (
+          <Missing text={state.error} />
+        ) : (
+          <JoinCard group={state.group} code={code} onChange={apply} />
+        )}
+      </Pane>
+    </GroupsShell>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, matchPath, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { Compass, GalleryVerticalEnd, Luggage, SquarePlus, UsersRound } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 
@@ -8,7 +8,8 @@ import { useAuth } from "../contexts/useAuth";
 // in the navbar. While it shows, <html> has .has-bottom-bar, which sets
 // --nav-bottom (index.css) so the footer and anything pinned to the bottom of
 // the screen (.above-nav) sit above it. It steps aside while you type on a
-// touch screen, so it doesn't ride up on the keyboard.
+// touch screen, so it doesn't ride up on the keyboard. Pages that take the
+// whole phone screen (a group's chat) leave it out: Layout's phoneFull.
 
 const TABS = [
   { to: "/", label: "Explore", end: true, icon: Compass },
@@ -18,16 +19,12 @@ const TABS = [
   { to: "/trips", label: "Trips", icon: Luggage },
 ];
 
-// Pages that use the whole screen themselves
-const FULL_SCREEN = [];
-
 const TYPING = "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]), textarea, select, [contenteditable=true]";
 
 export default function BottomBar() {
   const { user } = useAuth();
-  const { pathname } = useLocation();
   const [typing, setTyping] = useState(false);
-  const hidden = !user || FULL_SCREEN.some((p) => matchPath(p, pathname));
+  const hidden = !user;
 
   useEffect(() => {
     if (hidden) return undefined;
