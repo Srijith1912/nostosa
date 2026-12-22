@@ -5,6 +5,7 @@ import { useAuth } from "../contexts/useAuth";
 import * as authService from "../services/authService";
 import Layout from "../components/Layout";
 import DeleteAccountDialog from "../components/settings/DeleteAccountDialog";
+import InstallApp from "../components/settings/InstallApp";
 import { PasswordInput } from "../components/AuthLayout";
 import { Avatar, Button, Card, Field, Input, Segmented, useTheme } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
@@ -239,6 +240,10 @@ export default function SettingsPage() {
             <Preferences />
           </Section>
 
+          <Section title="Install the app" text="Put Nostosa on your home screen. It opens like an app, and trips you've loaded open without a connection.">
+            <InstallApp />
+          </Section>
+
           <Section title="Change password" text="Pick one you don't use anywhere else.">
             <form onSubmit={handlePasswordChange} noValidate className="space-y-4">
               <Field label="Current password" id="current-password">
@@ -283,7 +288,7 @@ export default function SettingsPage() {
             </div>
           </Section>
 
-          <Section title="Log out" text="Logs you out on this device. Your trips and posts stay as they are.">
+          <Section title="Log out" text="Logs you out on this device and clears the trips kept here for offline use. Your trips and posts stay on your account.">
             <Button
               variant="secondary"
               icon={LogOut}

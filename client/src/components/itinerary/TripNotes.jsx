@@ -7,7 +7,8 @@ const NOTES_MAX = 5000;
 // The traveller's own notes for a trip: a plain text box that grows with its
 // text. The parent owns the value and decides where it's kept (`status` is a
 // short line under the box, e.g. "Saved with the trip when you save it").
-export default function TripNotes({ value, onChange, status }) {
+// readOnly: shown but not editable (the offline copy of a trip).
+export default function TripNotes({ value, onChange, status, readOnly = false }) {
   const id = useId();
   const ref = useRef(null);
 
@@ -34,6 +35,7 @@ export default function TripNotes({ value, onChange, status }) {
         value={value}
         onChange={(e) => onChange(e.target.value.slice(0, NOTES_MAX))}
         rows={8}
+        readOnly={readOnly}
         maxLength={NOTES_MAX}
         placeholder={"e.g. Hotel check-in after 3pm\nBook the Sintra train the day before"}
         className="mt-4 w-full min-h-[200px] resize-none overflow-hidden rounded-field bg-bg border border-line px-4 py-3 text-sm leading-relaxed text-text placeholder:text-text-muted transition focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"

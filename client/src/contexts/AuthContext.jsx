@@ -2,6 +2,7 @@ import React, { startTransition, useState, useEffect } from 'react';
 import * as authService from '../services/authService';
 import { errorText } from '../services/serverStatus';
 import { AuthContext } from './useAuth';
+import { forgetCopies, saveAccount, savedAccount, unreachable } from '../utils/offline';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -9,24 +10,47 @@ export const AuthProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [error, setError] = useState(null);
+  // True while the account shown is the copy saved on this device (no
+  // connection, or the server can't be reached). Saved trips still open.
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
+    let usingCopy = false;
+    let stopped = false;
+    let retry;
     const restoreAuth = async () => {
+      if (stopped) return;
+      clearTimeout(retry);
       const storedToken = localStorage.getItem('token');
       if (storedToken) {
         try {
           setToken(storedToken);
           const userData = await authService.getCurrentUser(storedToken);
-          if (localStorage.getItem('token') === storedToken) setUser(userData);
+          if (localStorage.getItem('token') === storedToken) {
+            setUser(userData);
+            setOffline(false);
+            setError(null);
+            usingCopy = false;
+          }
         } catch (err) {
           // Someone may have logged in again while this was waiting
           if (localStorage.getItem('token') === storedToken) {
-            // Forget the login only when the server turns it down. If the server
-            // is asleep or unreachable, it still works on the next visit.
-            if ([401, 403, 404].includes(err.response?.status)) localStorage.removeItem('token');
-            else setError(errorText(err, "Couldn't load your account. Try again in a minute."));
-            setToken(null);
-            setUser(null);
+            const copy = unreachable(err) && savedAccount();
+            if (copy) {
+              // No answer, but this device knows the account: carry on with it
+              setUser(copy.user);
+              setOffline(true);
+              usingCopy = true;
+              // Online but no answer (the server is waking): ask again soon
+              if (navigator.onLine) retry = setTimeout(restoreAuth, 30_000);
+            } else if (!usingCopy) {
+              // Forget the login only when the server turns it down. If the server
+              // is asleep or unreachable, it still works on the next visit.
+              if ([401, 403, 404].includes(err.response?.status)) localStorage.removeItem('token');
+              else setError(errorText(err, "Couldn't load your account. Try again in a minute."));
+              setToken(null);
+              setUser(null);
+            }
           }
         }
       }
@@ -34,7 +58,20 @@ export const AuthProvider = ({ children }) => {
     };
 
     restoreAuth();
+    // Back online after starting with the saved copy: check the account again
+    const onOnline = () => usingCopy && restoreAuth();
+    window.addEventListener('online', onOnline);
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
+      window.removeEventListener('online', onOnline);
+    };
   }, []);
+
+  // Keep a copy of the account for the next time there's no connection
+  useEffect(() => {
+    if (user && token && !offline) saveAccount(user);
+  }, [user, token, offline]);
 
   const login = async (email, password) => {
     try {
@@ -126,11 +163,13 @@ export const AuthProvider = ({ children }) => {
   // "log out, then go home" lands at home in one step. Otherwise the page being
   // left sees no user first and sends you to its login page.
   const logout = () => {
+    forgetCopies();
     localStorage.removeItem('token');
     startTransition(() => {
       setToken(null);
       setUser(null);
       setError(null);
+      setOffline(false);
     });
   };
 
@@ -150,6 +189,7 @@ export const AuthProvider = ({ children }) => {
     token,
     isLoading,
     isLoadingAuth,
+    offline,
     error,
     login,
     loginWithGoogle,

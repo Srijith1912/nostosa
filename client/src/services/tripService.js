@@ -1,4 +1,7 @@
 import axios from "axios";
+import {
+  forgetTrip, savedTrip, savedTrips, savePlaces, saveTrip as keepTrip, saveTrips, unreachable,
+} from "../utils/offline";
 
 const BASE = import.meta.env.VITE_API_URL
   ? `${import.meta.env.VITE_API_URL}/api/trips`
@@ -46,11 +49,20 @@ export const saveTrip = async (tripData) => {
   return response.data;
 };
 
+// { trips }. When the server can't be reached, the copy saved on this device
+// comes back instead, as { trips, offline: { savedAt } }.
 export const getTrips = async () => {
-  const response = await axios.get(BASE, {
-    headers: getAuthHeader(),
-  });
-  return response.data;
+  try {
+    const response = await axios.get(BASE, {
+      headers: getAuthHeader(),
+    });
+    saveTrips(response.data?.trips);
+    return response.data;
+  } catch (err) {
+    const copy = unreachable(err) && savedTrips();
+    if (!copy) throw err;
+    return { trips: copy.trips, offline: { savedAt: copy.savedAt } };
+  }
 };
 
 // Titles, places and dates only (no itineraries), for pickers and counts
@@ -66,14 +78,24 @@ export const deleteTripById = async (id) => {
   const response = await axios.delete(`${BASE}/${id}`, {
     headers: getAuthHeader(),
   });
+  forgetTrip(id);
   return response.data;
 };
 
+// The trip. Offline (or with the server unreachable) the copy saved on this
+// device instead, as { trip, offline: { savedAt } }.
 export const getTripById = async (id) => {
-  const response = await axios.get(`${BASE}/${id}`, {
-    headers: getAuthHeader(),
-  });
-  return response.data;
+  try {
+    const response = await axios.get(`${BASE}/${id}`, {
+      headers: getAuthHeader(),
+    });
+    keepTrip(response.data?.trip || response.data);
+    return response.data;
+  } catch (err) {
+    const copy = unreachable(err) && savedTrip(id);
+    if (!copy) throw err;
+    return { trip: copy.trip, offline: { savedAt: copy.savedAt } };
+  }
 };
 
 // updates: { title?, generatedItinerary? }
@@ -81,6 +103,7 @@ export const updateTrip = async (id, updates) => {
   const response = await axios.put(`${BASE}/${id}`, updates, {
     headers: getAuthHeader(),
   });
+  keepTrip(response.data?.trip || response.data);
   return response.data;
 };
 
@@ -123,9 +146,17 @@ export const removeTripOnLeave = (id) =>
 // ---- Place info: hours, photo, basics and sources for a trip's stops ----
 // Returns { places: { [place]: info | null }, incomplete }. A place missing
 // from `places` is still being looked up: ask again in a few seconds.
+// Offline, the place info saved with the trip's copy (when it was complete).
 export const getTripPlaces = async (id) => {
-  const response = await axios.get(`${BASE}/${encodeURIComponent(id)}/places`, { headers: getAuthHeader() });
-  return response.data;
+  try {
+    const response = await axios.get(`${BASE}/${encodeURIComponent(id)}/places`, { headers: getAuthHeader() });
+    if (!response.data?.incomplete) savePlaces(id, response.data?.places || {});
+    return response.data;
+  } catch (err) {
+    const places = unreachable(err) && savedTrip(id)?.places;
+    if (!places) throw err;
+    return { places, incomplete: false, offline: true };
+  }
 };
 
 export const getSharedPlaces = async (shareId) => {

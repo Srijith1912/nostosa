@@ -6,6 +6,7 @@ import NextUp from "../components/trips/NextUp";
 import PickDatesDialog from "../components/trips/PickDatesDialog";
 import { EmptyTrips, PlanTile, Toast, TripCard, TripRow } from "../components/trips/TripParts";
 import YearStrip from "../components/trips/YearStrip";
+import { SavedCopyNote } from "../components/OfflineNotice";
 import {
   SORTS, TABS, comingUp, inTab, matches, packingOf, phaseOf, plural, sortTrips, statsOf, UNDO_MS,
 } from "../components/trips/tripData";
@@ -68,6 +69,7 @@ export default function SavedTripsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [trips, setTrips] = useState(null); // null while loading, or "error"
+  const [copyFrom, setCopyFrom] = useState(null); // when the copy on this device was saved, if that's what shows
   const [hidden, setHidden] = useState(() => new Set()); // deleted, waiting for Undo
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("soonest");
@@ -79,12 +81,22 @@ export default function SavedTripsPage() {
 
   const load = useCallback(() => {
     getTrips()
-      .then((found) => setTrips(Array.isArray(found) ? found : found?.trips || []))
+      .then((found) => {
+        setTrips(Array.isArray(found) ? found : found?.trips || []);
+        setCopyFrom(found?.offline?.savedAt || null);
+      })
       .catch(() => setTrips("error"));
   }, []);
   useEffect(() => {
     load();
   }, [load]);
+
+  // Showing the saved copy: load the real list as soon as there's a connection
+  useEffect(() => {
+    if (!copyFrom) return undefined;
+    window.addEventListener("online", load);
+    return () => window.removeEventListener("online", load);
+  }, [copyFrom, load]);
 
   // A delete still waiting for Undo goes through when the page is left
   useEffect(() => {
@@ -278,6 +290,9 @@ export default function SavedTripsPage() {
           </div>
           <Button as={Link} to="/planner" icon={Plus} className="self-start sm:self-auto">Plan a new trip</Button>
         </header>
+        {copyFrom && Array.isArray(trips) && (
+          <SavedCopyNote savedAt={copyFrom} what="this list" onRetry={load} className="mb-6" />
+        )}
         {body}
       </div>
 
