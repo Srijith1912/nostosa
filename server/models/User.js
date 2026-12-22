@@ -11,6 +11,15 @@ const userSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+    // The @tag people find and invite you by (utils/usernames.js). Lower-case,
+    // changeable; every account gets one when it's made or at start-up.
+    username: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+    },
     password: {
       type: String,
       // Optional so OAuth users (Google) can exist without a local password.

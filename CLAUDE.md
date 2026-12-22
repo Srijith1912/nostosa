@@ -28,15 +28,17 @@ Environment variables are documented in `client/.env.example` and `server/.env.e
 ```
 client/src/
   pages/        ExplorePage (public landing at /), TripPlannerPage, TripDetailPage, SavedTripsPage,
-                FeedPage, UserProfilePage, SettingsPage, Login/Signup, ForgotPassword/ResetPassword,
+                FeedPage, UserProfilePage, SettingsPage, GroupsPage, NewGroupPage, GroupPage (+ GroupLinkPage),
+                Login/Signup, ForgotPassword/ResetPassword,
                 GoogleCallbackPage, Contact, Privacy
   components/   ui/ (the design kit), itinerary/ (DayCard, PlaceInfo, usePlaceInfo, useDayRoutes),
                 settings/ (DeleteAccountDialog), feed/ (composer, post popup, carousel, side columns),
                 profile/ (globe, intro, stamps, tiles, dialogs), trips/ (My trips: next up, cards, menu, year strip),
+                groups/ (rows, join card, people, invite and settings dialogs), notifications/ (the bell),
                 Navbar, Layout, PostCard, MapView, PlannerChat, ItineraryEditor, PackingList,
                 WeatherStrip, DestinationInput, SmartImage, Avatar, GoogleSignInButton,
                 AuthLayout (Login/Signup/reset: dusk panel, PasswordInput, PasswordRules, FormError)
-  services/     one Axios module per API area (auth, trip, post, user, explore, geo, weather)
+  services/     one Axios module per API area (auth, trip, post, user, group, notification, explore, geo, weather)
   contexts/     AuthContext (the provider) and useAuth.js (the hook; import it from here)
   utils/        offline.js (trip copies for offline), pwa.js (install prompt, theme colour), useOnline.js,
                 copy.js (rotating headlines + HERO_PHOTOS), photo.js / wikiPhoto.js, passwordRules.js,
@@ -44,18 +46,22 @@ client/src/
   index.css     theme variables (R G B triplets) + component classes; tailwind.config.js maps them
 server/
   server.js     Express app, CORS allowlist, mounts /api/* routes
-  routes/ controllers/ models/ (User, Trip, Post, TrendingCache, GeoCache, PlaceInfo) middleware/authMiddleware.js
-  utils/        geo.js (Nominatim queue, name matching, caches), placeInfo.js (the place check),
+  routes/ controllers/ models/ (User, Trip, Post, Group, Notification, TrendingCache, GeoCache, PlaceInfo) middleware/authMiddleware.js
+  utils/        groups.js (group rules: roles, who leads next, the vote, notify), usernames.js,
+                geo.js (Nominatim queue, name matching, caches), placeInfo.js (the place check),
                 placeHours.js (opening hours per date), email.js (Resend), posts.js, trips.js
   scripts/      checkPlaces.js (accuracy check for place matching)
   data/destinations.js   20 curated Explore destinations (static, has vibe/budget/continent)
 ```
 
-Routes: `/` Explore (public), `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/google`, `/contact`, `/privacy`, `/t/:shareId` (a trip shared by link, read-only) (public); `/planner`, `/feed`, `/profile/:userId`, `/settings`, `/trips`, `/trips/:id` (protected). `/explore` redirects to `/`, `/dashboard` redirects to your own profile.
+Routes: `/` Explore (public), `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/google`, `/contact`, `/privacy`, `/t/:shareId` (a trip shared by link, read-only) (public); `/planner`, `/feed`, `/profile/:userId`, `/settings`, `/trips`, `/trips/:id`, `/groups`, `/groups/new`, `/groups/:id`, `/g/:code` (a group's invite link) (protected). `/explore` redirects to `/`, `/dashboard` redirects to your own profile.
 
 ## Conventions and gotchas
 
-- **Navbar:** the picture opens your profile; ☰ holds everything else on every screen size (the pages on phones, Settings, theme on phones, Get the app, Share, Contact, Privacy, Log out). "Get the app" sits in the bar until the app is installed (phones when signed in, and from `lg` up).
+- **Groups** (roadmap 5, step 1): `models/Group.js` holds members (leader, co-leaders, members, each with `joinedAt`), `requests` (waiting for a leader: asked, opened the link, or a member's invite they accepted), `invites` (waiting for the invited person), `inviteCode` and `deleteVote`. Kinds: **public** (listed, join straight away), **approval** (listed, a leader says yes), **private** (never listed; an invite by username or the link). A leader's invite, once accepted, lets you straight in; a member's needs a leader too. When the leader leaves, the co-leader who joined first leads, else the member who joined first; the last one out deletes the group. The leader can start a 7-day vote to delete; it passes when more than half of the members say yes. Changes go through `changeGroup` (`utils/groups.js`), which retries when two saves clash (`optimisticConcurrency`) and sends bell lines only after the save. Chat, linked trips and costs come in later steps.
+- **The bell** (`components/notifications/Bell.jsx`): `models/Notification.js` lines (90-day TTL) written by `notify()`; the words are made on the client by type. It polls `/api/notifications/count` every minute while the tab is visible (no live connection on the free server). Opening it marks everything read; answering an invite or a request marks its line read too.
+- **Usernames** (`utils/usernames.js`): every account gets one (from the name, with digits if taken) at signup and in a start-up backfill; changeable in Settings. Lower-case, 3–20 of `a-z 0-9 . _`, unique (sparse index). `/api/users/search?q=` finds people to invite by username prefix or a word of the name.
+- **Navbar:** the picture opens your profile; ☰ holds everything else on every screen size (the pages below `lg`, Settings, theme on phones, Get the app, Share, Contact, Privacy, Log out). "Get the app" sits in the bar until the app is installed (always when signed in; from `lg` up when signed out). The bell sits beside your picture when signed in.
 - **Auth:** use the `useAuth()` hook. The user id is `user.id`, not `user._id`. Protected routes wait for `isLoadingAuth`, which prevents a redirect flicker on refresh. Login and signup honour `?next=`. `logout()` runs as a transition so "log out, then navigate" lands where you sent it, not on the protected page's login redirect.
 - **Login tokens** are checked against the database on every protected call (`authMiddleware`): a deleted account's tokens stop working, and so does any token issued before `User.sessionsFrom` (a password reset sets it, logging out every device). A database error answers 503, never 401, so nobody gets logged out by a hiccup.
 - **Google sign-in** is full-page (`ux_mode: "redirect"`), not a popup. Google posts to `/api/auth/google/redirect` on the site; `client/vercel.json` passes that path to Render so Google's `g_csrf_token` cookie arrives. The server checks the cookie, then sends the browser to `/auth/google?code=…`, and the app swaps the one-time code (2 minutes) at `/api/auth/google/exchange`. Both addresses (`https://nostosa.vercel.app/api/auth/google/redirect`, `http://localhost:5173/api/auth/google/redirect`) must be **Authorized redirect URIs** for the OAuth client in Google Cloud.

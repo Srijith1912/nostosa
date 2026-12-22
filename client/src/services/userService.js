@@ -62,3 +62,15 @@ export const getFollowingFeed = async () => {
   });
   return data.posts;
 };
+
+// People to invite: [{ id, name, username, profilePicture }]
+export const searchUsers = async (q) => {
+  const { data } = await axios.get(`${BASE}/search`, { params: { q }, headers: getAuthHeader() });
+  return data.users;
+};
+
+// { available, message }
+export const checkUsername = async (u) => {
+  const { data } = await axios.get(`${BASE}/username-check`, { params: { u }, headers: getAuthHeader() });
+  return data;
+};

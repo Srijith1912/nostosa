@@ -3,7 +3,10 @@ const User = require("../models/User");
 const Post = require("../models/Post");
 const Trip = require("../models/Trip");
 
-const PUBLIC_FIELDS = "name profilePicture bio homeCountry travelInterests createdAt";
+const PUBLIC_FIELDS = "name username profilePicture bio homeCountry travelInterests createdAt";
+const { normalise, usernameProblem } = require("../utils/usernames");
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const { POST_POPULATE, toPublicPost } = require("../utils/posts");
 const { tripPhase } = require("../utils/trips");
 
@@ -29,6 +32,7 @@ const getUserProfile = async (req, res) => {
       profile: {
         id: user._id,
         name: user.name,
+        username: user.username || "",
         profilePicture: user.profilePicture || "",
         bio: user.bio || "",
         homeCountry: user.homeCountry || "",
@@ -229,7 +233,51 @@ const getSuggestedUsers = async (req, res) => {
   }
 };
 
+// @desc    People to invite: usernames that start with q ("@pri"), or names
+//          with a word that does. You aren't in the list.
+// @route   GET /api/users/search?q=
+// @access  Protected
+const searchUsers = async (req, res) => {
+  try {
+    const q = normalise(req.query.q).slice(0, 30);
+    if (q.length < 2) return res.status(200).json({ users: [] });
+    const start = new RegExp("^" + escapeRegex(q), "i");
+    const word = new RegExp("(^|\\s)" + escapeRegex(q), "i");
+    const found = await User.find({ _id: { $ne: req.user.id }, $or: [{ username: start }, { name: word }] })
+      .select("name username profilePicture")
+      .limit(20)
+      .lean();
+    // Username matches first, then shorter usernames
+    const rank = (u) => (start.test(u.username || "") ? 0 : 1);
+    found.sort((a, b) => rank(a) - rank(b) || (a.username || "").length - (b.username || "").length);
+    res.status(200).json({
+      users: found.slice(0, 8).map((u) => ({ id: u._id, name: u.name, username: u.username || "", profilePicture: u.profilePicture || "" })),
+    });
+  } catch (error) {
+    console.error("Search users error:", error);
+    res.status(500).json({ message: "Couldn't search people. Try again." });
+  }
+};
+
+// @desc    Whether a username can be used: { available, message }
+// @route   GET /api/users/username-check?u=
+// @access  Protected
+const checkUsername = async (req, res) => {
+  try {
+    const wanted = normalise(req.query.u);
+    const problem = usernameProblem(wanted);
+    if (problem) return res.status(200).json({ available: false, message: problem });
+    const taken = await User.exists({ username: wanted, _id: { $ne: req.user.id } });
+    res.status(200).json(taken ? { available: false, message: "That username is taken." } : { available: true, message: "Available" });
+  } catch (error) {
+    console.error("Check username error:", error);
+    res.status(500).json({ message: "Couldn't check that username. Try again." });
+  }
+};
+
 module.exports = {
+  searchUsers,
+  checkUsername,
   getSuggestedUsers,
   getUserProfile,
   getUserTrips,

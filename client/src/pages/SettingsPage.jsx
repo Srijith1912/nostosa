@@ -6,6 +6,7 @@ import * as authService from "../services/authService";
 import Layout from "../components/Layout";
 import DeleteAccountDialog from "../components/settings/DeleteAccountDialog";
 import InstallApp from "../components/settings/InstallApp";
+import UsernameForm from "../components/settings/UsernameForm";
 import { PasswordInput } from "../components/AuthLayout";
 import { Avatar, Button, Card, Field, Input, Segmented, useTheme } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
@@ -231,10 +232,14 @@ export default function SettingsPage() {
             <Avatar name={user.name} src={user.profilePicture} seed={user.id} size={44} />
             <div className="min-w-0 flex-1 basis-[170px]">
               <p className="truncate font-semibold">{user.name}</p>
-              <p className="truncate text-sm text-text-2">{user.email}</p>
+              <p className="truncate text-sm text-text-2">{user.username ? `@${user.username} · ` : ""}{user.email}</p>
             </div>
             <Button as={Link} to={`/profile/${user.id}`} variant="secondary" icon={Pencil}>Your profile</Button>
           </Card>
+
+          <Section title="Username" text="Your @tag. It shows on your profile, and people use it to invite you to groups.">
+            <UsernameForm />
+          </Section>
 
           <Section title="Preferences">
             <Preferences />

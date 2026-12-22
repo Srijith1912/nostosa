@@ -5,6 +5,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { emailReady, sendEmail } = require("../utils/email");
+const { ensureUsername, makeUsername, normalise, usernameProblem } = require("../utils/usernames");
 
 const generateToken = (userId) => {
   return jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
@@ -29,6 +30,7 @@ const validatePassword = (password) => {
 const userResponse = (user) => ({
   id: user._id,
   name: user.name,
+  username: user.username || "",
   email: user.email,
   hasPassword: Boolean(user.password),
   bio: user.bio || "",
@@ -75,6 +77,7 @@ exports.register = async (req, res) => {
       name,
       email,
       password: hashedPassword,
+      username: await makeUsername(name, email),
     });
 
     const token = generateToken(user._id);
@@ -168,8 +171,10 @@ async function userFromGoogle(credential) {
 
   let user = await User.findOne({ email: payload.email });
   if (!user) {
+    const name = payload.name || payload.email.split("@")[0];
     user = await User.create({
-      name: payload.name || payload.email.split("@")[0],
+      name,
+      username: await makeUsername(name, payload.email),
       email: payload.email,
       googleId: payload.sub,
       profilePicture: payload.picture || "",
@@ -279,6 +284,7 @@ exports.getCurrentUser = async (req, res) => {
         message: "User not found",
       });
     }
+    if (!user.username) await ensureUsername(user);
 
     return res.status(200).json({
       success: true,
@@ -505,10 +511,18 @@ exports.changeEmail = async (req, res) => {
 // UPDATE PROFILE — name, bio, profilePicture, homeCountry, travelInterests
 exports.updateProfile = async (req, res) => {
   try {
-    const { name, bio, profilePicture, homeCountry, travelInterests } =
+    const { name, bio, profilePicture, homeCountry, travelInterests, username } =
       req.body;
 
     const updates = {};
+    if (typeof username === "string") {
+      const wanted = normalise(username);
+      const problem = usernameProblem(wanted);
+      if (problem) return res.status(400).json({ success: false, message: problem });
+      const taken = await User.exists({ username: wanted, _id: { $ne: req.user.id } });
+      if (taken) return res.status(409).json({ success: false, message: "That username is taken. Try another." });
+      updates.username = wanted;
+    }
     if (typeof name === "string" && name.trim()) updates.name = name.trim();
     if (typeof bio === "string") updates.bio = bio;
     if (typeof profilePicture === "string")
@@ -534,6 +548,9 @@ exports.updateProfile = async (req, res) => {
       user: userResponse(user),
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ success: false, message: "That username is taken. Try another." });
+    }
     console.error("Update profile error:", error);
     res.status(500).json({
       success: false,

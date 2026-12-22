@@ -7,6 +7,7 @@ import PostCard from "../components/PostCard";
 import Composer from "../components/feed/Composer";
 import usePostActions from "../components/feed/usePostActions";
 import { MiniProfile, SuggestedVoyagers, TipCard, TrendingPlaces } from "../components/feed/FeedRails";
+import GroupsToJoin from "../components/groups/GroupsToJoin";
 import { Button, Card, Tabs, labelClasses } from "../components/ui";
 import { createPost, getPosts, getSavedPosts } from "../services/postService";
 import { getFollowingFeed, getSuggestedUsers, toggleFollow } from "../services/userService";
@@ -293,6 +294,7 @@ export default function FeedPage() {
 
         <aside className="hidden xl:block sticky top-[96px] space-y-5">
           <SuggestedVoyagers {...suggested} />
+          <GroupsToJoin />
           <TrendingPlaces places={places} />
           <TipCard tip={tip} />
         </aside>

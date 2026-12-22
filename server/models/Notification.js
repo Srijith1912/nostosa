@@ -1,0 +1,29 @@
+const mongoose = require("mongoose");
+
+const { ObjectId } = mongoose.Schema.Types;
+
+// One line in someone's bell. The words are made on the client from type,
+// actor and group (components/notifications), so they can change without a
+// migration. groupName is kept for groups that have since been deleted.
+//
+// type: group_invite · join_request · join_accepted · made_coleader ·
+//       new_leader · delete_vote · group_deleted · removed
+const notificationSchema = new mongoose.Schema(
+  {
+    user: { type: ObjectId, ref: "User", required: true },
+    type: { type: String, required: true },
+    actor: { type: ObjectId, ref: "User", default: null },
+    group: { type: ObjectId, ref: "Group", default: null },
+    groupName: { type: String, default: "" },
+    data: { type: mongoose.Schema.Types.Mixed, default: {} },
+    read: { type: Boolean, default: false },
+    // Old ones go by themselves after 90 days
+    createdAt: { type: Date, default: Date.now, expires: 60 * 60 * 24 * 90 },
+  },
+  { versionKey: false },
+);
+
+notificationSchema.index({ user: 1, createdAt: -1 });
+notificationSchema.index({ user: 1, read: 1 });
+
+module.exports = mongoose.model("Notification", notificationSchema);

@@ -4,6 +4,9 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const Trip = require("../models/Trip");
 const Post = require("../models/Post");
+const Group = require("../models/Group");
+const { changeGroup, deleteGroup, notify, removeMember, voteState } = require("../utils/groups");
+const { forgetPerson } = require("./notificationController");
 
 // Drops Mongo's bookkeeping (__v) and turns ids into plain strings
 const clean = (value) => JSON.parse(JSON.stringify(value, (key, v) => (key === "__v" ? undefined : v)));
@@ -15,11 +18,12 @@ exports.exportMyData = async (req, res) => {
     const user = await User.findById(me).populate("followers following", "name").lean();
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    const [trips, posts, commentedOn, liked] = await Promise.all([
+    const [trips, posts, commentedOn, liked, groups] = await Promise.all([
       Trip.find({ userId: me }).sort({ createdAt: 1 }).lean(),
       Post.find({ userId: me }).sort({ createdAt: 1 }).lean(),
       Post.find({ userId: { $ne: me }, "comments.userId": me }, { comments: 1 }).lean(),
       Post.find({ likes: me }, { _id: 1 }).lean(),
+      Group.find({ "members.user": me }, { name: 1, kind: 1, members: 1 }).lean(),
     ]);
 
     const data = {
@@ -29,6 +33,7 @@ exports.exportMyData = async (req, res) => {
       account: {
         id: user._id,
         name: user.name,
+        username: user.username || "",
         email: user.email,
         bio: user.bio || "",
         homeCountry: user.homeCountry || "",
@@ -45,6 +50,10 @@ exports.exportMyData = async (req, res) => {
       likedPosts: liked.map((p) => p._id),
       trips,
       posts,
+      groups: groups.map((g) => {
+        const mine = g.members.find((m) => String(m.user) === String(me));
+        return { id: g._id, name: g.name, kind: g.kind, yourRole: mine?.role, joined: mine?.joinedAt };
+      }),
       yourCommentsOnOtherPosts: commentedOn.flatMap((p) =>
         p.comments
           .filter((c) => String(c.userId) === String(me))
@@ -93,6 +102,21 @@ exports.deleteAccount = async (req, res) => {
       { $or: [{ followers: me }, { following: me }, { savedPosts: { $in: postIds } }] },
       { $pull: { followers: me, following: me, savedPosts: { $in: postIds } } },
     );
+    // Out of every group, as if they'd left (a leader hands over), then off
+    // every list they were waiting on, and out of the bell
+    const groupIds = await Group.find({ "members.user": me }).distinct("_id");
+    for (const id of groupIds) {
+      await changeGroup(id, (group) => {
+        const { newLeader } = removeMember(group, me);
+        if (!group.members.length || voteState(group) === "passed") return deleteGroup(group, me);
+        return { after: (g) => newLeader && notify(newLeader.user, "new_leader", { group: g }) };
+      }).catch((err) => console.error("Delete account, group:", err.message));
+    }
+    await Group.updateMany(
+      { $or: [{ "requests.user": me }, { "invites.user": me }, { "invites.invitedBy": me }] },
+      { $pull: { requests: { user: me }, invites: { $or: [{ user: me }, { invitedBy: me }] } } },
+    );
+    await forgetPerson(me);
     await User.deleteOne({ _id: me });
 
     return res.status(200).json({ success: true, message: "Your account has been deleted." });

@@ -46,6 +46,7 @@ export default function ProfileIntro({ profile, viewer, trips, posts, spots, onS
             {profile.name}
           </h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm text-text-2">
+            {profile.username && <span className="font-semibold text-amber-soft light:text-amber-deep">@{profile.username}</span>}
             {profile.homeCountry && (
               <span className="inline-flex items-center gap-1.5">
                 <MapPin size={16} aria-hidden="true" className="shrink-0 text-coral" />

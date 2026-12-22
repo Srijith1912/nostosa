@@ -1,0 +1,77 @@
+const mongoose = require("mongoose");
+
+const { ObjectId } = mongoose.Schema.Types;
+
+// A group of travellers: people with a leader and co-leaders, and (later) a
+// chat and linked trips. kind decides who can find and join it:
+//   public   listed in Find groups; anyone joins straight away
+//   approval listed; a leader or co-leader says yes to each request
+//   private  never listed; joined by an invite to a username or the invite link
+// The rules live in utils/groups.js and controllers/groupController.js.
+
+const memberSchema = new mongoose.Schema(
+  {
+    user: { type: ObjectId, ref: "User", required: true },
+    role: { type: String, enum: ["leader", "coleader", "member"], default: "member" },
+    joinedAt: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
+// Someone waiting for a leader's yes. via: "request" (asked from Find groups),
+// "link" (opened the invite link), "invite" (a member invited them and they
+// accepted).
+const requestSchema = new mongoose.Schema(
+  {
+    user: { type: ObjectId, ref: "User", required: true },
+    via: { type: String, enum: ["request", "link", "invite"], default: "request" },
+    invitedBy: { type: ObjectId, ref: "User", default: null },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
+// Someone invited by username, waiting for them to accept
+const inviteSchema = new mongoose.Schema(
+  {
+    user: { type: ObjectId, ref: "User", required: true },
+    invitedBy: { type: ObjectId, ref: "User", required: true },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
+// The leader's proposal to delete the group. It passes when more than half of
+// the members (the leader included) say yes, and lapses after 7 days.
+const voteSchema = new mongoose.Schema(
+  {
+    by: { type: ObjectId, ref: "User", required: true },
+    startedAt: { type: Date, default: Date.now },
+    endsAt: { type: Date, required: true },
+    yes: [{ type: ObjectId, ref: "User" }],
+    no: [{ type: ObjectId, ref: "User" }],
+  },
+  { _id: false },
+);
+
+const groupSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 60 },
+    about: { type: String, trim: true, maxlength: 300, default: "" },
+    photo: { type: String, default: "" },
+    kind: { type: String, enum: ["public", "approval", "private"], default: "private" },
+    members: [memberSchema],
+    requests: [requestSchema],
+    invites: [inviteSchema],
+    inviteCode: { type: String, unique: true, sparse: true },
+    deleteVote: { type: voteSchema, default: null },
+    lastActivityAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true, optimisticConcurrency: true },
+);
+
+groupSchema.index({ "members.user": 1 });
+groupSchema.index({ "invites.user": 1 });
+groupSchema.index({ kind: 1, lastActivityAt: -1 });
+
+module.exports = mongoose.model("Group", groupSchema);

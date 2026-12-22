@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Compass, Download, LogIn, LogOut, Mail, Map as MapIcon, Menu, Moon, Plus, Settings, Share2, Shield, Sun, User, Users, X,
+  Compass, Download, LogIn, LogOut, Mail, Map as MapIcon, Menu, Moon, Plus, Settings, Share2, Shield, Sun, User, Users, UsersRound, X,
 } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 import Avatar from "./ui/Avatar";
@@ -9,6 +9,7 @@ import Dialog from "./ui/Dialog";
 import Wordmark from "./ui/Wordmark";
 import useTheme from "./ui/useTheme";
 import InstallApp from "./settings/InstallApp";
+import Bell from "./notifications/Bell";
 import { askToInstall, installState, watchInstall } from "../utils/pwa";
 
 // Navbar (docs/DESIGN_SYSTEM.md §4).
@@ -17,13 +18,14 @@ import { askToInstall, installState, watchInstall } from "../utils/pwa";
 //                   (Explore, auth pages). The page must start with a hero.
 //
 // Right side: Get the app (until it's installed) · theme (in the menu on
-// phones) · your picture, which opens your profile · ☰, the menu with
+// phones) · the bell (signed in) · your picture, which opens your profile · ☰, the menu with
 // everything else (pages on phones, settings, share, contact, privacy, log out).
 
 const LINKS = [
   { to: "/", label: "Explore", end: true, icon: Compass },
   { to: "/planner", label: "Plan a trip", auth: true, icon: Plus },
   { to: "/feed", label: "Community", auth: true, icon: Users },
+  { to: "/groups", label: "Groups", auth: true, icon: UsersRound },
   { to: "/trips", label: "My trips", auth: true, icon: MapIcon },
 ];
 
@@ -117,7 +119,7 @@ export default function Navbar({ variant = "app" }) {
     : "text-text-2 border-line hover:bg-raised hover:text-text";
 
   const navLinkClass = ({ isActive }) =>
-    `relative inline-flex items-center h-11 px-3 rounded-full text-[15px] font-medium transition ${
+    `relative inline-flex items-center h-11 px-3 rounded-full text-[15px] font-medium whitespace-nowrap transition ${
       isActive
         ? `${linkActive} after:absolute after:left-3 after:right-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-accent`
         : linkIdle
@@ -130,7 +132,7 @@ export default function Navbar({ variant = "app" }) {
           <Wordmark tone={isPublic ? "white" : "auto"} className="min-h-[44px] shrink-0" />
 
           {/* Desktop links */}
-          <nav aria-label="Main" className="hidden md:flex items-center gap-1">
+          <nav aria-label="Main" className="hidden lg:flex items-center gap-1">
             {LINKS.map((l) =>
               l.auth && !user ? (
                 // Points at /login, so it must never look "active" there.
@@ -152,7 +154,7 @@ export default function Navbar({ variant = "app" }) {
                 onClick={getApp}
                 aria-label="Get the app"
                 title="Install Nostosa on this device"
-                className={`${user ? "inline-flex md:hidden lg:inline-flex" : "hidden lg:inline-flex"} h-11 min-w-[44px] items-center justify-center gap-2 rounded-full border px-0 lg:px-4 text-[15px] font-semibold transition ${iconBtn}`}
+                className={`${user ? "inline-flex" : "hidden lg:inline-flex"} h-11 min-w-[44px] items-center justify-center gap-2 rounded-full border px-0 lg:px-4 text-[15px] font-semibold transition ${iconBtn}`}
               >
                 <Download size={18} aria-hidden="true" />
                 <span className="hidden lg:inline">Get the app</span>
@@ -168,6 +170,8 @@ export default function Navbar({ variant = "app" }) {
             >
               {theme === "light" ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
             </button>
+
+            {user && <Bell className={iconBtn} />}
 
             {!user ? (
               <>
@@ -226,7 +230,7 @@ export default function Navbar({ variant = "app" }) {
                   )}
 
                   {/* The pages, on phones (the bar shows them on larger screens) */}
-                  <div className="md:hidden py-1 border-b border-line">
+                  <div className="lg:hidden py-1 border-b border-line">
                     {LINKS.map((l) => (
                       <Item key={l.to} to={hrefFor(l, user)} icon={l.icon} end={l.end} plain={l.auth && !user}>
                         {l.label}

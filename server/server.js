@@ -10,10 +10,13 @@ const userRoutes = require("./routes/userRoutes");
 const weatherRoutes = require("./routes/weatherRoutes");
 const photoRoutes = require("./routes/photoRoutes");
 const geoRoutes = require("./routes/geoRoutes");
+const groupRoutes = require("./routes/groupRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const { backfillUsernames } = require("./utils/usernames");
 
 const app = express();
 
-connectDB();
+connectDB().then(() => backfillUsernames()).catch((err) => console.error("Username backfill:", err.message));
 
 // Middleware
 const allowedOrigins = [
@@ -39,6 +42,8 @@ app.use("/api/users", userRoutes);
 app.use("/api/weather", weatherRoutes);
 app.use("/api/photos", photoRoutes);
 app.use("/api/geo", geoRoutes);
+app.use("/api/groups", groupRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 const PORT = process.env.PORT || 5000;
 
