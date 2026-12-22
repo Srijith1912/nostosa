@@ -16,7 +16,8 @@ import { dayWalkText, legText } from "../../utils/routes";
 // the place card. A stop with info gets one quiet line and opens the card.
 // route (optional): this day's walking route from useDayRoutes, for the walk
 // between stops that follow each other and the day's total.
-export default function DayCard({ day, index, destination, defaultExpanded = true, places, startDate, onOpenPlace, route }) {
+// photos={false} leaves out the pictures (the offline view, where they can't load).
+export default function DayCard({ day, index, destination, defaultExpanded = true, places, startDate, onOpenPlace, route, photos = true }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const bodyId = useId();
   const color = colorForDay(index);
@@ -66,13 +67,15 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
             const body = (
               <>
                 <span className="hidden sm:block pt-0.5 text-[13px] font-medium text-text-muted break-words">{activity.time}</span>
-                <SmartImage
-                  query={activity.imageQuery || `${activity.title} ${destination || ""}`.trim()}
-                  alt=""
-                  size={200}
-                  loading="lazy"
-                  className="w-14 h-11 sm:w-[72px] sm:h-14 rounded-[10px] object-cover bg-raised"
-                />
+                {photos && (
+                  <SmartImage
+                    query={activity.imageQuery || `${activity.title} ${destination || ""}`.trim()}
+                    alt=""
+                    size={200}
+                    loading="lazy"
+                    className="w-14 h-11 sm:w-[72px] sm:h-14 rounded-[10px] object-cover bg-raised"
+                  />
+                )}
                 <span className="block min-w-0">
                   {activity.time && <span className="sm:hidden block text-[12px] font-medium text-text-muted">{activity.time}</span>}
                   <span className="block font-semibold text-text leading-snug">{activity.title}</span>
@@ -83,7 +86,9 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
                 </span>
               </>
             );
-            const grid = "grid grid-cols-[56px_minmax(0,1fr)] sm:grid-cols-[76px_72px_minmax(0,1fr)] gap-3 py-3.5 items-start";
+            const grid = photos
+              ? "grid grid-cols-[56px_minmax(0,1fr)] sm:grid-cols-[76px_72px_minmax(0,1fr)] gap-3 py-3.5 items-start"
+              : "grid grid-cols-1 sm:grid-cols-[76px_minmax(0,1fr)] gap-3 py-3.5 items-start";
             return (
               <li key={i}>
                 {info && onOpenPlace ? (

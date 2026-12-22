@@ -6,7 +6,8 @@ import NextUp from "../components/trips/NextUp";
 import PickDatesDialog from "../components/trips/PickDatesDialog";
 import { EmptyTrips, PlanTile, Toast, TripCard, TripRow } from "../components/trips/TripParts";
 import YearStrip from "../components/trips/YearStrip";
-import { SavedCopyNote } from "../components/OfflineNotice";
+import { LatestBar, OfflineTrips } from "../components/offline/OfflineViews";
+import useLatest from "../components/offline/useLatest";
 import {
   SORTS, TABS, comingUp, inTab, matches, packingOf, phaseOf, plural, sortTrips, statsOf, UNDO_MS,
 } from "../components/trips/tripData";
@@ -91,12 +92,15 @@ export default function SavedTripsPage() {
     load();
   }, [load]);
 
-  // Showing the saved copy: load the real list as soon as there's a connection
-  useEffect(() => {
-    if (!copyFrom) return undefined;
-    window.addEventListener("online", load);
-    return () => window.removeEventListener("online", load);
-  }, [copyFrom, load]);
+  // Showing the saved copy: the real list loads in the background once there's
+  // a connection, and comes in when "Show it" is tapped
+  const fresh = useLatest(Boolean(copyFrom), getTrips);
+  const showLatest = () => {
+    setTrips(fresh.latest?.trips || []);
+    setCopyFrom(null);
+    fresh.clear();
+    window.scrollTo({ top: 0 });
+  };
 
   // A delete still waiting for Undo goes through when the page is left
   useEffect(() => {
@@ -221,6 +225,16 @@ export default function SavedTripsPage() {
     setToast({ text: "Dates saved. It's under Upcoming." });
   };
 
+  // The simple offline page: text only, nothing that needs the internet
+  if (copyFrom && Array.isArray(trips)) {
+    return (
+      <Layout>
+        <OfflineTrips trips={trips} savedAt={copyFrom} />
+        <LatestBar status={fresh.status} onShow={showLatest} onRetry={fresh.ask} />
+      </Layout>
+    );
+  }
+
   let body;
   if (trips === null) body = <Loading />;
   else if (trips === "error") {
@@ -290,9 +304,6 @@ export default function SavedTripsPage() {
           </div>
           <Button as={Link} to="/planner" icon={Plus} className="self-start sm:self-auto">Plan a new trip</Button>
         </header>
-        {copyFrom && Array.isArray(trips) && (
-          <SavedCopyNote savedAt={copyFrom} what="this list" onRetry={load} className="mb-6" />
-        )}
         {body}
       </div>
 

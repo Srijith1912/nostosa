@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, Link2, Loader2, MapPin, PencilLine, Share2, Sparkles, Trash2 } from "lucide-react";
 import { deleteTripById, getTripById, updateTrip } from "../services/tripService";
@@ -20,7 +20,8 @@ import { BeforeYouGo, PlaceSheet } from "../components/itinerary/PlaceInfo";
 import usePlaceInfo from "../components/itinerary/usePlaceInfo";
 import useDayRoutes from "../components/itinerary/useDayRoutes";
 import { Button, Tabs } from "../components/ui";
-import { SavedCopyNote } from "../components/OfflineNotice";
+import { LatestBar, OfflineTrip } from "../components/offline/OfflineViews";
+import useLatest from "../components/offline/useLatest";
 import { unreachable } from "../utils/offline";
 import { formatTripDates, tripChips } from "../utils/tripOptions";
 import { closedStops, mergePins, moveRequest, placeLabel } from "../utils/places";
@@ -46,7 +47,6 @@ export default function TripDetailPage() {
   // Keyed by trip id: while the stored id differs, the trip is loading.
   // savedAt is set when the trip is the copy saved on this device (offline).
   const [loaded, setLoaded] = useState({ id: null, trip: null, error: "", savedAt: null });
-  const [reloads, setReloads] = useState(0);
   const loading = loaded.id !== id;
   const trip = loading ? null : loaded.trip;
   const setTrip = (next) => setLoaded((prev) => ({ ...prev, trip: next }));
@@ -96,16 +96,20 @@ export default function TripDetailPage() {
     return () => {
       active = false;
     };
-  }, [id, reloads]);
+  }, [id]);
 
-  // Showing the saved copy: load the real trip once there's a connection
-  const fromDevice = Boolean(loaded.savedAt);
-  useEffect(() => {
-    if (!fromDevice) return undefined;
-    const again = () => setReloads((n) => n + 1);
-    window.addEventListener("online", again);
-    return () => window.removeEventListener("online", again);
-  }, [fromDevice]);
+  // Showing the saved copy: the real trip loads in the background once there's
+  // a connection, and comes in when "Show it" is tapped
+  const fromDevice = Boolean(loaded.savedAt) && loaded.id === id;
+  const fetchLatest = useCallback(() => getTripById(id), [id]);
+  const fresh = useLatest(fromDevice, fetchLatest);
+  const showLatest = () => {
+    const t = fresh.latest?.trip || fresh.latest;
+    savedNotes.current = t?.notes || "";
+    setLoaded({ id, trip: t, error: "", savedAt: null });
+    fresh.clear();
+    window.scrollTo({ top: 0 });
+  };
 
   // Save notes shortly after typing stops
   useEffect(() => {
@@ -280,6 +284,16 @@ export default function TripDetailPage() {
     );
   }
 
+  // The simple offline page: text only, nothing that needs the internet
+  if (fromDevice) {
+    return (
+      <Layout>
+        <OfflineTrip trip={trip} places={places} savedAt={loaded.savedAt} />
+        <LatestBar status={fresh.status} onShow={showLatest} onRetry={fresh.ask} />
+      </Layout>
+    );
+  }
+
   const days = itinerary?.days || [];
   const dayCount = days.length || trip.duration || 1;
   const placeName = trip.destination.split(",")[0].trim();
@@ -400,11 +414,7 @@ export default function TripDetailPage() {
               summary={editMode ? null : itinerary?.summary}
             />
 
-            {fromDevice ? (
-              <SavedCopyNote savedAt={loaded.savedAt} what="this trip" onRetry={() => setReloads((n) => n + 1)} />
-            ) : (
-              <div className="lg:hidden">{actionsCard}</div>
-            )}
+            <div className="lg:hidden">{actionsCard}</div>
 
             {editMode ? (
               <section aria-labelledby="editing-title">
@@ -444,7 +454,7 @@ export default function TripDetailPage() {
                           checked={known.filter((p) => p.status === "verified").length}
                           total={known.length}
                           onOpen={setOpenStop}
-                          onAskAi={fromDevice ? undefined : askAiToMove}
+                          onAskAi={askAiToMove}
                         />
                         {days.map((day, i) => (
                           <DayCard
@@ -471,12 +481,7 @@ export default function TripDetailPage() {
                     <PackingList packingList={itinerary?.packingList || []} storageKey={trip._id} />
                   )}
                   {view === "notes" && (
-                    <TripNotes
-                      value={notes}
-                      onChange={setNotesDraft}
-                      status={fromDevice ? "Notes can be changed once you're back online." : notesStatus}
-                      readOnly={fromDevice}
-                    />
+                    <TripNotes value={notes} onChange={setNotesDraft} status={notesStatus} />
                   )}
                 </div>
               </div>
@@ -484,10 +489,9 @@ export default function TripDetailPage() {
           </div>
 
           <aside aria-label="Trip extras" className="min-w-0 space-y-5">
-            {!fromDevice && <div className="hidden lg:block">{actionsCard}</div>}
+            <div className="hidden lg:block">{actionsCard}</div>
 
-            {/* The map and the weather need a connection */}
-            {days.length > 0 && !fromDevice && (
+            {days.length > 0 && (
               <section ref={mapBox} className={`${CARD} overflow-hidden`}>
                 <h3 className="flex items-center gap-2 px-5 pt-4 pb-3 font-display text-lg font-semibold text-text">
                   <MapPin size={18} aria-hidden="true" className="text-coral" />
@@ -505,7 +509,7 @@ export default function TripDetailPage() {
               </section>
             )}
 
-            {!fromDevice && <WeatherStrip city={trip.destination} startDate={trip.startDate} days={trip.duration} />}
+            <WeatherStrip city={trip.destination} startDate={trip.startDate} days={trip.duration} />
             {!editMode && <TravelTips tips={itinerary?.tips || itinerary?.travelTips || []} />}
           </aside>
         </div>
@@ -521,12 +525,7 @@ export default function TripDetailPage() {
       />
 
       {openStop && (
-        <PlaceSheet
-          stop={openStop}
-          onClose={() => setOpenStop(null)}
-          onShowOnMap={fromDevice ? undefined : showOnMap}
-          onAskAi={fromDevice ? undefined : askAiToMove}
-        />
+        <PlaceSheet stop={openStop} onClose={() => setOpenStop(null)} onShowOnMap={showOnMap} onAskAi={askAiToMove} />
       )}
 
       {/* Save bar while editing */}
@@ -549,7 +548,7 @@ export default function TripDetailPage() {
         </div>
       )}
 
-      {!editMode && !chatOpen && !confirmDelete && !fromDevice && <AIPill onClick={() => setChatOpen(true)}>Refine with AI</AIPill>}
+      {!editMode && !chatOpen && !confirmDelete && <AIPill onClick={() => setChatOpen(true)}>Refine with AI</AIPill>}
 
       {confirmDelete && (
         <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4" onClick={() => setConfirmDelete(false)}>

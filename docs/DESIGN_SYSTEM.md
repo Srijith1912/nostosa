@@ -57,8 +57,7 @@ Each label colour has three forms: a **solid** (pill backgrounds with dark text)
 
 ### 2.3 Typography
 
-Load the fonts in `client/index.html`, replacing the Fraunces link:
-`https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap`
+The fonts are kept with the app (`client/src/assets/fonts`, `@font-face` at the top of `index.css`; latin and latin-ext, variable weight), not loaded from Google, so the installed app has them offline (Dec 21).
 
 | Style | Font | Size / line-height | Weight | Notes |
 | --- | --- | --- | --- | --- |

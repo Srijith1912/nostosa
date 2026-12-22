@@ -110,11 +110,14 @@ export function BeforeYouGo({ issues, checked, total, onOpen, onAskAi }) {
 }
 
 // The place card. stop: { activity, info, dayIndex, iso }
-export function PlaceSheet({ stop, onClose, onShowOnMap, onAskAi }) {
+// photos={false} leaves the picture out (the offline view).
+export function PlaceSheet({ stop, onClose, onShowOnMap, onAskAi, photos = true }) {
   const titleId = useId();
   const { activity, info, dayIndex, iso } = stop;
   return (
     <Dialog labelledBy={titleId} onClose={onClose} className="max-w-lg">
+      {!photos && <div aria-hidden="true" className="h-10" />}
+      {photos && (
       <figure className="relative">
         {info.photo ? (
           <img src={info.photo.url} alt="" className="w-full h-48 sm:h-56 object-cover bg-raised" />
@@ -139,6 +142,7 @@ export function PlaceSheet({ stop, onClose, onShowOnMap, onAskAi }) {
           </figcaption>
         )}
       </figure>
+      )}
 
       <div className="p-5 sm:p-6">
         <p className="text-[13px] text-text-muted">

@@ -53,24 +53,10 @@ export default defineConfig({
             options: { cacheName: "map-code", expiration: { maxEntries: 2 } },
           },
           {
-            urlPattern: ({ url }) => url.origin === "https://fonts.googleapis.com",
-            handler: "StaleWhileRevalidate",
-            options: { cacheName: "google-fonts-css" },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === "https://fonts.gstatic.com",
-            handler: "CacheFirst",
-            options: {
-              cacheName: "google-fonts",
-              expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 60 * 60 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
             // Trip and post photos, so a trip opened before still has its pictures
             urlPattern: ({ request, url }) =>
               request.destination === "image" &&
-              ["upload.wikimedia.org", "images.pexels.com", "res.cloudinary.com"].includes(url.hostname),
+              ["upload.wikimedia.org", "images.pexels.com", "res.cloudinary.com", "images.unsplash.com"].includes(url.hostname),
             handler: "CacheFirst",
             options: {
               cacheName: "photos",
