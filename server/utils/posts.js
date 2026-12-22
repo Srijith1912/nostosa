@@ -10,8 +10,8 @@ const cleanColor = (color) => (POST_COLORS.includes(color) ? color : "");
 
 // No email here: posts are visible to every signed-in user.
 const POST_POPULATE = [
-  { path: "userId", select: "name profilePicture" },
-  { path: "comments.userId", select: "name profilePicture" },
+  { path: "userId", select: "name username profilePicture" },
+  { path: "comments.userId", select: "name username profilePicture" },
   { path: "trip", select: "title destination duration startDate shareId" },
 ];
 

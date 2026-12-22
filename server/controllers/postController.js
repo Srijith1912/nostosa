@@ -18,7 +18,7 @@ const attachableTrip = async (tripId, userId) => {
   return trip._id;
 };
 
-const COMMENT_POPULATE = { path: "comments.userId", select: "name profilePicture" };
+const COMMENT_POPULATE = { path: "comments.userId", select: "name username profilePicture" };
 
 // @desc    Create a new post
 // @route   POST /api/posts   body { caption, destinationTag?, images?, tripId?, color? }

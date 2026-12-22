@@ -1,75 +1,76 @@
-import { useState } from "react";
-import { RotateCcw } from "lucide-react";
-import { Avatar, Button, Card, boxClasses } from "../ui";
-import PostFields from "./PostFields";
-import usePostDraft from "./usePostDraft";
+import { useRef, useState } from "react";
+import { ImagePlus } from "lucide-react";
+import { Avatar } from "../ui";
+import PostForm from "./PostForm";
+import { cloudinaryConfigured } from "../../utils/cloudinary";
 
-// The box at the top of the feed. It's always open: Photo, Place and Trip are
-// one click away, and Reset (shown once there's something to clear) empties it,
-// with an Undo in case it was a slip.
-// onCreate(values) posts it and throws if that fails; the text is kept then.
-// start: a trip and place to begin with ("Post a photo" on My trips)
-export default function Composer({ user, placeholder, onCreate, start }) {
-  const draft = usePostDraft(undefined, start);
-  const [round, setRound] = useState(0); // remounts the fields, closing their panels
-  const [posting, setPosting] = useState(false);
-  const [error, setError] = useState("");
+// The top of the feed: your picture, a one-line "Share a moment from a trip"
+// box and a photo button. Either opens the New post form (PostForm), full
+// screen on phones; the photo button picks photos first.
+// onCreate(values) posts it and throws if that fails; the words are kept then.
+// start: a trip and place to begin with ("Post a photo" on My trips); the form
+// opens with it. onClose: the form was closed, posted or not.
+export default function Composer({ user, placeholder, onCreate, start, onClose }) {
+  const [open, setOpen] = useState(() => (start ? {} : null)); // null, or { files, panel }
+  const fileRef = useRef(null);
 
-  const submit = async () => {
-    if (!draft.ready || posting) return;
-    setPosting(true);
-    setError("");
-    try {
-      await onCreate(draft.values());
-      draft.clear();
-      setRound((n) => n + 1);
-    } catch {
-      setError("Couldn't post that. Try again.");
-    } finally {
-      setPosting(false);
-    }
+  const close = () => {
+    setOpen(null);
+    onClose?.();
   };
-
-  const reset = () => {
-    draft.reset();
-    setError("");
-    setRound((n) => n + 1);
+  const pickPhotos = () => {
+    if (cloudinaryConfigured) fileRef.current?.click();
+    else setOpen({ panel: "photo" }); // no uploads here: paste a link instead
   };
 
   return (
-    <Card as="section" aria-label="Write a post" className={`p-4 !overflow-visible transition ${boxClasses(draft.color)}`}>
-      <PostFields
-        key={round}
-        draft={draft}
-        placeholder={placeholder}
-        onSubmit={submit}
-        avatar={<Avatar name={user?.name} src={user?.profilePicture} seed={user?.id} size={44} className="hidden sm:flex" />}
-        actions={
-          <>
-            {!draft.empty && (
-              <Button variant="ghost" icon={RotateCcw} onClick={reset} className="!px-3" disabled={posting}>
-                Reset
-              </Button>
-            )}
-            <Button onClick={submit} disabled={!draft.ready || posting} className="!px-4 sm:!px-5">
-              {posting ? "Posting…" : draft.uploading ? "Uploading…" : "Post"}
-            </Button>
-          </>
-        }
+    <section aria-label="Write a post" className="flex items-center gap-2.5">
+      <Avatar name={user?.name} src={user?.profilePicture} seed={user?.id} size={36} />
+      <button
+        type="button"
+        onClick={() => setOpen({})}
+        className="h-11 min-w-0 flex-1 truncate rounded-full border border-line bg-raised px-4 text-left text-sm text-text-muted transition hover:text-text-2"
+      >
+        Share a moment from a trip
+      </button>
+      <button
+        type="button"
+        aria-label="Post a photo"
+        onClick={pickPhotos}
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text"
+      >
+        <ImagePlus size={22} aria-hidden="true" />
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...e.target.files];
+          e.target.value = ""; // so the same file can be picked again
+          if (files.length) setOpen({ files });
+        }}
       />
-      {draft.cleared && (
-        <p role="status" className="mt-1 text-sm text-text-muted">
-          Cleared.{" "}
-          <button type="button" onClick={draft.undo} className="min-h-[44px] px-1 font-semibold text-amber-soft light:text-amber-deep underline underline-offset-4">
-            Undo
-          </button>
-        </p>
+      {open && (
+        <PostForm
+          start={start}
+          files={open.files}
+          startPanel={open.panel}
+          title="New post"
+          submitLabel="Post"
+          busyLabel="Posting…"
+          errorText="Couldn't post that. Try again."
+          placeholder={placeholder}
+          confirmDiscard
+          onSubmit={async (values) => {
+            await onCreate(values);
+            close();
+          }}
+          onClose={close}
+        />
       )}
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-coral-soft light:text-coral-deep">
-          {error}
-        </p>
-      )}
-    </Card>
+    </section>
   );
 }

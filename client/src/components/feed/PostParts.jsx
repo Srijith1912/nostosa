@@ -2,34 +2,77 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark, Check, Heart, Link2, MapPin, MessageCircle } from "lucide-react";
 import { Avatar, colorForSeed, labelClasses } from "../ui";
-import { formatCount, formatPostTime, hasId } from "../../utils/posts";
+import { formatCount, formatPostTime, handleOf, hasId, shortPostTime } from "../../utils/posts";
 
-// Pieces shared by the feed card (PostCard) and the open post (PostDialog).
+// Pieces shared by the feed post (PostCard) and the open post (PostDialog).
 
+
+// A link to someone's profile, or plain text once the account is gone
+function ToProfile({ author, className, children, ...rest }) {
+  return author?._id ? (
+    <Link to={`/profile/${author._id}`} className={className} {...rest}>
+      {children}
+    </Link>
+  ) : (
+    <span className={className}>{children}</span>
+  );
+}
+
+export function PostAvatar({ post, size = 36 }) {
+  const author = post.userId;
+  return (
+    <ToProfile author={author} aria-label={author?._id ? handleOf(author) : undefined} className="shrink-0 rounded-full">
+      <Avatar name={author?.name || "Traveller"} src={author?.profilePicture} seed={author?._id} size={size} />
+    </ToProfile>
+  );
+}
+
+// The feed's author line: the username and how long ago, with the place in
+// small type under it (it opens Explore with the place filled in)
+export function PostHead({ post }) {
+  const author = post.userId;
+  const place = post.destinationTag;
+  return (
+    <div className="min-w-0 flex-1 leading-tight">
+      <p className="truncate text-sm text-text">
+        <ToProfile author={author} className="font-bold hover:underline underline-offset-4">
+          {handleOf(author)}
+        </ToProfile>{" "}
+        <time dateTime={post.createdAt} title={formatPostTime(post.createdAt)} className="text-text-muted">
+          · {shortPostTime(post.createdAt)}
+          {post.editedAt ? ", edited" : ""}
+        </time>
+      </p>
+      {place && (
+        <Link
+          to={`/?tag=${encodeURIComponent(place)}`}
+          title={`Plan a trip to ${place}`}
+          className="mt-0.5 inline-flex max-w-full items-center gap-1 text-xs text-text-muted hover:text-text"
+        >
+          <MapPin size={12} aria-hidden="true" className="shrink-0" />
+          <span className="truncate">{place}</span>
+        </Link>
+      )}
+    </div>
+  );
+}
+
+// The open post's author: picture, name and when
 export function PostAuthor({ post, mine }) {
   const author = post.userId;
-  const inside = (
-    <>
+  return (
+    <ToProfile author={author} className="group/author inline-flex max-w-full items-center gap-3 min-h-[44px] text-left">
       <Avatar name={author?.name || "Traveller"} src={author?.profilePicture} seed={author?._id} size={44} />
       <span className="min-w-0">
         <span className="block truncate text-[15px] font-semibold text-text group-hover/author:underline underline-offset-4">
-          {mine ? "You" : author?.name || "A past Voyager"}
+          {mine ? "You" : handleOf(author)}
         </span>
         <span className="block text-[13px] text-text-muted">
           {formatPostTime(post.createdAt)}
           {post.editedAt ? ", edited" : ""}
         </span>
       </span>
-    </>
-  );
-  const look = "group/author inline-flex max-w-full items-center gap-3 min-h-[44px] text-left";
-  // The account may have been deleted since
-  return author?._id ? (
-    <Link to={`/profile/${author._id}`} className={look}>
-      {inside}
-    </Link>
-  ) : (
-    <span className={look}>{inside}</span>
+    </ToProfile>
   );
 }
 
@@ -55,15 +98,19 @@ export function PlaceTag({ place }) {
   );
 }
 
-const ACTION =
-  "inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-2.5 rounded-full text-sm font-semibold transition";
-const IDLE = "text-text-2 hover:bg-raised hover:text-text";
-
-export function PostActions({ post, user, commentCount, saved, onLike, onToggleSave, onComment }) {
+// Like (with the count), comment (with the count), share, and save on the
+// right. `middle` goes between them (the photo dots). small: the words-only
+// post's quieter row.
+export function PostActions({ post, user, commentCount, saved, onLike, onToggleSave, onComment, middle, small = false }) {
   const [popping, setPopping] = useState(false);
   const [shared, setShared] = useState("");
   const liked = hasId(post.likes, user?.id);
   const likes = post.likes?.length || 0;
+  const icon = small ? 20 : 24;
+  const button = `inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 rounded-full font-semibold transition hover:bg-raised ${
+    small ? "text-[13px]" : "text-sm"
+  }`;
+  const idle = small ? "text-text-2 hover:text-text" : "text-text hover:text-text";
 
   const like = () => {
     setPopping(true);
@@ -82,42 +129,42 @@ export function PostActions({ post, user, commentCount, saved, onLike, onToggleS
   };
 
   return (
-    <div className="flex items-center gap-0.5 -mx-2.5">
+    <div className="flex items-center">
       <button
         type="button"
         onClick={like}
         aria-pressed={liked}
         aria-label={`Like, ${likes} ${likes === 1 ? "like" : "likes"}`}
-        className={`${ACTION} ${liked ? "text-blossom-soft light:text-blossom-deep" : IDLE}`}
+        className={`${button} ${liked ? "text-coral light:text-coral-deep" : idle}`}
       >
-        <Heart size={20} fill={liked ? "currentColor" : "none"} className={popping ? "heart-burst" : ""} aria-hidden="true" />
-        {formatCount(likes)}
+        <Heart size={icon} fill={liked ? "currentColor" : "none"} className={popping ? "heart-burst" : ""} aria-hidden="true" />
+        {likes > 0 && formatCount(likes)}
       </button>
       <button
         type="button"
         onClick={onComment}
         aria-label={commentCount ? `Comments, ${commentCount}` : "Add a comment"}
-        className={`${ACTION} ${IDLE}`}
+        className={`${button} ${idle}`}
       >
-        <MessageCircle size={20} aria-hidden="true" />
-        {commentCount > 0 ? formatCount(commentCount) : <span className="hidden sm:inline">Comment</span>}
+        <MessageCircle size={icon - 1} aria-hidden="true" />
+        {commentCount > 0 && formatCount(commentCount)}
       </button>
-      <button type="button" onClick={share} aria-label="Copy a link to this post" className={`${ACTION} ${IDLE}`}>
-        {shared === "Link copied" ? <Check size={20} aria-hidden="true" /> : <Link2 size={20} aria-hidden="true" />}
-        <span className={shared ? "" : "hidden sm:inline"} role="status">
-          {shared || "Share"}
+      <button type="button" onClick={share} aria-label="Copy a link to this post" className={`${button} ${idle}`}>
+        {shared === "Link copied" ? <Check size={icon - 2} aria-hidden="true" /> : <Link2 size={icon - 2} aria-hidden="true" />}
+        <span role="status" className={shared ? "text-[13px]" : "sr-only"}>
+          {shared}
         </span>
       </button>
+      <span className="min-w-0 flex-1">{middle}</span>
       <button
-        type="button"
-        onClick={() => onToggleSave(post._id)}
-        aria-pressed={saved}
-        aria-label="Save post"
-        className={`ml-auto ${ACTION} ${saved ? "text-sky-soft light:text-sky-deep" : IDLE}`}
-      >
-        <Bookmark size={20} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
-        <span className="hidden sm:inline">{saved ? "Saved" : "Save"}</span>
-      </button>
+          type="button"
+          onClick={() => onToggleSave(post._id)}
+          aria-pressed={saved}
+          aria-label="Save post"
+          className={`${button} ${saved ? "text-accent light:text-amber-deep" : idle}`}
+        >
+          <Bookmark size={icon - 2} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
+        </button>
     </div>
   );
 }

@@ -71,6 +71,19 @@ const BOX_CLASSES = {
 };
 export const boxClasses = (color) => BOX_CLASSES[color] || "";
 
+// The soft block behind the words of a feed post with no photo. The text on it
+// keeps its usual colour. "" for none.
+const BLOCK_CLASSES = {
+  sky: "bg-sky/[0.2]",
+  teal: "bg-teal/[0.2]",
+  violet: "bg-violet/[0.2]",
+  coral: "bg-coral/[0.2]",
+  amber: "bg-amber/[0.2]",
+  lime: "bg-lime/[0.2]",
+  blossom: "bg-blossom/[0.2]",
+};
+export const blockClasses = (color) => BLOCK_CLASSES[color] || "";
+
 export const labelClasses = (color) => LABEL_CLASSES[color] || LABEL_CLASSES.violet;
 
 // Stable colour for a string (user id, destination name…).
