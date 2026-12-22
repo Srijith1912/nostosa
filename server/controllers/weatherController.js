@@ -1,4 +1,5 @@
-// Weather via Open-Meteo (free, no key). It forecasts about 16 days ahead, so
+// Weather via Open-Meteo (free, no key), or MET Norway when Open-Meteo
+// refuses (utils/openMeteo.js). Open-Meteo forecasts about 16 days ahead, so
 // when a trip has a start date inside that window we return the trip's own
 // days; otherwise the next 5 days from today.
 const { findPlace, dailyForecast, FORECAST_DAYS } = require("../utils/openMeteo");
@@ -22,6 +23,7 @@ async function placeFor(city) {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MET_DAYS = 9;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const toISO = (d) => d.toISOString().slice(0, 10);
 const addDays = (iso, n) => toISO(new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY_MS));
@@ -46,7 +48,7 @@ const sendWeather = async (res, { city, start: startParam, days: daysParam } = {
     }
 
     const today = toISO(new Date());
-    const forecastEnd = addDays(today, FORECAST_DAYS - 1);
+    let forecastEnd = addDays(today, FORECAST_DAYS - 1);
     const start = ISO_DATE.test(startParam || "") ? startParam : null;
     const days = Math.min(30, Math.max(1, parseInt(daysParam, 10) || 1));
 
@@ -70,7 +72,22 @@ const sendWeather = async (res, { city, start: startParam, days: daysParam } = {
       }
     }
 
-    const forecast = await dailyForecast(place, from, to);
+    let forecast = await dailyForecast(place, from, to);
+
+    // MET Norway (the fallback) reaches only about 9 days: say what came back
+    const last = forecast.at(-1)?.date;
+    if (mode === "trip" && !last) {
+      mode = "upcoming";
+      from = today;
+      to = addDays(today, 4);
+      forecast = await dailyForecast(place, from, to);
+      forecastEnd = addDays(today, MET_DAYS - 1);
+      trip.status = "beyond";
+    } else if (last && last < to) {
+      to = last;
+      forecastEnd = last;
+      if (trip?.status === "covered") trip.status = "partial";
+    }
 
     res.status(200).json({
       available: true,

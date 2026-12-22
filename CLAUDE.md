@@ -21,7 +21,7 @@ cd client && npm run lint && npm run build   # run both before calling client wo
 cd server && node scripts/checkPlaces.js     # place-matching accuracy check (live Wikipedia/OSM, ~2 min); exits 1 on a wrong match
 ```
 
-Environment variables are documented in `client/.env.example` and `server/.env.example`. Optional integrations hide their UI when unset: Cloudinary, Google OAuth and Pexels. Without `RESEND_API_KEY` the Forgot password page says reset by email isn't switched on (for local testing, `EMAIL_LOG_LINKS=true` prints the email to the server console instead). Weather (Open-Meteo) needs no key. Without `VITE_MAPBOX_TOKEN` the map shows a message and the destination dropdown falls back to the server's Open-Meteo search. Never commit `.env` files or keys, and never log secrets (an old `console.log` once printed the Mongo URI).
+Environment variables are documented in `client/.env.example` and `server/.env.example`. Optional integrations hide their UI when unset: Cloudinary, Google OAuth and Pexels. Without `RESEND_API_KEY` the Forgot password page says reset by email isn't switched on (for local testing, `EMAIL_LOG_LINKS=true` prints the email to the server console instead). Weather (Open-Meteo) needs no key. Its free limit is per IP address and Render's free servers share theirs, so when the forecast answers 429 (or fails) `utils/openMeteo.js` rests it for 30 minutes and asks MET Norway (`utils/metNo.js`, about 9 days ahead, a User-Agent naming the app); forecasts are cached 3 hours. Without `VITE_MAPBOX_TOKEN` the map shows a message and the destination dropdown falls back to the server's Open-Meteo search. Never commit `.env` files or keys, and never log secrets (an old `console.log` once printed the Mongo URI).
 
 ## Layout
 

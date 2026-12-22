@@ -1,7 +1,8 @@
 // Open-Meteo: free place search and weather forecasts, no API key.
 // https://open-meteo.com/en/docs/geocoding-api · https://open-meteo.com/en/docs
 // Results are cached in memory, so repeated keystrokes and page loads don't
-// hit the API again.
+// hit the API again. When the forecast API refuses (its free limit is per IP
+// address, shared on Render's free servers), MET Norway answers instead.
 
 const GEO_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
@@ -19,6 +20,8 @@ const cached = async (key, ttl, load) => {
   cache.set(key, { value, expires: Date.now() + ttl });
   return value;
 };
+
+const { dailyForecastMet } = require("./metNo");
 
 const clean = (s) => String(s || "").trim().replace(/\s+/g, " ");
 
@@ -97,27 +100,57 @@ const condition = (code) => {
   return hit ? { main: hit[1], description: hit[2] } : { main: "", description: "" };
 };
 
-// Daily min/max and condition for start..end (YYYY-MM-DD, inclusive).
+// After Open-Meteo says no (429, or it's down), skip it for a while and ask
+// MET Norway straight away
+const RESTING_MS = 30 * 60 * 1000;
+let restUntil = 0;
+
+// Daily min/max and condition for start..end (YYYY-MM-DD, inclusive):
+// Open-Meteo first, MET Norway when it refuses (MET reaches about 9 days, so
+// days further out are left off).
 async function dailyForecast(place, start, end) {
-  return cached(`fc:${place.lat},${place.lng}:${start}:${end}`, 60 * 60 * 1000, async () => {
-    const url =
-      `${FORECAST_URL}?latitude=${place.lat}&longitude=${place.lng}` +
-      `&daily=weather_code,temperature_2m_max,temperature_2m_min` +
-      `&timezone=${encodeURIComponent(place.timezone || "auto")}&start_date=${start}&end_date=${end}`;
-    const resp = await fetch(url);
-    if (!resp.ok) {
-      // Open-Meteo says why in its body ({ error, reason }); keep it short
-      const why = await resp.text().then((t) => t.slice(0, 160)).catch(() => "");
-      throw new Error(`Open-Meteo forecast ${resp.status} ${why}`.trim());
+  return cached(`fc:${place.lat},${place.lng}:${start}:${end}`, 3 * 60 * 60 * 1000, async () => {
+    if (Date.now() >= restUntil) {
+      try {
+        return await openMeteoDaily(place, start, end);
+      } catch (err) {
+        if (!err.upstream) throw err;
+        restUntil = Date.now() + RESTING_MS;
+        console.warn(`Weather: ${err.message}; using MET Norway for ${RESTING_MS / 60000} min`);
+      }
     }
-    const d = (await resp.json()).daily || {};
-    return (d.time || []).map((date, i) => ({
-      date,
-      tempMax: Math.round(d.temperature_2m_max[i]),
-      tempMin: Math.round(d.temperature_2m_min[i]),
-      ...condition(d.weather_code[i]),
-    }));
+    try {
+      return await dailyForecastMet(place, start, end);
+    } catch (err) {
+      throw new Error(`Open-Meteo resting, and ${err.message}`);
+    }
   });
+}
+
+async function openMeteoDaily(place, start, end) {
+  const url =
+    `${FORECAST_URL}?latitude=${place.lat}&longitude=${place.lng}` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min` +
+    `&timezone=${encodeURIComponent(place.timezone || "auto")}&start_date=${start}&end_date=${end}`;
+  let resp;
+  try {
+    resp = await fetch(url);
+  } catch (err) {
+    throw Object.assign(new Error(`Open-Meteo unreachable (${err.message})`), { upstream: true });
+  }
+  if (!resp.ok) {
+    // Open-Meteo says why in its body ({ error, reason }); keep it short.
+    // A 400 is our request's fault (bad dates); anything else is theirs.
+    const why = await resp.text().then((t) => t.slice(0, 160)).catch(() => "");
+    throw Object.assign(new Error(`Open-Meteo forecast ${resp.status} ${why}`.trim()), { upstream: resp.status !== 400 });
+  }
+  const d = (await resp.json()).daily || {};
+  return (d.time || []).map((date, i) => ({
+    date,
+    tempMax: Math.round(d.temperature_2m_max[i]),
+    tempMin: Math.round(d.temperature_2m_min[i]),
+    ...condition(d.weather_code[i]),
+  }));
 }
 
 module.exports = { searchPlaces, findPlace, dailyForecast, FORECAST_DAYS };
