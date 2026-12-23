@@ -35,11 +35,11 @@ export function PostHead({ post }) {
   return (
     <div className="min-w-0 flex-1 leading-tight">
       <p className="truncate text-sm text-text">
-        <ToProfile author={author} className="font-bold hover:underline underline-offset-4">
+        <ToProfile author={author} className="font-semibold hover:underline underline-offset-4">
           {handleOf(author)}
         </ToProfile>{" "}
         <time dateTime={post.createdAt} title={formatPostTime(post.createdAt)} className="text-text-muted">
-          · {shortPostTime(post.createdAt)}
+          {shortPostTime(post.createdAt)}
           {post.editedAt ? ", edited" : ""}
         </time>
       </p>
@@ -98,10 +98,10 @@ export function PlaceTag({ place }) {
   );
 }
 
-// Like (with the count), comment (with the count), share, and save on the
-// right. `middle` goes between them (the photo dots). small: the words-only
-// post's quieter row.
-export function PostActions({ post, user, commentCount, saved, onLike, onToggleSave, onComment, middle, small = false }) {
+// Like (with the count), comment (with the count), share and save. small: the
+// feed's quieter row, all four together; otherwise (the open post) save sits
+// on the right.
+export function PostActions({ post, user, commentCount, saved, onLike, onToggleSave, onComment, small = false }) {
   const [popping, setPopping] = useState(false);
   const [shared, setShared] = useState("");
   const liked = hasId(post.likes, user?.id);
@@ -155,7 +155,7 @@ export function PostActions({ post, user, commentCount, saved, onLike, onToggleS
           {shared}
         </span>
       </button>
-      <span className="min-w-0 flex-1">{middle}</span>
+      {!small && <span className="min-w-0 flex-1" />}
       <button
           type="button"
           onClick={() => onToggleSave(post._id)}

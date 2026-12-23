@@ -41,16 +41,14 @@ function Skeleton() {
   return (
     <div role="status" aria-label="Loading posts" className="-mx-5 sm:mx-0 divide-y divide-line-soft">
       {[0, 1].map((i) => (
-        <div key={i} className="animate-pulse py-2 motion-reduce:animate-none">
-          <div className="flex items-center gap-2.5 px-4 sm:px-0 py-1.5">
-            <div className="h-[34px] w-[34px] rounded-full bg-raised" />
-            <div className="space-y-1.5">
-              <div className="h-3 w-28 rounded-full bg-raised" />
-              <div className="h-2.5 w-16 rounded-full bg-raised" />
-            </div>
+        <div key={i} className="animate-pulse flex gap-2.5 px-4 sm:px-0 py-3.5 motion-reduce:animate-none">
+          <div className="h-9 w-9 shrink-0 rounded-full bg-raised" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-3 w-28 rounded-full bg-raised" />
+            <div className="h-2.5 w-16 rounded-full bg-raised" />
+            <div className="h-3.5 w-3/4 rounded-full bg-raised" />
+            <div className="h-[240px] sm:h-[300px] w-[78%] rounded-[10px] bg-raised" />
           </div>
-          <div className="aspect-[4/5] sm:aspect-square bg-raised sm:rounded-card" />
-          <div className="mx-4 sm:mx-0 my-3 h-3.5 w-3/4 rounded-full bg-raised" />
         </div>
       ))}
     </div>
