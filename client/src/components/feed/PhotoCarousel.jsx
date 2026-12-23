@@ -15,9 +15,7 @@ const ARROW_DISC = "w-9 h-9 rounded-full bg-[#F4EFE6]/90 shadow-float inline-fle
 //                photo close to it fills the frame; one that isn't is shown
 //                whole, over a blurred copy of itself
 // start:         the photo to begin on
-// dotsBelow:     the feed: the "1/3" pill sits top right and the dots are left
-//                to the caller (PhotoDots under the photo), told by onIndex(i)
-export default function PhotoCarousel({ photos, label, onOpen, frame = 0, start = 0, dotsBelow = false, onIndex, className = "", style }) {
+export default function PhotoCarousel({ photos, label, onOpen, frame = 0, start = 0, className = "", style }) {
   const track = useRef(null);
   const [index, setIndex] = useState(start);
   const [broken, setBroken] = useState([]);
@@ -40,7 +38,6 @@ export default function PhotoCarousel({ photos, label, onOpen, frame = 0, start 
     if (!el.clientWidth) return;
     const i = Math.round(el.scrollLeft / el.clientWidth);
     setIndex(i);
-    onIndex?.(i);
   };
   const drop = (src) => setBroken((b) => (b.includes(src) ? b : [...b, src]));
 
@@ -110,11 +107,10 @@ export default function PhotoCarousel({ photos, label, onOpen, frame = 0, start 
           )}
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-3 rounded-full bg-[#1A1F33]/75 px-2.5 py-1 text-[13px] font-semibold text-[#FFFFFF] ${dotsBelow ? "right-3" : "left-3"}`}
+            className="pointer-events-none absolute top-3 left-3 rounded-full bg-[#1A1F33]/75 px-2.5 py-1 text-[13px] font-semibold text-[#FFFFFF]"
           >
             {current + 1}/{shown.length}
           </span>
-          {!dotsBelow && (
           <span
             aria-hidden="true"
             className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 rounded-full bg-[#1A1F33]/55 px-2 py-1.5"
@@ -126,21 +122,9 @@ export default function PhotoCarousel({ photos, label, onOpen, frame = 0, start 
               />
             ))}
           </span>
-          )}
         </>
       )}
     </div>
   );
 }
 
-// The dots under a feed photo: where you are among a post's photos
-export function PhotoDots({ count, current }) {
-  if (count < 2) return null;
-  return (
-    <span aria-hidden="true" className="flex items-center justify-center gap-1.5">
-      {Array.from({ length: count }, (_, i) => (
-        <span key={i} className={`h-1.5 rounded-full transition-all ${i === current ? "w-1.5 bg-accent" : "w-1.5 bg-text-muted/40"}`} />
-      ))}
-    </span>
-  );
-}
