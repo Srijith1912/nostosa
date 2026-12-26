@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { Link2, Link2Off, Plus } from "lucide-react";
+import { Backpack, Images, Link2, Link2Off, Plus } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Avatar, Button, ConfirmDialog, Dialog } from "../ui";
 import * as groups from "../../services/groupService";
@@ -98,11 +98,13 @@ function TripTile({ trip, canLead, onUnlink }) {
           {trip.madeBy && <span className="block truncate text-[13px] text-text-muted">Made by {trip.madeBy.name}</span>}
         </span>
       </Link>
-      {canLead && (
-        <div className="flex flex-wrap gap-x-1 border-t border-line-soft px-1.5 py-1">
-          <Button variant="ghost" icon={Link2Off} className="!h-10 !text-[13px]" onClick={() => onUnlink(trip)}>Unlink</Button>
-        </div>
-      )}
+      <div className="flex flex-wrap gap-x-1 border-t border-line-soft px-1.5 py-1">
+        <Button as={Link} to={`/trips/${trip.id}?view=photos`} variant="ghost" icon={Images} className="!h-10 !text-[13px]">Photos</Button>
+        <Button as={Link} to={`/trips/${trip.id}?view=packing`} variant="ghost" icon={Backpack} className="!h-10 !text-[13px]">Packing</Button>
+        {canLead && (
+          <Button variant="ghost" icon={Link2Off} className="!h-10 !text-[13px] sm:ml-auto" onClick={() => onUnlink(trip)}>Unlink</Button>
+        )}
+      </div>
     </li>
   );
 }

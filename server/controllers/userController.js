@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 const Post = require("../models/Post");
 const Trip = require("../models/Trip");
+const Group = require("../models/Group");
 
 const PUBLIC_FIELDS = "name username profilePicture bio homeCountry travelInterests createdAt";
 const { normalise, usernameProblem } = require("../utils/usernames");
@@ -61,13 +62,30 @@ const getUserTrips = async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(404).json({ message: "User not found" });
     }
-    const own = req.params.id === req.user.id;
-    const found = await Trip.find({ userId: req.params.id, ...(own ? {} : { showOnProfile: true }) })
-      .select("title destination duration startDate shareId showOnProfile createdAt")
-      .sort({ createdAt: -1 })
-      .lean();
+    const who = req.params.id;
+    const own = who === req.user.id;
+    const [made, shown] = await Promise.all([
+      Trip.find({ userId: who, ...(own ? {} : { showOnProfile: true }) })
+        .select("title destination duration startDate shareId showOnProfile createdAt")
+        .sort({ createdAt: -1 })
+        .lean(),
+      // Group trips someone else made that this person shows: only while the
+      // link is on and they're still in the trip's group
+      Trip.find({ shownBy: who, userId: { $ne: who }, shareId: { $exists: true }, group: { $ne: null } })
+        .select("title destination duration startDate shareId group createdAt")
+        .lean(),
+    ]);
+    const groups = shown.length
+      ? await Group.find({ _id: { $in: shown.map((t) => t.group) }, "members.user": who }).distinct("_id")
+      : [];
+    const stillIn = new Set(groups.map(String));
+    const theirs = shown
+      .filter((t) => stillIn.has(String(t.group)))
+      .map(({ group, ...t }) => ({ ...t, showOnProfile: true, fromGroup: true }));
 
-    const trips = found.map((t) => ({ ...t, phase: tripPhase(t) }));
+    const trips = [...made, ...theirs]
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .map((t) => ({ ...t, phase: tripPhase(t) }));
     res.status(200).json({ trips: own ? trips : trips.filter((t) => t.phase !== "ahead") });
   } catch (error) {
     console.error("Get user trips error:", error);

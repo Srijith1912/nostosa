@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ImagePlus, Loader2, MapPinned, MoreHorizontal, Navigation, Plus, Reply, SendHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDown, Check, ImagePlus, Images, Loader2, MapPinned, MoreHorizontal, Navigation, Plus, Reply, SendHorizontal, Trash2, X } from "lucide-react";
 import SmartImage from "../SmartImage";
-import { Avatar, Button, ConfirmDialog } from "../ui";
+import { Avatar, Button, ConfirmDialog, Dialog } from "../ui";
 import ShareToChatDialog from "./ShareToChatDialog";
 import DeleteVoteCard from "./DeleteVoteCard";
 import { deleteMessage, listMessages, removePhoto, sendMessage } from "../../services/groupService";
+import { addChatPhotoToAlbum } from "../../services/tripExtrasService";
 import { errorText, isOffline } from "../../services/serverStatus";
 import { cloudinaryConfigured, shrinkImage, uploadToCloudinary } from "../../utils/cloudinary";
 import { usePullBlock } from "../../utils/pullBlock";
@@ -42,8 +43,27 @@ function dayLabel(at) {
 const timeOf = (at) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const first = (name = "") => name.split(" ")[0] || "Someone";
 
-function Photo({ url, many, name, onRemove }) {
+function Photo({ url, many, name, onRemove, inAlbum, onAlbum }) {
   const [failed, setFailed] = useState(false);
+  // In the album: a quiet mark. While the message is picked: "Album" adds it.
+  const album = inAlbum ? (
+    <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex h-6 items-center gap-1 rounded-full bg-[#0F1222]/80 px-2 text-[12px] font-semibold text-[#F4EFE6]">
+      <Check size={13} strokeWidth={2.4} aria-hidden="true" />
+      In the album
+    </span>
+  ) : (
+    onAlbum && (
+      <button
+        type="button"
+        onClick={onAlbum}
+        aria-label="Add this photo to the trip's album"
+        className="absolute bottom-1 left-1 flex h-9 items-center gap-1.5 rounded-full bg-[#1A1F33]/85 px-3 text-[13px] font-semibold text-[#FFFFFF] hover:bg-accent hover:text-accent-on"
+      >
+        <Images size={15} aria-hidden="true" />
+        Album
+      </button>
+    )
+  );
   const remove = onRemove && (
     <button
       type="button"
@@ -67,6 +87,7 @@ function Photo({ url, many, name, onRemove }) {
         <img src={url} alt={`Photo from ${name || "someone"}`} loading="lazy" onError={() => setFailed(true)} className={`w-full object-cover ${many ? "aspect-square" : "max-h-72"}`} />
       </a>
       {remove}
+      {album}
     </span>
   );
 }
@@ -89,8 +110,9 @@ function ShareCard({ share }) {
   );
 }
 
-function Message({ m, head, tail, selected, canModerate, onSelect, onReply, onDelete, onRemovePhoto }) {
+function Message({ m, head, tail, selected, canModerate, hasTrips, onSelect, onReply, onDelete, onRemovePhoto, onAlbum }) {
   const forEveryone = !m.deleted && (m.mine || canModerate);
+  const albumLeft = hasTrips && !m.deleted && m.photos?.some((u) => !m.inAlbum?.includes(u)); // photos not in an album yet
   const hasBubble = m.deleted || m.text || m.replyTo;
   const bubble = m.mine
     ? "bg-accent/[0.16] border-accent/40 light:bg-accent/[0.22]"
@@ -127,7 +149,15 @@ function Message({ m, head, tail, selected, canModerate, onSelect, onReply, onDe
         {m.photos?.length > 0 && (
           <div className={`mt-1 grid gap-1 ${m.photos.length > 1 ? "grid-cols-2" : "grid-cols-1"} w-[260px] max-w-full`}>
             {m.photos.map((url) => (
-              <Photo key={url} url={url} many={m.photos.length > 1} name={m.user?.name} onRemove={selected && forEveryone ? () => onRemovePhoto(url) : null} />
+              <Photo
+                key={url}
+                url={url}
+                many={m.photos.length > 1}
+                name={m.user?.name}
+                onRemove={selected && forEveryone ? () => onRemovePhoto(url) : null}
+                inAlbum={m.inAlbum?.includes(url)}
+                onAlbum={selected && hasTrips && !m.deleted ? () => onAlbum(url) : null}
+              />
             ))}
           </div>
         )}
@@ -146,8 +176,10 @@ function Message({ m, head, tail, selected, canModerate, onSelect, onReply, onDe
             )}
           </div>
         )}
-        {selected && forEveryone && m.photos?.length > 0 && (
-          <p className="mt-1 px-1 text-[12px] text-text-muted">Tap ✕ on a photo to remove just that one.</p>
+        {selected && m.photos?.length > 0 && (forEveryone || albumLeft) && (
+          <p className="mt-1 px-1 text-[12px] text-text-muted">
+            {[albumLeft && "Tap Album to add a photo to the trip's album.", forEveryone && "Tap ✕ on a photo to remove just that one."].filter(Boolean).join(" ")}
+          </p>
         )}
       </div>
       <div className="flex shrink-0 items-start">
@@ -198,6 +230,8 @@ export default function ChatPanel({ group, me, onChange }) {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
   const [asking, setAsking] = useState(null); // { m, who: "me" | "everyone" } behind "Delete?"
+  const [albumFor, setAlbumFor] = useState(null); // { m, url }: which trip's album, when the group has several
+  const [albumNote, setAlbumNote] = useState("");
   const [canModerate, setCanModerate] = useState(false);
   const [newBelow, setNewBelow] = useState(0);
   const [adding, setAdding] = useState(false); // the ＋ menu
@@ -385,6 +419,26 @@ export default function ChatPanel({ group, me, onChange }) {
     }
   };
 
+  // A chat photo into one of the group's trip albums (it stays credited to its sender)
+  const trips = group.trips || [];
+  const toAlbum = async (m, url, tripId) => {
+    setAlbumFor(null);
+    setError("");
+    setAlbumNote("");
+    try {
+      const d = await addChatPhotoToAlbum(tripId, m.id, url);
+      setState((s) => ({
+        ...s,
+        messages: s.messages.map((x) => (x.id === m.id ? { ...x, inAlbum: [...new Set([...(x.inAlbum || []), url])] } : x)),
+      }));
+      const title = trips.find((t) => String(t.id) === String(tripId))?.title || "the trip";
+      setAlbumNote(d.message || `Added to ${title}'s album.`);
+    } catch (err) {
+      setError(errorText(err, "Couldn't add it to the album."));
+    }
+  };
+  const askAlbum = (m, url) => (trips.length === 1 ? toAlbum(m, url, trips[0].id) : setAlbumFor({ m, url }));
+
   const reply = (m) => {
     setReplyTo(m);
     setSelected(null);
@@ -440,6 +494,8 @@ export default function ChatPanel({ group, me, onChange }) {
                 onReply={() => reply(m)}
                 onDelete={(who) => setAsking({ m, who })}
                 onRemovePhoto={(url) => dropPhoto(m, url)}
+                hasTrips={trips.length > 0}
+                onAlbum={(url) => askAlbum(m, url)}
               />
             </div>
           );
@@ -456,6 +512,7 @@ export default function ChatPanel({ group, me, onChange }) {
 
       <div className="shrink-0 border-t border-line-soft bg-bg px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-3">
         {error && <p role="alert" className="mb-2 px-1 text-[13px] text-coral-soft light:text-coral-deep">{error}</p>}
+        <p role="status" className="mb-2 px-1 text-[13px] font-semibold text-teal-soft light:text-teal-deep empty:hidden">{albumNote}</p>
         {replyTo && (
           <div className="mb-2 flex items-center gap-2 rounded-xl bg-raised px-3 py-1.5">
             <p className="min-w-0 flex-1 truncate border-l-2 border-accent pl-2 text-[13px] text-text-2">
@@ -590,6 +647,29 @@ export default function ChatPanel({ group, me, onChange }) {
           }}
           onClose={() => setPicking(false)}
         />
+      )}
+      {albumFor && (
+        <Dialog label="Which trip's album?" onClose={() => setAlbumFor(null)} className="max-w-sm p-5">
+          <h2 className="font-display text-xl font-semibold text-text">Which trip's album?</h2>
+          <p className="mt-1 text-sm text-text-2">The photo stays credited to {albumFor.m.mine ? "you" : first(albumFor.m.user?.name)}.</p>
+          <ul className="mt-4 space-y-1">
+            {trips.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => toAlbum(albumFor.m, albumFor.url, t.id)}
+                  className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-raised"
+                >
+                  <Images size={18} aria-hidden="true" className="shrink-0 text-accent" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-text">{t.title}</span>
+                    <span className="block truncate text-[12px] text-text-muted">{t.destination}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Dialog>
       )}
       {asking && (
         <ConfirmDialog

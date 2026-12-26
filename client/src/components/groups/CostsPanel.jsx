@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Plus, Undo2 } from "lucide-react";
-import { Avatar, Button, ConfirmDialog } from "../ui";
+import { Avatar, Button, ConfirmDialog, Select } from "../ui";
 import CostDialog from "./CostDialog";
-import { listCosts, listCurrencies, markPaid, undoPaid } from "../../services/groupService";
+import { listCosts, listCurrencies, markPaid, setTripCurrency, undoPaid } from "../../services/groupService";
 import { errorText } from "../../services/serverStatus";
 import { fromMinor, money } from "../../utils/money";
 
@@ -51,8 +51,10 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
   const data = state.data;
   const loading = state.key !== key;
   const leads = group.myRole === "leader" || group.myRole === "coleader";
-  const nameOf = (u) => (sameId(u, me) ? "You" : data?.people[u]?.name?.split(" ")[0] || "Someone");
-  const fullName = (u) => (sameId(u, me) ? "You" : data?.people[u]?.name || "Someone");
+  // Someone who has left the group is still named, marked "(left)"
+  const left = (u) => (data?.people[u]?.left ? " (left)" : "");
+  const nameOf = (u) => (sameId(u, me) ? "You" : `${data?.people[u]?.name?.split(" ")[0] || "Someone"}${left(u)}`);
+  const fullName = (u) => (sameId(u, me) ? "You" : `${data?.people[u]?.name || "Someone"}${left(u)}`);
   const refresh = (text) => {
     setNote(text);
     setReload((n) => n + 1);
@@ -101,6 +103,18 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
     }
   };
 
+  // Before its first cost, a trip's maker or a leader can pick the money it adds up in
+  const pick = current || (data.trips.length === 1 ? data.trips[0] : null);
+  const chooseMoney = async (code) => {
+    setError("");
+    try {
+      await setTripCurrency(group.id, pick.id, code);
+      refresh(`Costs on ${pick.title} will add up in ${code}.`);
+    } catch (err) {
+      setError(errorText(err, "Couldn't set the currency."));
+    }
+  };
+
   const tripTitle = (t) => data.trips.find((x) => sameId(x.id, t))?.title || "A trip";
   const myShareOf = (t) => data.costs.filter((c) => sameId(c.trip, t)).reduce((a, c) => a + (c.people.find((p) => sameId(p.user, me))?.owe || 0), 0);
   const byTrip = !tripId && data.trips.filter((t) => t.count).length > 1;
@@ -135,6 +149,22 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
       <p role="status" className="text-sm font-semibold text-teal-soft light:text-teal-deep empty:hidden">{note}</p>
       {error && <p role="alert" className="text-sm text-coral-soft light:text-coral-deep">{error}</p>}
       {current && !current.linked && <p className="text-sm text-text-2">This trip has left the group. Its costs stay here; new ones go on the group's trips.</p>}
+      {pick?.canSetCurrency && currencyNames && Object.keys(currencyNames).length > 0 && (
+        <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 sm:flex-row sm:items-center">
+          <label htmlFor="trip-money" className="min-w-0 flex-1 text-sm text-text-2">
+            <span className="block font-semibold text-text">Money for {pick.title}</span>
+            Its costs add up in this. You can change it until the first cost.
+          </label>
+          <div className="w-full sm:w-60">
+            <Select id="trip-money" value={pick.homeCurrency || ""} onChange={(e) => e.target.value && chooseMoney(e.target.value)}>
+              {!pick.homeCurrency && <option value="">Set by the first cost</option>}
+              {Object.entries(currencyNames).map(([code, name]) => (
+                <option key={code} value={code}>{`${code} · ${name}`}</option>
+              ))}
+            </Select>
+          </div>
+        </div>
+      )}
 
       {data.balances.length === 0 ? (
         <div className="rounded-card border border-dashed border-line p-6 text-center">

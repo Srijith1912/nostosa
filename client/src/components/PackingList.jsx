@@ -9,7 +9,7 @@ const FIELD =
   'h-11 rounded-field bg-bg border border-line px-4 text-sm text-text placeholder:text-text-muted transition ' +
   'focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30';
 
-function ChecklistRow({ text, isChecked, onToggle, onRemove }) {
+function ChecklistRow({ text, hint, isChecked, onToggle, onRemove }) {
   return (
     <li className="flex items-center gap-2 group min-h-[40px]">
       <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0 py-1.5">
@@ -22,15 +22,16 @@ function ChecklistRow({ text, isChecked, onToggle, onRemove }) {
         <span className={`text-sm transition ${isChecked ? 'text-text-muted line-through' : 'text-text-2 group-hover:text-text'}`}>
           {text}
         </span>
+        {hint && <span className="text-[12px] text-text-muted">{hint}</span>}
       </label>
-      <button
+      {onRemove && <button
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${text}`}
         className="w-9 h-9 rounded-full flex items-center justify-center text-text-muted hover:text-coral-soft light:hover:text-coral-deep hover:bg-raised transition sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 shrink-0"
       >
         <X size={16} aria-hidden="true" />
-      </button>
+      </button>}
     </li>
   );
 }
@@ -40,7 +41,9 @@ function ChecklistRow({ text, isChecked, onToggle, onRemove }) {
 // localStorage. Removing an AI item hides it locally (the saved trip is untouched).
 // The user's own items go under the section they name: an existing heading
 // (any capitalisation), a new heading, or Miscellaneous when left empty.
-export default function PackingList({ packingList, storageKey }) {
+// bringing: on a group trip, the shared items you said you'll bring
+// ([{ id, text }]); they come first, ticked here like the rest.
+export default function PackingList({ packingList, storageKey, bringing = null }) {
   const checkedKey = `nostosa:packing:${storageKey}`;
   const customKey = `nostosa:packing-custom:${storageKey}`;
   const removedKey = `nostosa:packing-removed:${storageKey}`;
@@ -103,9 +106,12 @@ export default function PackingList({ packingList, storageKey }) {
     [aiCategories, sections],
   );
 
-  if (sections.length === 0 && !packingList) return null;
+  if (sections.length === 0 && !packingList && !bringing) return null;
 
-  const allIds = sections.flatMap((s) => s.items.map((x) => x.id));
+  const shown = bringing?.length
+    ? [{ name: "You're bringing", items: bringing.map((b) => ({ text: b.text, id: `shared::${b.id}`, custom: null, shared: true })) }, ...sections]
+    : sections;
+  const allIds = shown.flatMap((s) => s.items.map((x) => x.id));
   const total = allIds.length;
   const doneCount = allIds.filter((id) => checked.has(id)).length;
   const progress = total ? Math.round((doneCount / total) * 100) : 0;
@@ -145,12 +151,14 @@ export default function PackingList({ packingList, storageKey }) {
       <div className="flex items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-text">
           <Backpack size={18} aria-hidden="true" className="text-teal-soft light:text-teal-deep" />
-          Packing list
+          {bringing ? "Your packing list" : "Packing list"}
         </h3>
         <span className="text-[13px] font-semibold text-text-2">{doneCount}/{total} packed</span>
       </div>
       <p className="mt-1 text-[13px] text-text-muted">
-        AI suggestions to get you started. Tick them off, remove what you don't need, and add your own.
+        {bringing
+          ? "Only you see this list and your ticks. Things you said you'll bring show here too."
+          : "AI suggestions to get you started. Tick them off, remove what you don't need, and add your own."}
       </p>
 
       <div
@@ -165,7 +173,7 @@ export default function PackingList({ packingList, storageKey }) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
-        {sections.map((section) => (
+        {shown.map((section) => (
           <div key={section.name}>
             <p className="text-[13px] uppercase tracking-[0.12em] font-semibold text-text-muted mb-1">{section.name}</p>
             <ul>
@@ -173,9 +181,10 @@ export default function PackingList({ packingList, storageKey }) {
                 <ChecklistRow
                   key={x.id}
                   text={x.text}
+                  hint={x.shared ? "for the group" : ""}
                   isChecked={checked.has(x.id)}
                   onToggle={() => toggle(x.id)}
-                  onRemove={() => (x.custom ? removeCustom(x.custom) : removeAiItem(x.id))}
+                  onRemove={x.shared ? null : () => (x.custom ? removeCustom(x.custom) : removeAiItem(x.id))}
                 />
               ))}
             </ul>

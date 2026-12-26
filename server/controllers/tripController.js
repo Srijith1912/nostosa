@@ -3,6 +3,9 @@ const Group = require("../models/Group");
 const TripChange = require("../models/TripChange");
 const TripSuggestion = require("../models/TripSuggestion");
 const TripNote = require("../models/TripNote");
+const User = require("../models/User");
+const PackItem = require("../models/PackItem");
+const TripPhoto = require("../models/TripPhoto");
 const { notify } = require("../utils/groups");
 const OpenAI = require("openai");
 const { tripAccess, tripFor } = require("../utils/tripAccess");
@@ -302,15 +305,17 @@ const getTrips = async (req, res) => {
     const groupIds = req.query.mine ? [] : await Group.find({ "members.user": me }).distinct("_id");
     // ?summary=1 leaves out the itineraries and notes, for pickers and counts
     const found = await Trip.find(groupIds.length ? { $or: [{ userId: me }, { group: { $in: groupIds } }] } : { userId: me })
-      .select(req.query.summary ? "title destination duration startDate shareId group userId" : "")
+      .select(req.query.summary ? "title destination duration startDate shareId showOnProfile shownBy group userId" : "")
       .populate({ path: "group", select: "name" })
       .populate({ path: "userId", select: "name" })
       .sort({ createdAt: -1 })
       .lean();
     const trips = found.map((t) => {
       const mine = String(t.userId?._id || t.userId) === me;
-      const { userId, ...rest } = t;
+      const { userId, shownBy, ...rest } = t;
       if (!mine) delete rest.notes;
+      // On someone else's trip, "on my profile" is your own switch
+      if (!mine) rest.showOnProfile = (shownBy || []).some((u) => String(u) === me);
       return { ...rest, userId: userId?._id || userId, mine, madeBy: mine ? null : userId?.name || "" };
     });
     res.status(200).json({ trips });
@@ -338,7 +343,10 @@ const getTripById = async (req, res) => {
         .json({ message: "Not authorized to view this trip" });
     }
 
-    res.status(200).json({ trip: await withOwnNotes(tripFor(trip, access), req.user.id) });
+    // How many album photos it has, so the Photos tab shows on a trip that has
+    // left its group but still holds them
+    const albumCount = await TripPhoto.countDocuments({ trip: trip._id });
+    res.status(200).json({ trip: { ...(await withOwnNotes(tripFor(trip, access), req.user.id)), albumCount } });
   } catch (error) {
     if (error.name === "CastError") return res.status(404).json({ message: "Trip not found" });
     console.error("getTripById error:", error);
@@ -370,6 +378,8 @@ const deleteTrip = async (req, res) => {
     await TripChange.deleteMany({ trip: trip._id });
     await TripSuggestion.deleteMany({ trip: trip._id });
     await TripNote.deleteMany({ trip: trip._id });
+    await PackItem.deleteMany({ trip: trip._id });
+    await TripPhoto.deleteMany({ trip: trip._id });
     if (groupId) {
       const group = await Group.findByIdAndUpdate(groupId, { $pull: { linkRequests: { trip: trip._id } } }, { new: true }).select("name members.user").lean();
       if (group) {
@@ -523,6 +533,7 @@ const setSharing = async (req, res) => {
     } else {
       trip.shareId = undefined;
       trip.showOnProfile = false; // the profile opens trips through the link
+      trip.shownBy = []; // members' profiles too
     }
     await trip.save();
     res.status(200).json({ shareId: trip.shareId || null, showOnProfile: trip.showOnProfile });
@@ -535,14 +546,26 @@ const setSharing = async (req, res) => {
 // @desc    Show a trip on your profile, or take it off. Showing it turns its
 //          public link on; taking it off leaves the link alone, since it may
 //          be in a post or a chat.
+//          Someone in the trip's group has their own switch: it puts the trip
+//          on their profile, and works only while the maker's link is on.
 // @route   PUT /api/trips/:id/profile   body { show: boolean }
-// @access  Private (owner)
+// @access  Private (owner, or someone in the trip's group)
 const setOnProfile = async (req, res) => {
   try {
     const trip = await Trip.findById(req.params.id);
     if (!trip) return res.status(404).json({ message: "Trip not found" });
-    if (trip.userId.toString() !== req.user.id) {
-      return res.status(403).json({ message: "Not authorized" });
+    const me = req.user.id;
+    if (trip.userId.toString() !== me) {
+      const access = await tripAccess(trip, me);
+      if (!access) return res.status(403).json({ message: "Not authorized" });
+      const show = req.body?.show === true;
+      if (show && !trip.shareId) {
+        const maker = await User.findById(trip.userId).select("username name").lean();
+        const who = maker?.username || maker?.name || "the trip's maker";
+        return res.status(409).json({ message: `Ask ${who} to turn on the trip's link first.` });
+      }
+      await Trip.updateOne({ _id: trip._id }, show ? { $addToSet: { shownBy: me } } : { $pull: { shownBy: me } });
+      return res.status(200).json({ showOnProfile: show, shareId: trip.shareId || null });
     }
     trip.showOnProfile = req.body?.show === true;
     if (trip.showOnProfile) trip.enableSharing();

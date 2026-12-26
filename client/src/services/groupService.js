@@ -74,3 +74,5 @@ export const deleteCost = (id, cid) => data(API.delete(`/${id}/costs/${cid}`));
 // payment: { from, to, amount, currency, trip? }
 export const markPaid = (id, payment) => data(API.post(`/${id}/payments`, payment));
 export const undoPaid = (id, pid) => data(API.delete(`/${id}/payments/${pid}`));
+// A trip's money, before its first cost (its maker or a leader)
+export const setTripCurrency = (id, tripId, currency) => data(API.put(`/${id}/trips/${tripId}/currency`, { currency }));

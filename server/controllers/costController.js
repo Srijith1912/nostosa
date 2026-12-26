@@ -120,7 +120,7 @@ exports.listCosts = async (req, res) => {
 
     const [allCosts, linked] = await Promise.all([
       Cost.find({ group: group._id }).sort({ date: -1, createdAt: -1 }).lean(),
-      Trip.find({ group: group._id }).select("title destination homeCurrency").lean(),
+      Trip.find({ group: group._id }).select("title destination homeCurrency userId").lean(),
     ]);
     // Trips with costs that have since left the group still show their costs here
     const extraIds = [...new Set(allCosts.map((c) => id(c.trip)))].filter((t) => !linked.some((l) => id(l._id) === t));
@@ -137,6 +137,8 @@ exports.listCosts = async (req, res) => {
         linked: isLinked,
         count: mine.length,
         total: mine.reduce((a, c) => a + c.home, 0),
+        // Its money can be picked before the first cost, by its maker or a leader
+        canSetCurrency: isLinked && !mine.length && (sameId(t.userId, me) || leads(roleOf(group, me))),
       };
     });
     if (one && !tripList.some((t) => id(t.id) === one)) throw new CostError(404, "That trip isn't in this group.");
