@@ -72,7 +72,7 @@ export default function Dialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-6 bg-[#0D1020]/70"
+      className="fade-in fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-6 bg-[#0D1020]/70"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -82,7 +82,7 @@ export default function Dialog({
         aria-label={label}
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={`relative w-full max-h-[92dvh] overflow-y-auto scrollbar-thin text-left text-text rounded-t-[24px] sm:rounded-[24px] border border-line bg-surface shadow-float outline-none ${className}`}
+        className={`dialog-in relative w-full max-h-[92dvh] overflow-y-auto scrollbar-thin text-left text-text rounded-t-[24px] sm:rounded-[24px] border border-line bg-surface shadow-float outline-none ${className}`}
       >
         {children}
         {showClose && (
@@ -101,8 +101,9 @@ export default function Dialog({
   );
 }
 
-// A yes/no question before something that can't be undone
-export function ConfirmDialog({ title, body, confirmLabel, cancelLabel = "Keep it", onConfirm, onClose }) {
+// A yes/no question before something that can't be undone (tone "plain": a
+// question before something that can, e.g. adding a photo to an album)
+export function ConfirmDialog({ title, body, confirmLabel, cancelLabel = "Keep it", tone = "danger", onConfirm, onClose }) {
   const titleId = useId();
   return (
     <Dialog role="alertdialog" labelledBy={titleId} onClose={onClose} showClose={false} className="max-w-sm p-6">
@@ -115,7 +116,7 @@ export function ConfirmDialog({ title, body, confirmLabel, cancelLabel = "Keep i
           {cancelLabel}
         </Button>
         <Button
-          className="!bg-coral !text-coral-ink"
+          className={tone === "danger" ? "!bg-coral !text-coral-ink" : ""}
           onClick={() => {
             onClose();
             onConfirm();

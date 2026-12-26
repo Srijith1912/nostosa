@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import PinchZoom from "../PinchZoom";
 
 // Each photo keeps its own shape, within these (width over height), so a very
 // tall or very wide one doesn't take over the feed
@@ -82,13 +83,14 @@ export default function PostPhotos({ photos, label, onOpen, bleed = false, galle
   if (!many) {
     return (
       <div ref={galleryRef} className="flex h-[240px] sm:h-[300px]">
-        {photo(shown[0], 0)}
+        <PinchZoom className="contents">{photo(shown[0], 0)}</PinchZoom>
       </div>
     );
   }
 
   return (
     <div ref={galleryRef} role="group" aria-label={`${shown.length} photos`} className={`group/strip relative ${bleed ? "-mr-4 sm:mr-0" : ""}`}>
+      <PinchZoom className="contents">
       <div
         ref={track}
         onScroll={measure}
@@ -98,6 +100,7 @@ export default function PostPhotos({ photos, label, onOpen, bleed = false, galle
       >
         {shown.map(photo)}
       </div>
+      </PinchZoom>
       {!ends.start && (
         <button type="button" aria-label="Previous photos" onClick={() => step(-1)} className={`${ARROW} left-1`}>
           <span className={DISC}>

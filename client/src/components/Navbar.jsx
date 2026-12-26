@@ -221,13 +221,13 @@ export default function Navbar({ variant = "app" }) {
 
               {menuOpen && (
                 // Phones: a dimmed page behind a sheet from the bottom
-                <div aria-hidden="true" onClick={closeMenu} className="lg:hidden fixed inset-0 z-40 bg-[#060812]/60" />
+                <div aria-hidden="true" onClick={closeMenu} className="fade-in lg:hidden fixed inset-0 z-40 bg-[#060812]/60" />
               )}
               {menuOpen && (
                 <nav
                   id={menuId}
                   aria-label="Menu"
-                  className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-[24px] border-t border-line bg-surface px-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 text-left shadow-float lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-0 lg:top-full lg:mt-2 lg:w-[18rem] lg:max-h-[calc(100dvh-96px)] lg:rounded-card lg:border lg:px-0 lg:py-2"
+                  className="sheet-in fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-[24px] border-t border-line bg-surface px-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 text-left shadow-float lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-0 lg:top-full lg:mt-2 lg:w-[18rem] lg:max-h-[calc(100dvh-96px)] lg:rounded-card lg:border lg:px-0 lg:py-2"
                 >
                   <span aria-hidden="true" className="lg:hidden mx-auto mb-2 block h-1 w-10 rounded-full bg-line" />
                   {user && (

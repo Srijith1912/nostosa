@@ -13,6 +13,9 @@ export default {
   darkMode: ["class", ".dark"],
   theme: {
     extend: {
+      // Plain `transition` eases a little slower and softer than Tailwind's 150ms
+      transitionDuration: { DEFAULT: "220ms" },
+      transitionTimingFunction: { DEFAULT: "cubic-bezier(0.22, 1, 0.36, 1)" },
       colors: {
         // ---- Night Departure v2 (docs/DESIGN_SYSTEM.md §2–3) ----
         bg: v("bg"),

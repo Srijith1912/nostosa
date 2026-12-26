@@ -172,7 +172,7 @@ export default function Select({
           role="listbox"
           aria-labelledby={buttonId}
           tabIndex={-1}
-          className="absolute z-50 left-0 right-0 mt-1.5 max-h-72 overflow-auto rounded-field bg-surface border border-line shadow-float p-1.5"
+          className="menu-in absolute z-50 left-0 right-0 mt-1.5 max-h-72 overflow-auto rounded-field bg-surface border border-line shadow-float p-1.5"
         >
           {options.map((o, i) => {
             const selected = i === selectedIndex;

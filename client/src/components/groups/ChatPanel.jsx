@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, Check, ImagePlus, Images, Loader2, MapPinned, MoreHorizontal, Navigation, Plus, Reply, SendHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDown, Check, Copy, ImagePlus, Images, Loader2, MapPinned, MoreHorizontal, Navigation, Plus, Reply, SendHorizontal, Trash2, X } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Avatar, Button, ConfirmDialog, Dialog } from "../ui";
 import ShareToChatDialog from "./ShareToChatDialog";
+import MessageMenu from "./MessageMenu";
+import PinchZoom from "../PinchZoom";
 import DeleteVoteCard from "./DeleteVoteCard";
 import { deleteMessage, listMessages, removePhoto, sendMessage } from "../../services/groupService";
 import { addChatPhotoToAlbum } from "../../services/tripExtrasService";
@@ -13,8 +15,10 @@ import { usePullBlock } from "../../utils/pullBlock";
 
 // A group's chat. Everyone in the group sees the whole history. The free
 // server can't push, so new messages are fetched every few seconds while the
-// page is in view. Tap a message (or its ⋯) to reply, delete it for yourself,
-// or delete it for everyone (your own; anyone's for a leader or co-leader).
+// page is in view. Hold a message (or use its ⋯ with a mouse) for its menu:
+// reply, copy, add a photo to a trip's album, remove a photo, delete it for
+// yourself, or for everyone (your own; anyone's for a leader or co-leader).
+// Adding to the album and removing a photo ask first.
 // A vote to delete the group is pinned at the top. It fills the space it's
 // given (the whole phone screen under the chat's header, or the laptop pane).
 // The ＋ in the composer adds photos or shares a trip, a day or a stop.
@@ -43,50 +47,26 @@ function dayLabel(at) {
 const timeOf = (at) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const first = (name = "") => name.split(" ")[0] || "Someone";
 
-function Photo({ url, many, name, onRemove, inAlbum, onAlbum }) {
+function Photo({ url, many, name, inAlbum }) {
   const [failed, setFailed] = useState(false);
-  // In the album: a quiet mark. While the message is picked: "Album" adds it.
-  const album = inAlbum ? (
+  const album = inAlbum && (
     <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex h-6 items-center gap-1 rounded-full bg-[#0F1222]/80 px-2 text-[12px] font-semibold text-[#F4EFE6]">
       <Check size={13} strokeWidth={2.4} aria-hidden="true" />
       In the album
     </span>
-  ) : (
-    onAlbum && (
-      <button
-        type="button"
-        onClick={onAlbum}
-        aria-label="Add this photo to the trip's album"
-        className="absolute bottom-1 left-1 flex h-9 items-center gap-1.5 rounded-full bg-[#1A1F33]/85 px-3 text-[13px] font-semibold text-[#FFFFFF] hover:bg-accent hover:text-accent-on"
-      >
-        <Images size={15} aria-hidden="true" />
-        Album
-      </button>
-    )
-  );
-  const remove = onRemove && (
-    <button
-      type="button"
-      aria-label="Remove this photo"
-      onClick={onRemove}
-      className="absolute right-1 top-1 flex h-9 w-9 items-center justify-center rounded-full bg-[#1A1F33]/85 text-[#FFFFFF] hover:bg-coral hover:text-coral-ink"
-    >
-      <X size={16} aria-hidden="true" />
-    </button>
   );
   if (failed) {
     return (
-      <span className="relative flex h-16 items-center justify-center rounded-xl bg-raised p-2 text-center text-[12px] text-text-muted">
-        Photo can't load{remove}
+      <span data-photo={url} className="relative flex h-16 items-center justify-center rounded-xl bg-raised p-2 text-center text-[12px] text-text-muted">
+        Photo can't load
       </span>
     );
   }
   return (
-    <span className="relative block">
-      <a href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl bg-raised">
-        <img src={url} alt={`Photo from ${name || "someone"}`} loading="lazy" onError={() => setFailed(true)} className={`w-full object-cover ${many ? "aspect-square" : "max-h-72"}`} />
+    <span data-photo={url} className="relative block">
+      <a href={url} target="_blank" rel="noreferrer" draggable={false} className="block overflow-hidden rounded-xl bg-raised [-webkit-touch-callout:none]">
+        <img src={url} alt={`Photo from ${name || "someone"}`} loading="lazy" draggable={false} onError={() => setFailed(true)} className={`w-full object-cover ${many ? "aspect-square" : "max-h-72"}`} />
       </a>
-      {remove}
       {album}
     </span>
   );
@@ -110,24 +90,70 @@ function ShareCard({ share }) {
   );
 }
 
-function Message({ m, head, tail, selected, canModerate, hasTrips, onSelect, onReply, onDelete, onRemovePhoto, onAlbum }) {
-  const forEveryone = !m.deleted && (m.mine || canModerate);
-  const albumLeft = hasTrips && !m.deleted && m.photos?.some((u) => !m.inAlbum?.includes(u)); // photos not in an album yet
+// One message. Its options open as a menu: hold it on a touch screen (a photo
+// for that photo's own options), or use its ⋯, which shows on hover, or a
+// right-click where there's a mouse.
+const HOLD = 450;
+const photoAt = (el) => el.closest?.("[data-photo]")?.dataset.photo || null;
+
+function Message({ m, head, tail, selected, onMenu }) {
+  const press = useRef(null);
+  const [pressing, setPressing] = useState(false);
+  useEffect(() => () => clearTimeout(press.current?.timer), []);
   const hasBubble = m.deleted || m.text || m.replyTo;
   const bubble = m.mine
     ? "bg-accent/[0.16] border-accent/40 light:bg-accent/[0.22]"
     : "bg-raised border-line";
+  const ring = selected ? "ring-2 ring-accent/60" : "";
+  const letGo = () => {
+    clearTimeout(press.current?.timer);
+    setPressing(false);
+  };
+  const hold = {
+    onTouchStart: (e) => {
+      if (e.touches.length !== 1) return letGo();
+      const t = e.touches[0];
+      const p = { x: t.clientX, y: t.clientY, photo: photoAt(e.target), fired: false };
+      p.timer = setTimeout(() => {
+        p.fired = true;
+        setPressing(false);
+        navigator.vibrate?.(8);
+        onMenu({ x: p.x, y: p.y }, p.photo, true);
+      }, HOLD);
+      press.current = p;
+      setPressing(true);
+    },
+    onTouchMove: (e) => {
+      const p = press.current;
+      const t = e.touches[0];
+      if (p && !p.fired && t && Math.hypot(t.clientX - p.x, t.clientY - p.y) > 10) letGo();
+    },
+    onTouchEnd: (e) => {
+      letGo();
+      // A hold opens the menu; it doesn't also open the photo or the link
+      if (press.current?.fired) e.preventDefault();
+    },
+    onTouchCancel: letGo,
+    onContextMenu: (e) => {
+      e.preventDefault();
+      if (press.current?.fired) return;
+      onMenu({ x: e.clientX, y: e.clientY }, photoAt(e.target), false);
+    },
+  };
   return (
     <div className={`group/msg flex gap-2 ${m.mine ? "flex-row-reverse" : ""} ${head ? "mt-3" : "mt-1"}`}>
       {!m.mine && (head ? <Avatar name={m.user?.name} src={m.user?.profilePicture} seed={m.user?.id} size={32} /> : <span className="w-8 shrink-0" aria-hidden="true" />)}
-      <div className={`flex min-w-0 max-w-[82%] flex-col ${m.mine ? "items-end" : "items-start"}`}>
+      <div
+        {...hold}
+        className={`flex min-w-0 max-w-[82%] flex-col transition-transform duration-[400ms] ease-out [@media(pointer:coarse)]:select-none ${m.mine ? "items-end origin-right" : "items-start origin-left"} ${pressing ? "scale-[0.97]" : ""}`}
+      >
         {head && !m.mine && (
           <p className="mb-0.5 px-1 text-[13px] font-semibold text-text-2">
             {m.user ? <Link to={`/profile/${m.user.id}`} className="hover:underline">{m.user.name}</Link> : "Someone"}
           </p>
         )}
         {hasBubble && (
-          <div onClick={onSelect} className={`rounded-2xl border px-3 py-2 text-[15px] leading-snug ${bubble} ${m.mine ? "rounded-tr-md" : "rounded-tl-md"}`}>
+          <div className={`rounded-2xl border px-3 py-2 text-[15px] leading-snug transition-shadow ${bubble} ${ring} ${m.mine ? "rounded-tr-md" : "rounded-tl-md"}`}>
             {m.replyTo && (
               <p className="mb-1.5 border-l-2 border-accent pl-2 text-[13px] text-text-muted line-clamp-2">
                 {m.replyTo.deleted ? (
@@ -147,51 +173,29 @@ function Message({ m, head, tail, selected, canModerate, hasTrips, onSelect, onR
           </div>
         )}
         {m.photos?.length > 0 && (
-          <div className={`mt-1 grid gap-1 ${m.photos.length > 1 ? "grid-cols-2" : "grid-cols-1"} w-[260px] max-w-full`}>
+          <PinchZoom className={`mt-1 grid gap-1 rounded-xl ${m.photos.length > 1 ? "grid-cols-2" : "grid-cols-1"} w-[260px] max-w-full transition-shadow ${hasBubble ? "" : ring}`}>
             {m.photos.map((url) => (
-              <Photo
-                key={url}
-                url={url}
-                many={m.photos.length > 1}
-                name={m.user?.name}
-                onRemove={selected && forEveryone ? () => onRemovePhoto(url) : null}
-                inAlbum={m.inAlbum?.includes(url)}
-                onAlbum={selected && hasTrips && !m.deleted ? () => onAlbum(url) : null}
-              />
+              <Photo key={url} url={url} many={m.photos.length > 1} name={m.user?.name} inAlbum={m.inAlbum?.includes(url)} />
             ))}
-          </div>
+          </PinchZoom>
         )}
         {m.share && <div className="mt-1"><ShareCard share={m.share} /></div>}
         {tail && <span className="mt-0.5 px-1 text-[11px] text-text-muted">{timeOf(m.at)}</span>}
-        {selected && (
-          <div className={`mt-1 flex flex-wrap gap-1 ${m.mine ? "justify-end" : ""}`}>
-            {!m.deleted && <Button variant="secondary" icon={Reply} className="!h-9 !px-3 !text-[13px]" onClick={onReply}>Reply</Button>}
-            <Button variant="secondary" icon={Trash2} className="!h-9 !px-3 !text-[13px]" onClick={() => onDelete("me")}>
-              Delete for me
-            </Button>
-            {forEveryone && (
-              <Button variant="secondary" icon={Trash2} className="!h-9 !px-3 !text-[13px] hover:!text-coral-soft light:hover:!text-coral-deep" onClick={() => onDelete("everyone")}>
-                Delete for everyone
-              </Button>
-            )}
-          </div>
-        )}
-        {selected && m.photos?.length > 0 && (forEveryone || albumLeft) && (
-          <p className="mt-1 px-1 text-[12px] text-text-muted">
-            {[albumLeft && "Tap Album to add a photo to the trip's album.", forEveryone && "Tap ✕ on a photo to remove just that one."].filter(Boolean).join(" ")}
-          </p>
-        )}
       </div>
       <div className="flex shrink-0 items-start">
         <button
           type="button"
-          onClick={onSelect}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            onMenu({ x: r.left + r.width / 2, y: r.bottom - 6 }, null, false, e.detail === 0);
+          }}
+          aria-haspopup="menu"
           aria-expanded={selected}
           aria-label={`Options for ${m.mine ? "your" : `${first(m.user?.name)}'s`} message at ${timeOf(m.at)}`}
-          className="flex h-11 w-9 items-center justify-center rounded-full text-text-muted opacity-60 hover:text-text hover:opacity-100 focus:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100 data-[on=true]:opacity-100"
+          className="flex h-11 w-9 items-center justify-center rounded-full text-text-muted opacity-0 transition hover:bg-raised hover:text-text focus-visible:opacity-100 group-hover/msg:opacity-100 data-[on=true]:opacity-100 [@media(hover:none)]:sr-only"
           data-on={selected}
         >
-          <MoreHorizontal size={16} aria-hidden="true" />
+          <MoreHorizontal size={18} aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -228,10 +232,11 @@ export default function ChatPanel({ group, me, onChange }) {
   const [picking, setPicking] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [selected, setSelected] = useState(null);
+  const [menu, setMenu] = useState(null); // { m, photo, at, touch, when }: a message's options
   const [asking, setAsking] = useState(null); // { m, who: "me" | "everyone" } behind "Delete?"
-  const [albumFor, setAlbumFor] = useState(null); // { m, url }: which trip's album, when the group has several
-  const [albumNote, setAlbumNote] = useState("");
+  const [askPhoto, setAskPhoto] = useState(null); // { m, url } behind "Remove this photo?"
+  const [albumFor, setAlbumFor] = useState(null); // { m, urls, trip? }: trip set = "Add to the album?", else which trip
+  const [note, setNote] = useState(""); // a short "done" line above the composer
   const [canModerate, setCanModerate] = useState(false);
   const [newBelow, setNewBelow] = useState(0);
   const [adding, setAdding] = useState(false); // the ＋ menu
@@ -403,7 +408,6 @@ export default function ChatPanel({ group, me, onChange }) {
         ...s,
         messages: res.hidden ? s.messages.filter((x) => x.id !== m.id) : s.messages.map((x) => (x.id === m.id ? res.message : x)),
       }));
-      setSelected(null);
     } catch (err) {
       setError(errorText(err, "Couldn't delete it."));
     }
@@ -413,7 +417,7 @@ export default function ChatPanel({ group, me, onChange }) {
     try {
       const updated = await removePhoto(group.id, m.id, url);
       setState((s) => ({ ...s, messages: s.messages.map((x) => (x.id === m.id ? updated : x)) }));
-      if (updated.deleted) setSelected(null);
+      setNote("Photo removed.");
     } catch (err) {
       setError(errorText(err, "Couldn't remove the photo."));
     }
@@ -421,28 +425,72 @@ export default function ChatPanel({ group, me, onChange }) {
 
   // A chat photo into one of the group's trip albums (it stays credited to its sender)
   const trips = group.trips || [];
-  const toAlbum = async (m, url, tripId) => {
+  const toAlbum = async (m, urls, tripId) => {
     setAlbumFor(null);
     setError("");
-    setAlbumNote("");
+    setNote("");
+    const done = [];
+    let said = "";
     try {
-      const d = await addChatPhotoToAlbum(tripId, m.id, url);
-      setState((s) => ({
-        ...s,
-        messages: s.messages.map((x) => (x.id === m.id ? { ...x, inAlbum: [...new Set([...(x.inAlbum || []), url])] } : x)),
-      }));
-      const title = trips.find((t) => String(t.id) === String(tripId))?.title || "the trip";
-      setAlbumNote(d.message || `Added to ${title}'s album.`);
+      for (const url of urls) {
+        const d = await addChatPhotoToAlbum(tripId, m.id, url);
+        done.push(url);
+        said = d.message || "";
+      }
     } catch (err) {
       setError(errorText(err, "Couldn't add it to the album."));
     }
+    if (!done.length) return;
+    setState((s) => ({
+      ...s,
+      messages: s.messages.map((x) => (x.id === m.id ? { ...x, inAlbum: [...new Set([...(x.inAlbum || []), ...done])] } : x)),
+    }));
+    const title = trips.find((t) => String(t.id) === String(tripId))?.title || "the trip";
+    setNote(done.length === 1 && said ? said : `Added ${done.length === 1 ? "it" : `${done.length} photos`} to ${title}'s album.`);
   };
-  const askAlbum = (m, url) => (trips.length === 1 ? toAlbum(m, url, trips[0].id) : setAlbumFor({ m, url }));
+  // Always asks first: "Add it?" for one trip, "Which trip's album?" for several
+  const askAlbum = (m, urls) => setAlbumFor({ m, urls, trip: trips.length === 1 ? trips[0] : null });
 
   const reply = (m) => {
     setReplyTo(m);
-    setSelected(null);
     input.current?.focus();
+  };
+
+  // The "done" line goes after a few seconds
+  useEffect(() => {
+    if (!note) return;
+    const id = setTimeout(() => setNote(""), 4000);
+    return () => clearTimeout(id);
+  }, [note]);
+
+  // A hold can also fire the browser's own long-press: one menu, not two
+  const openMenu = (m, at, photo, touch, keyboard = false) => {
+    if (menu && menu.m.id === m.id && Date.now() - menu.when < 800) return;
+    setMenu({ m, at, touch, keyboard, when: Date.now(), photo: photo || (m.photos?.length === 1 ? m.photos[0] : null) });
+  };
+  const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  const menuFor = ({ m, photo }) => {
+    const forEveryone = !m.deleted && (m.mine || canModerate);
+    const notIn = m.deleted || !trips.length ? [] : (m.photos || []).filter((u) => !m.inAlbum?.includes(u));
+    const items = [];
+    if (!m.deleted) items.push({ icon: Reply, label: "Reply", onClick: () => reply(m) });
+    if (!m.deleted && m.text && navigator.clipboard) {
+      items.push({
+        icon: Copy,
+        label: "Copy text",
+        onClick: () => navigator.clipboard.writeText(m.text).then(() => setNote("Copied."), () => setError("Couldn't copy it.")),
+      });
+    }
+    if (photo) {
+      if (notIn.includes(photo)) items.push({ icon: Images, label: "Add to album", onClick: () => askAlbum(m, [photo]) });
+      if (forEveryone) items.push({ icon: X, label: "Remove photo", danger: true, onClick: () => setAskPhoto({ m, url: photo }) });
+    } else if (notIn.length) {
+      items.push({ icon: Images, label: `Add ${notIn.length} photos to album`, onClick: () => askAlbum(m, notIn) });
+    }
+    items.push({ icon: Trash2, label: "Delete for me", gap: items.length > 0, onClick: () => setAsking({ m, who: "me" }) });
+    if (forEveryone) items.push({ icon: Trash2, label: "Delete for everyone", danger: true, onClick: () => setAsking({ m, who: "everyone" }) });
+    const note = !photo && m.photos?.length > 1 && (forEveryone || notIn.length) ? `For just one photo, ${coarse ? "hold" : "right-click"} it.` : "";
+    return { items, note };
   };
 
   const loading = state.for !== group.id && !state.error;
@@ -488,14 +536,8 @@ export default function ChatPanel({ group, me, onChange }) {
                 m={m}
                 head={head}
                 tail={tail}
-                selected={selected === m.id}
-                canModerate={canModerate}
-                onSelect={() => setSelected(selected === m.id ? null : m.id)}
-                onReply={() => reply(m)}
-                onDelete={(who) => setAsking({ m, who })}
-                onRemovePhoto={(url) => dropPhoto(m, url)}
-                hasTrips={trips.length > 0}
-                onAlbum={(url) => askAlbum(m, url)}
+                selected={menu?.m.id === m.id}
+                onMenu={(at, photo, touch, keyboard) => openMenu(m, at, photo, touch, keyboard)}
               />
             </div>
           );
@@ -512,7 +554,7 @@ export default function ChatPanel({ group, me, onChange }) {
 
       <div className="shrink-0 border-t border-line-soft bg-bg px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-3">
         {error && <p role="alert" className="mb-2 px-1 text-[13px] text-coral-soft light:text-coral-deep">{error}</p>}
-        <p role="status" className="mb-2 px-1 text-[13px] font-semibold text-teal-soft light:text-teal-deep empty:hidden">{albumNote}</p>
+        <p role="status" className="mb-2 px-1 text-[13px] font-semibold text-teal-soft light:text-teal-deep empty:hidden">{note}</p>
         {replyTo && (
           <div className="mb-2 flex items-center gap-2 rounded-xl bg-raised px-3 py-1.5">
             <p className="min-w-0 flex-1 truncate border-l-2 border-accent pl-2 text-[13px] text-text-2">
@@ -648,16 +690,40 @@ export default function ChatPanel({ group, me, onChange }) {
           onClose={() => setPicking(false)}
         />
       )}
-      {albumFor && (
+      {menu && (
+        <MessageMenu
+          key={`${menu.m.id}:${menu.when}`}
+          at={menu.at}
+          touch={menu.touch}
+          keyboard={menu.keyboard}
+          label={`Options for ${menu.m.mine ? "your" : `${first(menu.m.user?.name)}'s`} message`}
+          {...menuFor(menu)}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {albumFor?.trip && (
+        <ConfirmDialog
+          tone="plain"
+          title={albumFor.urls.length === 1 ? "Add this photo to the album?" : `Add ${albumFor.urls.length} photos to the album?`}
+          body={`${albumFor.urls.length === 1 ? "It goes" : "They go"} in ${albumFor.trip.title}'s album, on the day ${albumFor.urls.length === 1 ? "it was" : "they were"} sent, credited to ${albumFor.m.mine ? "you" : first(albumFor.m.user?.name)}.`}
+          confirmLabel="Add to album"
+          cancelLabel="Cancel"
+          onConfirm={() => toAlbum(albumFor.m, albumFor.urls, albumFor.trip.id)}
+          onClose={() => setAlbumFor(null)}
+        />
+      )}
+      {albumFor && !albumFor.trip && (
         <Dialog label="Which trip's album?" onClose={() => setAlbumFor(null)} className="max-w-sm p-5">
           <h2 className="font-display text-xl font-semibold text-text">Which trip's album?</h2>
-          <p className="mt-1 text-sm text-text-2">The photo stays credited to {albumFor.m.mine ? "you" : first(albumFor.m.user?.name)}.</p>
+          <p className="mt-1 text-sm text-text-2">
+            {albumFor.urls.length === 1 ? "The photo stays" : `The ${albumFor.urls.length} photos stay`} credited to {albumFor.m.mine ? "you" : first(albumFor.m.user?.name)}.
+          </p>
           <ul className="mt-4 space-y-1">
             {trips.map((t) => (
               <li key={t.id}>
                 <button
                   type="button"
-                  onClick={() => toAlbum(albumFor.m, albumFor.url, t.id)}
+                  onClick={() => toAlbum(albumFor.m, albumFor.urls, t.id)}
                   className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-raised"
                 >
                   <Images size={18} aria-hidden="true" className="shrink-0 text-accent" />
@@ -669,7 +735,23 @@ export default function ChatPanel({ group, me, onChange }) {
               </li>
             ))}
           </ul>
+          <div className="mt-3 flex justify-end">
+            <Button variant="secondary" onClick={() => setAlbumFor(null)}>Cancel</Button>
+          </div>
         </Dialog>
+      )}
+      {askPhoto && (
+        <ConfirmDialog
+          title="Remove this photo?"
+          body={
+            askPhoto.m.photos.length === 1 && !askPhoto.m.text && !askPhoto.m.share
+              ? "It's the only thing in the message, so the message will show as deleted for everyone."
+              : "It's taken out of the message for everyone. The rest of the message stays."
+          }
+          confirmLabel="Remove"
+          onConfirm={() => dropPhoto(askPhoto.m, askPhoto.url)}
+          onClose={() => setAskPhoto(null)}
+        />
       )}
       {asking && (
         <ConfirmDialog

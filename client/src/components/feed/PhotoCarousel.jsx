@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import PinchZoom from "../PinchZoom";
 import { photoShape } from "../../utils/posts";
 
 const ARROW =
@@ -65,6 +66,7 @@ export default function PhotoCarousel({ photos, label, onOpen, frame = 0, start 
 
   return (
     <div role="group" aria-label={many ? `${shown.length} photos` : undefined} style={style} className={`group/photos relative overflow-hidden bg-raised ${className}`}>
+      <PinchZoom className="contents">
       <div
         ref={track}
         onScroll={onScroll}
@@ -88,6 +90,7 @@ export default function PhotoCarousel({ photos, label, onOpen, frame = 0, start 
           ),
         )}
       </div>
+      </PinchZoom>
 
       {many && (
         <>
