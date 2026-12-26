@@ -215,7 +215,7 @@ export default function DatePicker({
           aria-label={dialogLabel}
           ref={popRef}
           style={spot ? { left: spot.left, top: spot.top, width: spot.width } : { left: 0, top: 0, width: POPOVER_WIDTH, visibility: "hidden" }}
-          className="fixed z-[70] rounded-card bg-surface border border-line shadow-float p-3"
+          className="menu-in fixed z-[70] rounded-card bg-surface border border-line shadow-float p-3"
           onBlur={(e) => {
             // Tabbing out of the calendar closes it
             if (e.relatedTarget && !wrapRef.current?.contains(e.relatedTarget)) setOpen(false);

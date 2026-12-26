@@ -202,7 +202,7 @@ export default function Bell({ className = "" }) {
           id={panelId}
           role="region"
           aria-label="Notifications"
-          className="fixed inset-x-4 top-[76px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[24rem] max-h-[calc(100dvh-96px)] overflow-y-auto bg-surface border border-line rounded-card shadow-float text-left"
+          className="menu-in fixed inset-x-4 top-[76px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[24rem] max-h-[calc(100dvh-96px)] overflow-y-auto bg-surface border border-line rounded-card shadow-float text-left"
         >
           <div className="flex items-center justify-between px-4 pt-3 pb-2">
             <h2 className="font-display text-lg font-semibold text-text">Notifications</h2>

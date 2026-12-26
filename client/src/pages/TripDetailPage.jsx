@@ -23,6 +23,7 @@ import { Button, Dialog, Tabs } from "../components/ui";
 import TripGroupBar from "../components/groups/TripGroupBar";
 import GroupPacking from "../components/trips/GroupPacking";
 import TripAlbum from "../components/trips/TripAlbum";
+import MakePackingList from "../components/trips/MakePackingList";
 import { LatestBar, OfflineTrip } from "../components/offline/OfflineViews";
 import useLatest from "../components/offline/useLatest";
 import { usePullBlock } from "../utils/pullBlock";
@@ -576,6 +577,9 @@ export default function TripDetailPage() {
                       </div>
                     ))}
                   {shownView === "timeline" && <ItineraryTimeline days={days} />}
+                  {shownView === "packing" && !itinerary?.packingList?.length && access.canEdit && !editMode && (
+                    <MakePackingList tripId={trip._id} onMade={(t) => setTrip(t)} />
+                  )}
                   {shownView === "packing" &&
                     (trip.group ? (
                       <GroupPacking packingList={itinerary?.packingList || []} tripId={trip._id} />

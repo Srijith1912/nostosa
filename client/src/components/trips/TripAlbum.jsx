@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, ExternalLink, ImagePlus, Loader2, Newspaper, Trash2, X } from "lucide-react";
 import { Avatar, Button, ConfirmDialog, Dialog, Select } from "../ui";
+import PinchZoom from "../PinchZoom";
 import { addAlbumPhotos, getAlbum, moveAlbumPhoto, removeAlbumPhoto } from "../../services/tripExtrasService";
 import { errorText } from "../../services/serverStatus";
 import { cloudinaryConfigured, shrinkImage, uploadToCloudinary } from "../../utils/cloudinary";
@@ -112,7 +113,9 @@ function PhotoViewer({ trip, list, index, onPick, onClose, onChange }) {
       </header>
 
       <div className="relative flex min-h-0 flex-1 items-center justify-center bg-[#0F1222]">
-        <img src={photo.url} alt={`Photo by ${photo.mine ? "you" : photo.user?.name || "someone"}`} className="max-h-[60dvh] w-full object-contain" />
+        <PinchZoom className="contents">
+          <img src={photo.url} alt={`Photo by ${photo.mine ? "you" : photo.user?.name || "someone"}`} className="max-h-[60dvh] w-full object-contain" />
+        </PinchZoom>
         {index > 0 && (
           <button type="button" onClick={() => onPick(list[index - 1].id)} aria-label="Previous photo" className="absolute left-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-[#0F1222]/70 text-[#F4EFE6] hover:bg-[#0F1222]">
             <ChevronLeft size={22} aria-hidden="true" />

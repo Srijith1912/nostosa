@@ -3,13 +3,15 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Crown, Plus, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { Button } from "../ui";
 import { GroupTile } from "./groupParts";
-import { myGroups } from "../../services/groupService";
+import { KINDS, peopleCount } from "./groupData";
+import { findGroups, myGroups } from "../../services/groupService";
 import { errorText, isOffline } from "../../services/serverStatus";
 
 // The Groups tab: your groups as chats. Each row has the last message, when
 // it was sent and how many you haven't read; groups with new messages come
-// first. Above it: Find groups to join, a new group, and one line for invites
-// waiting for you and people waiting for your yes. activeId: the open chat
+// first. Above it: Find groups to join, a new group (in the title row on
+// phones), one line for invites waiting for you and people waiting for your
+// yes, and on phones a row of groups you could join. activeId: the open chat
 // (laptops show the list beside it). It checks again every 20 s while the page
 // is in view, and when a chat is read or a message sent ("nostosa:groups").
 
@@ -26,6 +28,48 @@ const timeOf = (at) => {
   if (now - d < 6 * 864e5) return d.toLocaleDateString(undefined, { weekday: "short" });
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
 };
+// Phones: a few public and approval groups you're not in, sideways. Loaded
+// once a visit (laptops have the Feed's side card instead).
+let suggested = null;
+function GroupsToTry() {
+  const [list, setList] = useState(suggested);
+  useEffect(() => {
+    if (suggested || window.matchMedia("(min-width: 1024px)").matches || isOffline()) return undefined;
+    let live = true;
+    findGroups()
+      .then((all) => {
+        suggested = all.filter((g) => !g.myStatus).slice(0, 8);
+        if (live) setList(suggested);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!list?.length) return null;
+  return (
+    <section aria-labelledby="groups-to-join" className="mt-3 lg:hidden">
+      <div className="flex items-baseline justify-between gap-2 px-4">
+        <h2 id="groups-to-join" className="text-[12px] font-bold uppercase tracking-[0.06em] text-text-muted">Groups to join</h2>
+        <Link to="/groups?tab=find" className="text-[13px] font-semibold text-amber-soft hover:underline light:text-amber-deep">See all</Link>
+      </div>
+      <ul className="mt-2 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {list.map((g) => (
+          <li key={g.id} className="shrink-0 snap-start">
+            <Link to={`/groups/${g.id}`} className="flex w-[148px] flex-col gap-2 rounded-card border border-line bg-surface p-3 transition hover:bg-raised">
+              <GroupTile group={g} size={40} />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-text">{g.name}</span>
+                <span className="block truncate text-[12px] text-text-muted">{KINDS[g.kind]?.label} · {peopleCount(g.memberCount)}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 const whenOf = (g) => new Date(g.last?.at || g.lastActivityAt || 0).getTime();
 const firstName = (p) => (p?.name || "").split(" ")[0] || "Someone";
 
@@ -125,7 +169,7 @@ export default function ChatList({ activeId }) {
           to="/groups/new"
           aria-label="New group"
           title="New group"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-accent-on transition hover:brightness-105"
+          className="hidden h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-accent-on transition hover:brightness-105 lg:grid"
         >
           <Plus size={22} aria-hidden="true" />
         </Link>
@@ -142,12 +186,14 @@ export default function ChatList({ activeId }) {
         </Link>
       )}
 
+      <GroupsToTry />
+
       {state.error && <p role="alert" className="px-4 py-2 text-sm text-coral-soft light:text-coral-deep">{state.error}</p>}
       {state.loading ? (
         <p role="status" className="px-4 py-6 text-sm text-text-muted">Loading your groups…</p>
       ) : list.length ? (
         <>
-          <h2 className="sr-only">Your groups</h2>
+          <h2 className="px-4 pb-1 pt-4 text-[12px] font-bold uppercase tracking-[0.06em] text-text-muted">Your chats</h2>
           <ul>
             {list.map((g) => (
               <Row key={g.id} g={g} active={String(g.id) === String(activeId)} />

@@ -148,7 +148,7 @@ export default function DestinationInput({
         <ul
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 top-full mt-1 z-50 bg-surface border border-line rounded-field shadow-float max-h-64 overflow-y-auto scrollbar-thin text-left"
+          className="menu-in absolute left-0 right-0 top-full mt-1 z-50 bg-surface border border-line rounded-field shadow-float max-h-64 overflow-y-auto scrollbar-thin text-left"
         >
           {suggestions.map((s, i) => (
             <li

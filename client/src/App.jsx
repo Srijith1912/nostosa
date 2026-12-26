@@ -1,7 +1,7 @@
 // client/src/App.jsx
 
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import React, { Suspense, lazy, useLayoutEffect, useRef } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuth } from './contexts/useAuth';
 import LoginPage from './pages/LoginPage';
@@ -58,10 +58,25 @@ const DashboardRedirect = () => {
   return <Navigate to={`/profile/${user.id}`} replace />;
 };
 
+// A new page starts at the top. Back and Forward keep the browser's own place,
+// and a link to a #spot on a page goes there.
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  const how = useNavigationType();
+  const was = useRef(pathname);
+  useLayoutEffect(() => {
+    if (was.current === pathname) return; // only a new page, not ?tab= or a #spot on this one
+    was.current = pathname;
+    if (how !== 'POP' && !hash) window.scrollTo(0, 0);
+  }, [pathname, hash, how]);
+  return null;
+}
+
 function App() {
   return (
     <AuthProvider>
       <Router>
+        <ScrollToTop />
         <Routes>
           {/* Public landing — Explore */}
           <Route path="/" element={<ExplorePage />} />

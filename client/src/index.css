@@ -319,8 +319,50 @@ html.has-bottom-bar { --nav-bottom: calc(4rem + 1px + env(safe-area-inset-bottom
     animation: toast-countdown linear both;
   }
 
+  /* Easing in (docs/DESIGN_SYSTEM.md, motion): things arrive with a soft
+     ease-out rather than snapping in. Only on the way in; closing is instant.
+     No fill after the end, so nothing keeps a transform (a transform would
+     trap position: fixed children). */
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+  .page-in { animation: page-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+  }
+  .fade-in { animation: fade-in 0.26s ease-out backwards; }
+
+  /* Menus and popovers: a small grow from where they open */
+  @keyframes menu-in {
+    from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  }
+  @keyframes menu-in-up {
+    from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  }
+  .menu-in { transform-origin: top center; animation: menu-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .menu-in-up { transform-origin: bottom center; animation: menu-in-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+  /* Popups: a sheet rising from the bottom on phones, a soft grow above sm */
+  @keyframes sheet-in {
+    from { opacity: 0.6; transform: translateY(48px); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  }
+  .dialog-in { animation: sheet-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  @media (min-width: 640px) {
+    .dialog-in { animation-name: pop-in; animation-duration: 0.28s; }
+  }
+  /* The ☰ sheet: from the bottom below lg, a menu under the button above */
+  .sheet-in { animation: sheet-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  @media (min-width: 1024px) {
+    .sheet-in { transform-origin: top right; animation-name: menu-in; animation-duration: 0.24s; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .rise-in, .heart-burst, .toast-countdown { animation: none; }
+    .rise-in, .heart-burst, .toast-countdown,
+    .page-in, .fade-in, .menu-in, .menu-in-up, .dialog-in, .sheet-in { animation: none; }
   }
 
   /* Always-visible thin scrollbar for chat panels and other tall scroll areas */
@@ -344,3 +386,20 @@ html.has-bottom-bar { --nav-bottom: calc(4rem + 1px + env(safe-area-inset-bottom
   }
 }
 
+/* Phones zoom in on a text box whose text is under 16px, and the page stays
+   zoomed. On touch screens every box is at least 16px (the bigger ones keep
+   their size). Pages don't zoom at all (index.html, main.jsx); photos do
+   (components/PinchZoom.jsx). */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.text-lg),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+html {
+  /* No double-tap or pinch zoom on the page itself */
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}

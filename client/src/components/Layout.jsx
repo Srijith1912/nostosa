@@ -18,7 +18,7 @@ export default function Layout({ children, hideNav = false, navVariant = "app", 
       {/* Over a hero the navbar floats, so the offline line sits at the bottom */}
       <OfflineBanner floating={hideNav || phoneFull || navVariant === "public"} />
       <PullToRefresh dusk={!hideNav && navVariant === "public"} />
-      <main className="flex-1 flex flex-col">{children}</main>
+      <main className="page-in flex-1 flex flex-col">{children}</main>
       {!noFooter && <Footer />}
       {!hideNav && !phoneFull && <BottomBar />}
     </div>

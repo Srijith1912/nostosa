@@ -116,6 +116,14 @@ export const updateTrip = async (id, updates) => {
   return response.data;
 };
 
+// A packing list for a saved trip that has none (the AI makes it from the
+// plan); answers { trip }. Editors only.
+export const makePackingList = async (id) => {
+  const response = await axios.post(`${BASE}/${id}/packing-list`, {}, { headers: getAuthHeader() });
+  keepTrip(response.data.trip);
+  return response.data;
+};
+
 // ---- Group trips: what changed, and members' suggested edits ----
 
 export const getTripChanges = async (id) => {

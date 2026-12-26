@@ -158,6 +158,94 @@ Rules:
   }
 };
 
+// The AI sometimes sends back a changed plan without the parts it didn't
+// touch (the packing list most often, which then vanished from the trip).
+// Whatever it left out or emptied comes back from the plan it was given.
+const KEPT = ["packingList", "tips", "summary", "destination", "budget", "travelStyle"];
+function keepWhatWasLeftOut(updated, before) {
+  if (!updated || typeof updated !== "object" || Array.isArray(updated)) return null;
+  if (!before || typeof before !== "object") return updated;
+  const out = { ...updated };
+  for (const key of KEPT) {
+    const now = out[key];
+    const gone = now === undefined || now === null || now === "" || (Array.isArray(now) && now.length === 0);
+    const had = before[key];
+    if (gone && had !== undefined && had !== null && !(Array.isArray(had) && had.length === 0)) out[key] = had;
+  }
+  return out;
+}
+
+// A packing list from the AI: [{ category, items: [text] }], tidied and capped
+function cleanPackingList(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((c) => c && typeof c.category === "string" && Array.isArray(c.items))
+    .slice(0, 6)
+    .map((c) => ({
+      category: c.category.trim().slice(0, 40),
+      items: [...new Set(c.items.filter((i) => typeof i === "string").map((i) => i.trim().slice(0, 80)).filter(Boolean))].slice(0, 12),
+    }))
+    .filter((c) => c.category && c.items.length);
+}
+
+// @desc    Make a packing list for a saved trip that has none (older trips,
+//          or one the AI chat dropped it from). Editors only.
+// @route   POST /api/trips/:id/packing-list
+const makePackingList = async (req, res) => {
+  try {
+    const trip = await Trip.findById(req.params.id);
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    const access = await tripAccess(trip, req.user.id);
+    if (!access) return res.status(403).json({ message: "Not authorized" });
+    if (!access.canEdit) return res.status(403).json({ message: "Only the people who can edit this trip can make its packing list." });
+    const plan = trip.generatedItinerary || {};
+    if (cleanPackingList(plan.packingList).length) {
+      return res.status(409).json({ message: "This trip already has a packing list.", trip: await withOwnNotes(tripFor(trip, access), req.user.id) });
+    }
+    const days = (plan.days || []).slice(0, 21).map((d, i) => `Day ${i + 1}: ${d.theme || ""} (${(d.activities || []).map((a) => a.title).filter(Boolean).slice(0, 6).join(", ")})`);
+    const when = trip.startDate ? new Date(trip.startDate).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : "dates not set";
+    const response = await openai.chat.completions.create({
+      model: CHEAP_MODEL,
+      temperature: 0.4,
+      max_tokens: 900,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: `You write packing lists for trips. Reply ONLY in JSON: { "packingList": [{ "category": "Clothing", "items": ["Light rain jacket", "..."] }] }.
+3-5 categories tailored to the destination, the season and the planned activities, 4-10 short items each. No explanations.`,
+        },
+        {
+          role: "user",
+          content: [
+            `Destination: ${trip.destination}`,
+            `Length: ${trip.duration} days, ${when}`,
+            `Budget: ${trip.budget}; pace: ${trip.travelStyle || "balanced"}`,
+            trip.travellers ? `Travelling as: ${TRAVELLERS[trip.travellers] || trip.travellers}` : "",
+            trip.interests?.length ? `Interests: ${trip.interests.join(", ")}` : "",
+            days.length ? `Plan:\n${days.join("\n")}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        },
+      ],
+    });
+    const packingList = cleanPackingList(JSON.parse(response.choices[0].message.content).packingList);
+    if (!packingList.length) return res.status(502).json({ message: "The AI didn't come back with a list. Try again." });
+    trip.generatedItinerary = { ...plan, packingList };
+    trip.markModified("generatedItinerary");
+    trip.version = (trip.version || 0) + 1;
+    trip.editedBy = req.user.id;
+    const saved = await trip.save();
+    await logTripChange(saved, req.user.id, ["Made a packing list"]);
+    res.json({ trip: await withOwnNotes(tripFor(saved, access), req.user.id) });
+  } catch (error) {
+    if (error.name === "CastError") return res.status(404).json({ message: "Trip not found" });
+    console.error("makePackingList error:", error.message);
+    res.status(500).json({ message: error instanceof SyntaxError ? "The AI's answer was garbled. Try again." : "Couldn't make the packing list." });
+  }
+};
+
 // @desc    Conversational refinement of an existing (or about-to-be-built) itinerary.
 // @route   POST /api/trips/refine
 // @access  Private
@@ -231,7 +319,7 @@ imageQueries: 0-3 short, photo-search-friendly phrases for places mentioned (e.g
 
     res.status(200).json({
       reply: parsed.reply || "",
-      updatedItinerary: parsed.updatedItinerary || null,
+      updatedItinerary: keepWhatWasLeftOut(parsed.updatedItinerary, itinerary),
       suggestedDestination: parsed.suggestedDestination || null,
       quickReplies: Array.isArray(parsed.quickReplies) ? parsed.quickReplies.slice(0, 4) : [],
       imageQueries: Array.isArray(parsed.imageQueries) ? parsed.imageQueries.slice(0, 3) : [],
@@ -684,4 +772,5 @@ module.exports = {
   updateTrip,
   refineItinerary,
   suggestDestination,
+  makePackingList,
 };

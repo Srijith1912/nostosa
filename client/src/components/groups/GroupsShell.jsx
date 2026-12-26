@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import Layout from "../Layout";
+import { Button } from "../ui";
 import ChatList from "./ChatList";
 
 // The Groups area. Laptops (lg up): two panes, the chat list on the left and
@@ -14,7 +15,16 @@ export default function GroupsShell({ list = false, activeId, note, children }) 
       <div className="mx-auto w-full max-w-page lg:h-[calc(100dvh-73px)] lg:px-8 lg:py-5">
         <div className="lg:grid lg:h-full lg:grid-cols-[340px_minmax(0,1fr)] lg:overflow-hidden lg:rounded-card lg:border lg:border-line">
           <aside aria-label="Your groups" className={`${list ? "" : "hidden"} min-h-0 pb-4 lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:pb-0`}>
-            <h1 className="sr-only lg:not-sr-only lg:block lg:px-4 lg:pt-4 font-display text-2xl font-bold">Groups</h1>
+            {/* Phones: a proper top, with New group beside the title */}
+            <div className="flex items-start gap-3 px-4 pb-3 pt-4 lg:pb-0">
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-[28px] font-bold leading-tight lg:text-2xl">Groups</h1>
+                <p className="mt-0.5 text-sm text-text-2 lg:hidden">Plan trips, chat and split costs with your people.</p>
+              </div>
+              <Button as={Link} to="/groups/new" icon={Plus} className="!h-10 !px-4 !text-sm lg:!hidden">
+                New group
+              </Button>
+            </div>
             {note && <p role="status" className="mx-4 mb-2 mt-1 rounded-field bg-raised px-4 py-3 text-sm text-text-2">{note}</p>}
             <ChatList activeId={activeId} />
           </aside>

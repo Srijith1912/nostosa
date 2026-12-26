@@ -8,6 +8,7 @@ const {
   deleteTrip,
   updateTrip,
   refineItinerary,
+  makePackingList,
   suggestDestination,
   setSharing,
   setOnProfile,
@@ -40,6 +41,7 @@ router.post("/:id/suggestions/:sid", protect, tripGroup.decideSuggestion);
 router.delete("/:id/suggestions/:sid", protect, tripGroup.withdrawSuggestion);
 router.get("/:id/places", protect, getTripPlaces);
 // Shared packing and the album (group trips, step 5)
+router.post("/:id/packing-list", protect, makePackingList);
 router.get("/:id/packing", protect, extras.listPacking);
 router.post("/:id/packing", protect, extras.addPackItem);
 router.post("/:id/packing/:pid/claim", protect, extras.claimPackItem);
