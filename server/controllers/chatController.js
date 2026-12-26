@@ -3,6 +3,7 @@ const Group = require("../models/Group");
 const GroupMessage = require("../models/GroupMessage");
 const Notification = require("../models/Notification");
 const Trip = require("../models/Trip");
+const TripPhoto = require("../models/TripPhoto");
 const { memberOf, roleOf, leads, sameId } = require("../utils/groups");
 
 // A group's chat (roadmap 5, step 3). The free server can't push, so the page
@@ -22,9 +23,11 @@ const snippet = (m) => {
   return "";
 };
 
-function shape(m, me) {
+function shape(m, me, album) {
   const r = m.replyTo && m.replyTo._id ? m.replyTo : null;
   return {
+    // Its photos that are in one of the group's trip albums
+    inAlbum: m.deleted ? [] : album?.get(String(m._id)) || [],
     id: m._id,
     at: m.createdAt,
     user: person(m.user),
@@ -46,6 +49,16 @@ const POPULATE = [
   { path: "user", select: PERSON },
   { path: "replyTo", select: "user text photos share deleted", populate: { path: "user", select: PERSON } },
 ];
+
+// Which of these messages' photos are in an album: message id → [url]
+async function albumOf(messages) {
+  const ids = messages.filter((m) => m.photos?.length && !m.deleted).map((m) => m._id);
+  const map = new Map();
+  if (!ids.length) return map;
+  const found = await TripPhoto.find({ message: { $in: ids } }).select("message url").lean();
+  found.forEach((p) => map.set(String(p.message), [...(map.get(String(p.message)) || []), p.url]));
+  return map;
+}
 
 // The group, if the person is in it (else answers 404/403 and returns null)
 async function groupFor(req, res) {
@@ -91,7 +104,8 @@ exports.listMessages = async (req, res) => {
       messages = found.slice(0, PAGE).reverse();
     }
     await seen(group._id, me);
-    res.status(200).json({ success: true, messages: messages.map((m) => shape(m, me)), more, canModerate: leads(roleOf(group, me)) });
+    const album = await albumOf(messages);
+    res.status(200).json({ success: true, messages: messages.map((m) => shape(m, me, album)), more, canModerate: leads(roleOf(group, me)) });
   } catch (err) {
     console.error("List messages error:", err);
     res.status(500).json({ success: false, message: "Couldn't load the chat." });

@@ -21,6 +21,7 @@ async function tripAccess(trip, userId) {
   const leads = role === "leader" || role === "coleader";
   const canEdit = isOwner || leads;
   return {
+    userId: me,
     isOwner,
     role: isOwner ? "owner" : leads ? "leader" : "member",
     groupRole: role,
@@ -34,7 +35,12 @@ async function tripAccess(trip, userId) {
 // The trip as someone in its group sees it: the owner's notes stay private
 function tripFor(trip, access) {
   const plain = typeof trip.toObject === "function" ? trip.toObject() : { ...trip };
-  if (!access.isOwner) delete plain.notes;
+  if (!access.isOwner) {
+    delete plain.notes;
+    // "On my profile" is each member's own switch
+    plain.showOnProfile = (plain.shownBy || []).some((u) => String(u) === String(access.userId));
+  }
+  delete plain.shownBy;
   return { ...plain, access };
 }
 

@@ -70,6 +70,14 @@ const tripSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // People in the trip's group who show it on their own profile. Each
+    // switch works only while the maker's public link is on, and counts only
+    // while that person is still in the trip's group (checked when a profile
+    // is read). Turning the link off empties it.
+    shownBy: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      default: [],
+    },
     // The group this trip is linked to (at most one). The trip still belongs
     // to its maker (userId); the group's people can open it, and edit it as
     // the group's editMode says. Unlinking just clears this.
