@@ -78,13 +78,25 @@ export default function FeedPage() {
     getTripSummaries()
       .then((trips) => {
         const trip = (trips || []).find((t) => t._id === startId);
-        if (active && trip) setStart({ trip, place: trip.destination });
+        if (active) setStart(trip ? { trip, place: trip.destination } : {});
       })
-      .catch(() => {});
+      .catch(() => active && setStart({}));
     return () => {
       active = false;
     };
   }, [startId]);
+
+  // "Post to Feed" on a trip's album: the post starts with that photo and the
+  // place (and the trip, through ?trip=, when it's your own)
+  const [albumStart, setAlbumStart] = useState(() =>
+    location.state?.albumPhoto
+      ? { photos: [{ id: "album-photo", url: location.state.albumPhoto, progress: 100, error: "" }], place: location.state.place || "" }
+      : null,
+  );
+  // With ?trip=, wait for the trip (a trip that isn't yours or is gone is left out)
+  const composerStart = startId
+    ? start && (start.trip || albumStart) ? { ...albumStart, ...start } : undefined
+    : albumStart || undefined;
 
   const [tab, setTab] = useState("latest");
   // Posts per source. null = not loaded yet, "error" = couldn't load.
@@ -215,12 +227,15 @@ export default function FeedPage() {
           </div>
 
           <Composer
-            key={start && startId ? start.trip._id : "new"}
-            start={start && startId ? start : undefined}
+            key={composerStart ? startId || "album" : "new"}
+            start={composerStart}
             user={user}
             placeholder={fillName(copy.prompt, user?.name?.split(" ")[0])}
             onCreate={handleCreate}
-            onClose={() => startId && setParams({}, { replace: true })}
+            onClose={() => {
+              setAlbumStart(null);
+              if (startId || albumStart) setParams({}, { replace: true, state: null });
+            }}
           />
 
           <div className="lg:hidden -mx-5 px-4 sm:mx-0 sm:px-0">

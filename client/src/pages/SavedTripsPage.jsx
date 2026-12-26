@@ -12,6 +12,7 @@ import {
   SORTS, TABS, comingUp, inTab, matches, packingOf, phaseOf, plural, sortTrips, statsOf, UNDO_MS,
 } from "../components/trips/tripData";
 import { Button, ConfirmDialog, Input, Segmented, Select, Tabs } from "../components/ui";
+import { errorText } from "../services/serverStatus";
 import {
   deleteTripById, getTrips, removeTripOnLeave, saveTrip, setTripOnProfile, setTripSharing, updateTrip,
 } from "../services/tripService";
@@ -230,8 +231,9 @@ export default function SavedTripsPage() {
         patch(trip._id, await setTripOnProfile(trip._id, show));
         const later = show && ["now", "ahead"].includes(phaseOf(trip));
         setToast({ text: !show ? "Taken off your profile" : later ? "On your profile once it's over" : "On your profile now" });
-      } catch {
-        setToast({ text: "Couldn't change that. Try again.", error: true });
+      } catch (err) {
+        // A group trip someone else made needs its link on first (the server says whose)
+        setToast({ text: errorText(err, "Couldn't change that. Try again."), error: true });
       }
     }
   };

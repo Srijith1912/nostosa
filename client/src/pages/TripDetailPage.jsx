@@ -21,6 +21,8 @@ import usePlaceInfo from "../components/itinerary/usePlaceInfo";
 import useDayRoutes from "../components/itinerary/useDayRoutes";
 import { Button, Dialog, Tabs } from "../components/ui";
 import TripGroupBar from "../components/groups/TripGroupBar";
+import GroupPacking from "../components/trips/GroupPacking";
+import TripAlbum from "../components/trips/TripAlbum";
 import { LatestBar, OfflineTrip } from "../components/offline/OfflineViews";
 import useLatest from "../components/offline/useLatest";
 import { usePullBlock } from "../utils/pullBlock";
@@ -34,6 +36,7 @@ const TABS = [
   { id: "itinerary", label: "Itinerary", panelId: "trip-panel" },
   { id: "timeline", label: "Timeline", panelId: "trip-panel" },
   { id: "packing", label: "Packing list", panelId: "trip-panel" },
+  { id: "photos", label: "Photos", panelId: "trip-panel" }, // group trips (the album)
   { id: "notes", label: "Notes", panelId: "trip-panel" },
 ];
 
@@ -369,7 +372,8 @@ export default function TripDetailPage() {
   const inGroup = Boolean(access.group);
   const canChange = access.canEdit || access.canSuggest;
   // Everyone has Notes: the maker's are on the trip, anyone else's are their own
-  const tabs = TABS;
+  // The album is for group trips (and one that left its group with photos in it)
+  const tabs = TABS.filter((t) => t.id !== "photos" || trip.group || trip.albumCount > 0);
   const shownView = tabs.some((t) => t.id === view) ? view : "itinerary";
 
   const actionsCard = (
@@ -572,9 +576,13 @@ export default function TripDetailPage() {
                       </div>
                     ))}
                   {shownView === "timeline" && <ItineraryTimeline days={days} />}
-                  {shownView === "packing" && (
-                    <PackingList packingList={itinerary?.packingList || []} storageKey={trip._id} />
-                  )}
+                  {shownView === "packing" &&
+                    (trip.group ? (
+                      <GroupPacking packingList={itinerary?.packingList || []} tripId={trip._id} />
+                    ) : (
+                      <PackingList packingList={itinerary?.packingList || []} storageKey={trip._id} />
+                    ))}
+                  {shownView === "photos" && <TripAlbum trip={trip} />}
                   {shownView === "notes" && (
                     <TripNotes value={notes} onChange={setNotesDraft} status={notesStatus} />
                   )}
