@@ -140,9 +140,6 @@ export default function TripsPanel({ group, onChange }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Button icon={Link2} onClick={() => setAdding(true)} className="flex-1 sm:flex-none">Add a trip you made</Button>
-        <p className="text-[13px] text-text-muted basis-full sm:basis-auto">
-          {group.editMode === "leaders" ? "Leaders edit the trips." : "Anyone can suggest changes; a leader accepts them."}
-        </p>
       </div>
 
       <p role="status" className="text-sm font-semibold text-teal-soft light:text-teal-deep empty:hidden">{note}</p>

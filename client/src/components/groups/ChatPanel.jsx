@@ -64,9 +64,9 @@ function Photo({ url, many, name, inAlbum }) {
   }
   return (
     <span data-photo={url} className="relative block">
-      <a href={url} target="_blank" rel="noreferrer" draggable={false} className="block overflow-hidden rounded-xl bg-raised [-webkit-touch-callout:none]">
+      <span className="block overflow-hidden rounded-xl bg-raised">
         <img src={url} alt={`Photo from ${name || "someone"}`} loading="lazy" draggable={false} onError={() => setFailed(true)} className={`w-full object-cover ${many ? "aspect-square" : "max-h-72"}`} />
-      </a>
+      </span>
       {album}
     </span>
   );
@@ -76,15 +76,16 @@ function ShareCard({ share }) {
   return (
     <Link
       to={`/trips/${share.trip}`}
-      className="flex w-[260px] max-w-full items-center gap-3 rounded-2xl border border-line bg-surface p-2 pr-3 hover:bg-raised"
+      draggable={false}
+      className="flex w-[260px] max-w-full items-center gap-3 rounded-2xl bg-raised p-2 pr-3 transition hover:bg-line-soft [-webkit-touch-callout:none]"
     >
       <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-raised">
         <SmartImage query={share.imageQuery} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
       </span>
       <span className="min-w-0 flex-1 py-0.5">
         <span className="block text-[11px] font-bold tracking-[0.04em] text-amber-soft light:text-amber-deep">{SHARE_LABEL[share.kind].toUpperCase()}</span>
-        <span className="block text-sm font-semibold leading-snug text-text line-clamp-2 break-words">{share.title}</span>
-        <span className="mt-0.5 block text-[12px] leading-snug text-text-muted line-clamp-2 break-words">{share.subtitle}</span>
+        <span className="text-sm font-semibold leading-snug text-text line-clamp-2 break-words">{share.title}</span>
+        <span className="mt-0.5 text-[12px] leading-snug text-text-muted line-clamp-2 break-words">{share.subtitle}</span>
       </span>
     </Link>
   );
@@ -101,10 +102,10 @@ function Message({ m, head, tail, selected, onMenu }) {
   const [pressing, setPressing] = useState(false);
   useEffect(() => () => clearTimeout(press.current?.timer), []);
   const hasBubble = m.deleted || m.text || m.replyTo;
-  const bubble = m.mine
-    ? "bg-accent/[0.16] border-accent/40 light:bg-accent/[0.22]"
-    : "bg-raised border-line";
-  const ring = selected ? "ring-2 ring-accent/60" : "";
+  // Filled bubbles: yours in the accent, everyone else's on the raised surface
+  const filled = m.mine && !m.deleted;
+  const bubble = m.deleted ? "bg-raised/60" : filled ? "bg-accent text-accent-on" : "bg-raised";
+  const ring = selected ? "ring-2 ring-text/50 ring-offset-2 ring-offset-bg" : "";
   const letGo = () => {
     clearTimeout(press.current?.timer);
     setPressing(false);
@@ -145,7 +146,7 @@ function Message({ m, head, tail, selected, onMenu }) {
       {!m.mine && (head ? <Avatar name={m.user?.name} src={m.user?.profilePicture} seed={m.user?.id} size={32} /> : <span className="w-8 shrink-0" aria-hidden="true" />)}
       <div
         {...hold}
-        className={`flex min-w-0 max-w-[82%] flex-col transition-transform duration-[400ms] ease-out [@media(pointer:coarse)]:select-none ${m.mine ? "items-end origin-right" : "items-start origin-left"} ${pressing ? "scale-[0.97]" : ""}`}
+        className={`flex min-w-0 max-w-[82%] flex-col transition-transform duration-[400ms] ease-out [-webkit-touch-callout:none] [@media(pointer:coarse)]:select-none ${m.mine ? "items-end origin-right" : "items-start origin-left"} ${pressing ? "scale-[0.97]" : ""}`}
       >
         {head && !m.mine && (
           <p className="mb-0.5 px-1 text-[13px] font-semibold text-text-2">
@@ -153,14 +154,14 @@ function Message({ m, head, tail, selected, onMenu }) {
           </p>
         )}
         {hasBubble && (
-          <div className={`rounded-2xl border px-3 py-2 text-[15px] leading-snug transition-shadow ${bubble} ${ring} ${m.mine ? "rounded-tr-md" : "rounded-tl-md"}`}>
+          <div className={`rounded-[18px] px-3 py-2 text-[15px] leading-snug transition-shadow ${bubble} ${ring} ${m.mine ? "rounded-tr-md" : "rounded-tl-md"}`}>
             {m.replyTo && (
-              <p className="mb-1.5 border-l-2 border-accent pl-2 text-[13px] text-text-muted line-clamp-2">
+              <p className={`mb-1.5 border-l-2 pl-2 text-[13px] line-clamp-2 ${filled ? "border-accent-on/40 text-accent-on/75" : "border-accent text-text-muted"}`}>
                 {m.replyTo.deleted ? (
                   "A deleted message"
                 ) : (
                   <>
-                    <span className="font-semibold text-text-2">{first(m.replyTo.user?.name)}</span> {m.replyTo.text}
+                    <span className={`font-semibold ${filled ? "text-accent-on" : "text-text-2"}`}>{first(m.replyTo.user?.name)}</span> {m.replyTo.text}
                   </>
                 )}
               </p>
@@ -168,7 +169,7 @@ function Message({ m, head, tail, selected, onMenu }) {
             {m.deleted ? (
               <p className="italic text-text-muted">{m.deletedBy === "leader" ? "Message deleted by a leader" : "Message deleted"}</p>
             ) : (
-              m.text && <p className="whitespace-pre-wrap break-words text-text">{m.text}</p>
+              m.text && <p className={`whitespace-pre-wrap break-words ${filled ? "text-accent-on" : "text-text"}`}>{m.text}</p>
             )}
           </div>
         )}

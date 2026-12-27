@@ -3,6 +3,7 @@ import { ArrowLeft, Plus } from "lucide-react";
 import Layout from "../Layout";
 import { Button } from "../ui";
 import ChatList from "./ChatList";
+import { useScreenFit } from "../../utils/useScreenFit";
 
 // The Groups area. Laptops (lg up): two panes, the chat list on the left and
 // `children` on the right (a chat, group info, Find groups…). Phones: one at a
@@ -10,6 +11,7 @@ import ChatList from "./ChatList";
 // bottom bar; otherwise `children` take the whole phone screen.
 // activeId: the group open on the right · note: a line above the list
 export default function GroupsShell({ list = false, activeId, note, children }) {
+  useScreenFit(!list);
   return (
     <Layout phoneFull={!list} noFooter>
       <div className="mx-auto w-full max-w-page lg:h-[calc(100dvh-73px)] lg:px-8 lg:py-5">
@@ -28,7 +30,7 @@ export default function GroupsShell({ list = false, activeId, note, children }) 
             {note && <p role="status" className="mx-4 mb-2 mt-1 rounded-field bg-raised px-4 py-3 text-sm text-text-2">{note}</p>}
             <ChatList activeId={activeId} />
           </aside>
-          <section className={`${list ? "hidden lg:flex" : "flex"} h-[100dvh] min-h-0 flex-col lg:h-auto`}>{children}</section>
+          <section className={`${list ? "hidden lg:flex" : "screen-fit flex bg-bg"} min-h-0 flex-col lg:h-auto`}>{children}</section>
         </div>
       </div>
     </Layout>

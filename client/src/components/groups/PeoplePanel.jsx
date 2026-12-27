@@ -32,8 +32,6 @@ export default function PeoplePanel({ group, me, onChange }) {
 
   const role = group.myRole;
   const canLead = leads(role);
-  const others = group.members.filter((m) => String(m.id) !== String(me));
-  const heir = role === "leader" ? nextLeader(others) : null;
 
   const run = async (key, call, fallback) => {
     setBusy(key);
@@ -165,14 +163,6 @@ export default function PeoplePanel({ group, me, onChange }) {
             </Button>
           )}
         </div>
-        <p className="mt-3 text-[13px] text-text-muted leading-snug">
-          {role === "leader"
-            ? heir
-              ? `If you leave, ${heir.name} leads (${heir.role === "coleader" ? "the co-leader who joined first" : "the first to join after you"}); co-leaders stay co-leaders. `
-              : "You're the only one here: leaving deletes the group. "
-            : ""}
-          Once more than half of its people vote yes (the leader included), the leader can delete it.
-        </p>
       </section>
 
       {inviting && <InviteDialog group={group} canLead={canLead} onClose={() => setInviting(false)} onChange={onChange} />}

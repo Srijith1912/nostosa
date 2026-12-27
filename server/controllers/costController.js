@@ -91,7 +91,43 @@ function balances(costs, payments) {
   });
 }
 
-const shapeCost = (c, group, me) => ({
+// Costs and payments that are settled: in each currency, the events up to the
+// last moment everyone was square again (in the order they were added). The
+// Costs tab folds them into History. Changing an older cost can open it again.
+function settledIds(costs, payments) {
+  const by = new Map();
+  for (const c of costs) {
+    if (!by.has(c.homeCurrency)) by.set(c.homeCurrency, []);
+    by.get(c.homeCurrency).push({ key: id(c._id), at: new Date(c.createdAt).getTime() || 0, cost: c });
+  }
+  for (const p of payments) {
+    if (!by.has(p.currency)) by.set(p.currency, []);
+    by.get(p.currency).push({ key: id(p._id), at: new Date(p.createdAt).getTime() || 0, pay: p });
+  }
+  const done = new Set();
+  for (const events of by.values()) {
+    events.sort((a, b) => a.at - b.at || (a.cost && !b.cost ? -1 : b.cost && !a.cost ? 1 : 0));
+    const net = {};
+    const add = (u, v) => {
+      net[id(u)] = (net[id(u)] || 0) + v;
+    };
+    let upTo = -1;
+    events.forEach((e, i) => {
+      if (e.cost) {
+        add(e.cost.paidBy, e.cost.home);
+        for (const p of e.cost.people) add(p.user, -p.owe);
+      } else {
+        add(e.pay.from, e.pay.amount);
+        add(e.pay.to, -e.pay.amount);
+      }
+      if (Object.values(net).every((v) => v === 0)) upTo = i;
+    });
+    events.slice(0, upTo + 1).forEach((e) => done.add(e.key));
+  }
+  return done;
+}
+
+const shapeCost = (c, group, me, settled = new Set()) => ({
   id: c._id,
   trip: c.trip,
   title: c.title,
@@ -106,6 +142,7 @@ const shapeCost = (c, group, me) => ({
   mode: c.mode,
   people: c.people.map((p) => ({ user: p.user, share: p.share, exact: p.exact, owe: p.owe })),
   addedBy: c.addedBy,
+  settled: settled.has(id(c._id)),
   canChange: canChange(group, me, c),
 });
 
@@ -156,10 +193,11 @@ exports.listCosts = async (req, res) => {
       people[id(u._id)] = { id: u._id, name: u.name, username: u.username || "", profilePicture: u.profilePicture || "", left: !memberOf(group, u._id) };
     }
 
+    const settled = settledIds(costs, payments);
     res.status(200).json({
       success: true,
       trips: tripList,
-      costs: costs.map((c) => shapeCost(c, group, me)),
+      costs: costs.map((c) => shapeCost(c, group, me, settled)),
       payments: payments.map((p) => ({
         id: p._id,
         trip: p.trip,
@@ -168,6 +206,7 @@ exports.listCosts = async (req, res) => {
         amount: p.amount,
         currency: p.currency,
         at: p.createdAt,
+        settled: settled.has(id(p._id)),
         canUndo: [p.markedBy, p.from, p.to].some((u) => sameId(u, me)) || leads(roleOf(group, me)),
       })),
       balances: balances(costs, payments),

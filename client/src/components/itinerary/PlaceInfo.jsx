@@ -154,6 +154,7 @@ export function PlaceSheet({ stop, onClose, onShowOnMap, onAskAi, photos = true 
           {info.name}
         </h2>
         {activity.title && activity.title !== info.name && <p className="mt-0.5 text-sm text-text-2">{activity.title}</p>}
+        {activity.description && <p className="mt-2 text-sm leading-relaxed text-text">{activity.description}</p>}
 
         <Trust info={info} />
 

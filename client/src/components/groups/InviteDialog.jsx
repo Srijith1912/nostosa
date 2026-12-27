@@ -79,10 +79,6 @@ export default function InviteDialog({ group, canLead, onClose, onChange }) {
     }
   };
 
-  const linkNote =
-    group.kind === "public"
-      ? "Anyone who opens the link can join straight away."
-      : "People who open the link wait for the leader or a co-leader to let them in.";
 
   return (
     <Dialog labelledBy={titleId} onClose={onClose} className="max-w-md">
@@ -132,7 +128,6 @@ export default function InviteDialog({ group, canLead, onClose, onChange }) {
         {query.length >= 2 && found.for === query && !results.length && (
           <p className="mt-2 text-sm text-text-2">Nobody by that name yet.</p>
         )}
-        <p className="mt-2 text-[13px] text-text-muted">They get an invite in their bell and join only if they accept.</p>
 
         <div className="my-5 h-px bg-line" />
 
@@ -149,10 +144,6 @@ export default function InviteDialog({ group, canLead, onClose, onChange }) {
             <Button variant="secondary" icon={RefreshCw} className="!h-10" disabled={busy === "link"} onClick={renew}>Make a new link</Button>
           )}
         </div>
-        <p className="mt-2 text-[13px] text-text-muted leading-snug">
-          {linkNote}
-          {canLead ? " A new link stops the old one working." : ""}
-        </p>
         {msg.text && (
           <p role={msg.type === "error" ? "alert" : "status"} className={`mt-3 text-sm ${msg.type === "error" ? "text-coral-soft light:text-coral-deep" : "text-teal-soft light:text-teal-deep"}`}>
             {msg.text}
