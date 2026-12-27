@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { blockClasses } from "./ui";
+import { Check } from "lucide-react";
+import { Button, blockClasses } from "./ui";
+import ReportDialog from "./safety/ReportDialog";
+import BlockDialog from "./safety/BlockDialog";
 import OwnerMenu from "./feed/OwnerMenu";
 import PostDialog from "./feed/PostDialog";
 import PostPhotos from "./feed/PostPhotos";
@@ -64,8 +67,20 @@ export default function PostCard({ post, user, onLike, saved, onToggleSave, onEd
   const gallery = useRef(null);
 
   const mine = Boolean(user) && post.userId?._id?.toString() === user.id;
+  const author = post.userId?._id?.toString();
+  const [safety, setSafety] = useState(null); // "report" | "block": the popup open
+  const [gone, setGone] = useState(""); // "reported" (the thanks card) | "blocked" (nothing)
+  // Blocking them anywhere on the page takes their posts away at once
+  useEffect(() => {
+    const onBlocked = (e) => e.detail === author && setGone("blocked");
+    window.addEventListener("nostosa:blocked", onBlocked);
+    return () => window.removeEventListener("nostosa:blocked", onBlocked);
+  }, [author]);
   const photos = postPhotos(post);
   const ownerActions = mine ? { onEdit, onArchive, onDelete } : {};
+  const at = post.userId?.username ? `@${post.userId.username}` : handleOf(post.userId);
+  const otherActions = !mine && user && author ? { onReport: () => setSafety("report"), onBlock: () => setSafety("block"), blockLabel: `Block ${at}` } : {};
+  const person = { id: author, name: post.userId?.name, username: post.userId?.username };
   const count = comments.list.length;
   const tint = photos.length === 0 && post.color ? blockClasses(post.color) : "";
   // The popup takes the photo's shape, read from the one already on the card
@@ -82,6 +97,38 @@ export default function PostCard({ post, user, onLike, saved, onToggleSave, onEd
     </Clamped>
   );
 
+  const popups = (
+    <>
+      {safety === "report" && (
+        <ReportDialog target={{ kind: "post", id: post._id }} who={at} onSent={() => setGone("reported")} onClose={() => setSafety(null)} />
+      )}
+      {safety === "block" && <BlockDialog person={person} onClose={() => setSafety(null)} />}
+    </>
+  );
+  if (gone === "blocked") return popups;
+  if (gone === "reported") {
+    return (
+      <>
+        <section aria-label="Hidden post" className="mx-4 my-3 rounded-card border border-line bg-surface p-4 sm:mx-0">
+          <p className="flex items-center gap-2.5 font-semibold">
+            <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-teal/15 text-teal-soft light:text-teal-deep">
+              <Check size={18} strokeWidth={2.4} />
+            </span>
+            Thanks for telling us
+          </p>
+          <p className="mt-2 text-sm text-text-2">This post is hidden for you now, and we'll look at it.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="secondary" className="!h-10 !border-coral/60 !text-coral-soft light:!text-coral-deep" onClick={() => setSafety("block")}>
+              Block {at}
+            </Button>
+            <Button variant="ghost" className="!h-10" onClick={() => setGone("")}>Show the post</Button>
+          </div>
+        </section>
+        {popups}
+      </>
+    );
+  }
+
   return (
     <>
       <article
@@ -93,8 +140,13 @@ export default function PostCard({ post, user, onLike, saved, onToggleSave, onEd
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <PostHead post={post} />
-            <OwnerMenu post={post} {...ownerActions} className="-mr-2.5 -mt-2.5" />
+            <OwnerMenu post={post} {...ownerActions} {...otherActions} className="-mr-2.5 -mt-2.5" />
           </div>
+          {mine && post.hiddenAt && (
+            <p className="mt-1.5 inline-flex rounded-full bg-coral/15 px-2.5 py-1 text-[12px] font-semibold text-coral-soft light:text-coral-deep">
+              Hidden while we check it
+            </p>
+          )}
           {words && (tint ? <div className={`mt-2 rounded-2xl px-3.5 py-3 ${tint}`}>{words}</div> : <div className="mt-1.5">{words}</div>)}
           {photos.length > 0 && (
             <div className="mt-2.5">
@@ -155,6 +207,7 @@ export default function PostCard({ post, user, onLike, saved, onToggleSave, onEd
       {sheet && (
         <CommentsSheet post={post} user={user} mine={mine} comments={comments} focus={sheet.focus} onClose={() => setSheet(null)} />
       )}
+      {popups}
     </>
   );
 }

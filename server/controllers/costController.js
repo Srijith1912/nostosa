@@ -127,7 +127,42 @@ function settledIds(costs, payments) {
   return done;
 }
 
-const shapeCost = (c, group, me, settled = new Set()) => ({
+// Who has paid back their part of each cost. A payment from A to B pays off
+// A's parts owed to B, oldest cost first; a settled cost counts as paid in
+// full (everyone was square after it). Map: cost id -> [{ user, owe, paid, at }]
+function partsPaid(costs, payments, settled) {
+  const byCost = new Map();
+  const debts = [];
+  const when = (x) => new Date(x.createdAt).getTime() || 0;
+  for (const c of [...costs].sort((a, b) => when(a) - when(b))) {
+    const parts = [];
+    for (const p of c.people) {
+      if (id(p.user) === id(c.paidBy) || !p.owe) continue;
+      const d = { user: id(p.user), to: id(c.paidBy), currency: c.homeCurrency, owe: p.owe, paid: 0, at: null };
+      parts.push(d);
+      debts.push(d);
+    }
+    byCost.set(id(c._id), parts);
+  }
+  for (const pay of [...payments].sort((a, b) => when(a) - when(b))) {
+    let left = pay.amount;
+    for (const d of debts) {
+      if (left <= 0) break;
+      if (d.user !== id(pay.from) || d.to !== id(pay.to) || d.currency !== pay.currency || d.paid >= d.owe) continue;
+      const take = Math.min(left, d.owe - d.paid);
+      d.paid += take;
+      left -= take;
+      d.at = pay.createdAt;
+    }
+  }
+  for (const c of costs) {
+    if (!settled.has(id(c._id))) continue;
+    for (const d of byCost.get(id(c._id)) || []) if (d.paid < d.owe) d.paid = d.owe;
+  }
+  return byCost;
+}
+
+const shapeCost = (c, group, me, settled = new Set(), parts = new Map()) => ({
   id: c._id,
   trip: c.trip,
   title: c.title,
@@ -143,6 +178,8 @@ const shapeCost = (c, group, me, settled = new Set()) => ({
   people: c.people.map((p) => ({ user: p.user, share: p.share, exact: p.exact, owe: p.owe })),
   addedBy: c.addedBy,
   settled: settled.has(id(c._id)),
+  // What each person owes the payer, and how much of it they've paid back
+  parts: (parts.get(id(c._id)) || []).map(({ user, owe, paid, at }) => ({ user, owe, paid, at })),
   canChange: canChange(group, me, c),
 });
 
@@ -194,10 +231,11 @@ exports.listCosts = async (req, res) => {
     }
 
     const settled = settledIds(costs, payments);
+    const parts = partsPaid(costs, payments, settled);
     res.status(200).json({
       success: true,
       trips: tripList,
-      costs: costs.map((c) => shapeCost(c, group, me, settled)),
+      costs: costs.map((c) => shapeCost(c, group, me, settled, parts)),
       payments: payments.map((p) => ({
         id: p._id,
         trip: p.trip,

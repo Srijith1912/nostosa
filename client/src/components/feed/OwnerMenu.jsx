@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArchiveRestore, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Ban, Flag, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "../ui";
 import EditPostDialog from "./EditPostDialog";
 
-// The ⋮ menu on your own posts, with the popups it opens. Shows only the
-// actions that are passed: onEdit(id, updates), onArchive(id), onDelete(id).
-export default function OwnerMenu({ post, onEdit, onArchive, onDelete, className = "" }) {
+// A post's ⋮ menu, with the popups it opens. Shows only the actions that are
+// passed: on your own, onEdit(id, updates), onArchive(id), onDelete(id); on
+// someone else's, onReport() and onBlock() (blockLabel names them).
+export default function OwnerMenu({ post, onEdit, onArchive, onDelete, onReport, onBlock, blockLabel = "Block", className = "" }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -45,7 +46,7 @@ export default function OwnerMenu({ post, onEdit, onArchive, onDelete, className
       </button>
     );
 
-  if (!onEdit && !onArchive && !onDelete) return null;
+  if (!onEdit && !onArchive && !onDelete && !onReport && !onBlock) return null;
   return (
     <div ref={ref} className={`relative shrink-0 ${className}`}>
       <button
@@ -58,10 +59,12 @@ export default function OwnerMenu({ post, onEdit, onArchive, onDelete, className
         <MoreVertical size={20} aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute right-0 top-12 z-30 w-44 rounded-field border border-line bg-surface py-1.5 shadow-float">
+        <div className="menu-in absolute right-0 top-12 z-30 w-52 rounded-field border border-line bg-surface py-1.5 shadow-float">
           {item("Edit", Pencil, onEdit && (() => setEditing(true)))}
           {item(post.isArchived ? "Unarchive" : "Archive", post.isArchived ? ArchiveRestore : Archive, onArchive && (() => onArchive(post._id)))}
           {item("Delete", Trash2, onDelete && (() => setConfirming(true)), "text-coral-soft light:text-coral-deep")}
+          {item("Report post", Flag, onReport, "text-coral-soft light:text-coral-deep")}
+          {item(blockLabel, Ban, onBlock, "text-coral-soft light:text-coral-deep")}
         </div>
       )}
       {editing && <EditPostDialog post={post} onClose={() => setEditing(false)} onSave={(updates) => onEdit(post._id, updates)} />}

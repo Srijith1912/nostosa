@@ -110,10 +110,35 @@ export function BeforeYouGo({ issues, checked, total, onOpen, onAskAi }) {
 }
 
 // The place card. stop: { activity, info, dayIndex, iso }
-// photos={false} leaves the picture out (the offline view).
+// photos={false} leaves the picture out (the offline view). A stop with no
+// place info (info null: "Dinner at a local cafe") gets a plain card with
+// the plan's words.
 export function PlaceSheet({ stop, onClose, onShowOnMap, onAskAi, photos = true }) {
   const titleId = useId();
   const { activity, info, dayIndex, iso } = stop;
+  if (!info) {
+    return (
+      <Dialog labelledBy={titleId} onClose={onClose} className="max-w-lg">
+        {photos ? (
+          <SmartImage query={activity.imageQuery || activity.title} alt="" size={900} className="w-full h-48 sm:h-56 object-cover bg-raised" />
+        ) : (
+          <div aria-hidden="true" className="h-10" />
+        )}
+        <div className="p-5 sm:p-6">
+          <p className="text-[13px] text-text-muted">
+            Day {dayIndex + 1}
+            {iso ? ` · ${dayLabel(iso)}` : ""}
+            {activity.time ? ` · ${activity.time}` : ""}
+          </p>
+          <h2 id={titleId} className="mt-1 font-display text-2xl font-semibold leading-tight text-text">{activity.title}</h2>
+          {activity.description && <p className="mt-3 text-sm leading-relaxed text-text">{activity.description}</p>}
+          <div className="mt-5 flex justify-end">
+            <Button variant="secondary" onClick={onClose}>Close</Button>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
   return (
     <Dialog labelledBy={titleId} onClose={onClose} className="max-w-lg">
       {!photos && <div aria-hidden="true" className="h-10" />}

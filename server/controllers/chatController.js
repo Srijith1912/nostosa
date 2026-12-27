@@ -5,6 +5,7 @@ const Notification = require("../models/Notification");
 const Trip = require("../models/Trip");
 const TripPhoto = require("../models/TripPhoto");
 const { memberOf, roleOf, leads, sameId } = require("../utils/groups");
+const { hiddenPeople } = require("../utils/safety");
 
 // A group's chat (roadmap 5, step 3). The free server can't push, so the page
 // asks for new messages every few seconds (?after=). Each message rings the
@@ -105,7 +106,13 @@ exports.listMessages = async (req, res) => {
     }
     await seen(group._id, me);
     const album = await albumOf(messages);
-    res.status(200).json({ success: true, messages: messages.map((m) => shape(m, me, album)), more, canModerate: leads(roleOf(group, me)) });
+    // Messages from someone blocked (either way) come folded on the page
+    const hidden = new Set(await hiddenPeople(me));
+    const shaped = messages.map((m) => {
+      const s = shape(m, me, album);
+      return hidden.has(String(m.user?._id || m.user)) && !s.deleted ? { ...s, fromBlocked: true } : s;
+    });
+    res.status(200).json({ success: true, messages: shaped, more, canModerate: leads(roleOf(group, me)) });
   } catch (err) {
     console.error("List messages error:", err);
     res.status(500).json({ success: false, message: "Couldn't load the chat." });

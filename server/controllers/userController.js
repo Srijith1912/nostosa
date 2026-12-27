@@ -10,6 +10,7 @@ const { normalise, usernameProblem } = require("../utils/usernames");
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const { POST_POPULATE, toPublicPost } = require("../utils/posts");
 const { tripPhase } = require("../utils/trips");
+const { hiddenPeople, visiblePosts, eitherBlocked } = require("../utils/safety");
 
 // @desc    Public profile for any user (+ follow counts and relationship to viewer)
 // @route   GET /api/users/:id
@@ -20,13 +21,16 @@ const getUserProfile = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
     const user = await User.findById(req.params.id).select(
-      PUBLIC_FIELDS + " followers following",
+      PUBLIC_FIELDS + " followers following blocked bannedAt",
     );
-    if (!user) {
+    const viewerId = req.user.id;
+    // Someone who blocked you, or a banned account, isn't there for you
+    if (!user || user.bannedAt || user.blocked.some((id) => id.toString() === viewerId)) {
       return res.status(404).json({ message: "User not found" });
     }
+    const viewer = await User.findById(viewerId).select("blocked").lean();
+    const blocked = (viewer?.blocked || []).some((id) => id.toString() === user._id.toString());
 
-    const viewerId = req.user.id;
     const isFollowing = user.followers.some((id) => id.toString() === viewerId);
 
     res.status(200).json({
@@ -42,6 +46,7 @@ const getUserProfile = async (req, res) => {
         followerCount: user.followers.length,
         followingCount: user.following.length,
         isFollowing,
+        blocked,
         isSelf: user._id.toString() === viewerId,
       },
     });
@@ -108,6 +113,9 @@ const toggleFollow = async (req, res) => {
     const target = await User.findById(targetId);
     if (!target) {
       return res.status(404).json({ message: "User not found" });
+    }
+    if (await eitherBlocked(viewerId, targetId)) {
+      return res.status(403).json({ message: "You can't follow this account." });
     }
 
     const alreadyFollowing = target.followers.some(
@@ -182,15 +190,16 @@ const getFollowingFeed = async (req, res) => {
   try {
     const me = await User.findById(req.user.id).select("following");
     const authorIds = me.following || [];
+    const hidden = await hiddenPeople(req.user.id);
 
-    const posts = await Post.find({
+    const posts = await Post.find(visiblePosts(req.user.id, hidden, {
       userId: { $in: authorIds },
       isArchived: { $ne: true },
-    })
+    }))
       .populate(POST_POPULATE)
       .sort({ createdAt: -1 });
 
-    res.status(200).json({ posts: posts.map(toPublicPost) });
+    res.status(200).json({ posts: posts.map((p) => toPublicPost(p, hidden)) });
   } catch (error) {
     console.error("Get following feed error:", error);
     res.status(500).json({ message: "Server error fetching following feed" });
@@ -208,7 +217,7 @@ const getSuggestedUsers = async (req, res) => {
     const me = await User.findById(req.user.id).select("following travelInterests");
     if (!me) return res.status(404).json({ message: "User not found" });
 
-    const skip = [me._id, ...me.following];
+    const skip = [me._id, ...me.following, ...(await hiddenPeople(req.user.id)).map((h) => new mongoose.Types.ObjectId(h))];
     const mine = new Set(me.travelInterests);
     const fields = "name profilePicture travelInterests";
 
@@ -261,7 +270,8 @@ const searchUsers = async (req, res) => {
     if (q.length < 2) return res.status(200).json({ users: [] });
     const start = new RegExp("^" + escapeRegex(q), "i");
     const word = new RegExp("(^|\\s)" + escapeRegex(q), "i");
-    const found = await User.find({ _id: { $ne: req.user.id }, $or: [{ username: start }, { name: word }] })
+    const hidden = await hiddenPeople(req.user.id);
+    const found = await User.find({ _id: { $nin: [req.user.id, ...hidden] }, $or: [{ username: start }, { name: word }] })
       .select("name username profilePicture")
       .limit(20)
       .lean();
@@ -293,7 +303,65 @@ const checkUsername = async (req, res) => {
   }
 };
 
+// @desc    Block someone: you stop following each other, and neither of you
+//          sees the other's posts, comments or chat messages. They aren't told.
+// @route   POST /api/users/:id/block
+// @access  Protected
+const blockUser = async (req, res) => {
+  try {
+    const me = req.user.id;
+    const them = req.params.id;
+    if (!mongoose.isValidObjectId(them) || !(await User.exists({ _id: them }))) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    if (them === me) return res.status(400).json({ message: "You can't block yourself." });
+    await Promise.all([
+      User.updateOne({ _id: me }, { $addToSet: { blocked: them }, $pull: { following: them, followers: them } }),
+      User.updateOne({ _id: them }, { $pull: { following: me, followers: me } }),
+    ]);
+    res.status(200).json({ blocked: true });
+  } catch (error) {
+    console.error("Block error:", error);
+    res.status(500).json({ message: "Couldn't block them. Try again." });
+  }
+};
+
+// @desc    Unblock someone (follows don't come back)
+// @route   DELETE /api/users/:id/block
+// @access  Protected
+const unblockUser = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "User not found" });
+    await User.updateOne({ _id: req.user.id }, { $pull: { blocked: req.params.id } });
+    res.status(200).json({ blocked: false });
+  } catch (error) {
+    console.error("Unblock error:", error);
+    res.status(500).json({ message: "Couldn't unblock them. Try again." });
+  }
+};
+
+// @desc    The people you blocked, newest first
+// @route   GET /api/users/me/blocked
+// @access  Protected
+const getBlocked = async (req, res) => {
+  try {
+    const me = await User.findById(req.user.id).select("blocked").lean();
+    const ids = (me?.blocked || []).map(String);
+    const users = await User.find({ _id: { $in: ids } }).select("name username profilePicture").lean();
+    users.sort((a, b) => ids.lastIndexOf(String(b._id)) - ids.lastIndexOf(String(a._id)));
+    res.status(200).json({
+      users: users.map((u) => ({ id: u._id, name: u.name, username: u.username || "", profilePicture: u.profilePicture || "" })),
+    });
+  } catch (error) {
+    console.error("Get blocked error:", error);
+    res.status(500).json({ message: "Couldn't load the people you blocked." });
+  }
+};
+
 module.exports = {
+  blockUser,
+  unblockUser,
+  getBlocked,
   searchUsers,
   checkUsername,
   getSuggestedUsers,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, LogOut, Luggage, Navigation, Settings, UserPlus, UsersRound, Wallet } from "lucide-react";
+import { ChevronRight, Flag, LogOut, Luggage, Navigation, Settings, UserPlus, UsersRound, Wallet } from "lucide-react";
+import ReportDialog from "../safety/ReportDialog";
 import SmartImage from "../SmartImage";
 import { Avatar } from "../ui";
 import { ScreenHeader } from "./GroupsShell";
@@ -104,6 +105,8 @@ export default function GroupInfo({ group, me, onChange }) {
   const [editing, setEditing] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState(false);
   const [costs, setCosts] = useState(null);
   const [error, setError] = useState("");
   const base = `/groups/${group.id}`;
@@ -242,12 +245,24 @@ export default function GroupInfo({ group, me, onChange }) {
               tone="text-coral-soft light:text-coral-deep"
               right={null}
             />
+            {group.myRole !== "leader" && (
+              <Row
+                onClick={() => setReporting(true)}
+                left={<Icon icon={Flag} className="text-text-muted" />}
+                main={reported ? "Reported. Thanks for telling us." : "Report the group"}
+                tone="text-text-2"
+                right={null}
+              />
+            )}
           </section>
         </div>
       </div>
 
       {editing && <GroupSettingsDialog group={group} onClose={() => setEditing(false)} onChange={onChange} />}
       {inviting && <InviteDialog group={group} canLead={canLead} onClose={() => setInviting(false)} onChange={onChange} />}
+      {reporting && (
+        <ReportDialog target={{ kind: "group", id: group.id }} who={group.name} onSent={() => setReported(true)} onClose={() => setReporting(false)} />
+      )}
       {leaving && <LeaveDialog group={group} me={me} onClose={() => setLeaving(false)} onLeave={leave} />}
     </>
   );

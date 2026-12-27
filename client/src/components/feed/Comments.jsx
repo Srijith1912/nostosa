@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Heart, Trash2 } from "lucide-react";
+import { Flag, Heart, Trash2 } from "lucide-react";
 import { Avatar, Button, ConfirmDialog, Dialog } from "../ui";
+import ReportDialog from "../safety/ReportDialog";
 import { formatCount, handleOf, hasId, shortPostTime } from "../../utils/posts";
 
-function Comment({ comment, user, canDelete, onLike, onDelete }) {
+function Comment({ comment, user, canDelete, onLike, onDelete, onReport }) {
   const author = comment.userId || {};
   const liked = hasId(comment.likes, user?.id);
   const likes = comment.likes?.length || 0;
@@ -46,6 +47,17 @@ function Comment({ comment, user, canDelete, onLike, onDelete }) {
               Delete
             </button>
           )}
+          {onReport && (
+            <button
+              type="button"
+              onClick={() => onReport(comment)}
+              aria-label={`Report ${handleOf(author)}'s comment`}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-2.5 rounded-full text-[13px] font-semibold text-text-muted hover:bg-raised transition"
+            >
+              <Flag size={14} aria-hidden="true" />
+              Report
+            </button>
+          )}
         </div>
       </div>
     </li>
@@ -60,6 +72,9 @@ export function Comments({ post, user, mine, comments, focus = false, listClass 
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(null); // the comment id being confirmed
+  const [reporting, setReporting] = useState(null); // the comment being reported
+  const [reported, setReported] = useState(() => new Set()); // hidden here once reported
+  const shown = comments.list.filter((c) => !reported.has(c._id));
 
   const send = async (e) => {
     e.preventDefault();
@@ -79,11 +94,11 @@ export function Comments({ post, user, mine, comments, focus = false, listClass 
   return (
     <>
       <div className={listClass}>
-        {comments.list.length === 0 ? (
+        {shown.length === 0 ? (
           <p className="text-sm text-text-muted">No comments yet. Be the first.</p>
         ) : (
           <ul aria-label="Comments" className="space-y-2">
-            {comments.list.map((c) => (
+            {shown.map((c) => (
               <Comment
                 key={c._id}
                 comment={c}
@@ -91,6 +106,7 @@ export function Comments({ post, user, mine, comments, focus = false, listClass 
                 canDelete={Boolean(user) && (c.userId?._id?.toString() === user.id || mine)}
                 onLike={comments.like}
                 onDelete={setDeleting}
+                onReport={user && c.userId?._id && c.userId._id.toString() !== user.id ? setReporting : null}
               />
             ))}
           </ul>
@@ -119,6 +135,14 @@ export function Comments({ post, user, mine, comments, focus = false, listClass 
           </p>
         )}
       </form>
+      {reporting && (
+        <ReportDialog
+          target={{ kind: "comment", id: reporting._id, parent: post._id }}
+          who={handleOf(reporting.userId)}
+          onSent={() => setReported((s) => new Set(s).add(reporting._id))}
+          onClose={() => setReporting(null)}
+        />
+      )}
       {deleting && (
         <ConfirmDialog
           title="Delete this comment?"

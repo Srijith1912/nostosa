@@ -5,6 +5,7 @@ const Notification = require("../models/Notification");
 const GroupMessage = require("../models/GroupMessage");
 const Trip = require("../models/Trip");
 const TripSuggestion = require("../models/TripSuggestion");
+const { eitherBlocked } = require("../utils/safety");
 
 // Once someone has dealt with a bell line, it stops looking new
 const settled = (filter) => Notification.updateMany({ ...filter, read: false }, { $set: { read: true } }).catch(() => {});
@@ -363,6 +364,12 @@ exports.joinGroup = async (req, res) => {
     if (!validId(req.params.id)) return res.status(404).json({ success: false, message: "Group not found" });
     const me = req.user.id;
     const code = typeof req.body.code === "string" ? req.body.code : "";
+    // Not into a group whose leader you've blocked, or who blocked you
+    const leaderOf = await Group.findById(req.params.id).select("members").lean();
+    const leaderId = leaderOf?.members.find((m) => m.role === "leader")?.user;
+    if (leaderId && !sameId(leaderId, me) && (await eitherBlocked(me, leaderId))) {
+      return res.status(403).json({ success: false, message: "You can't join this group." });
+    }
     let outcome = "joined";
     await changeGroup(req.params.id, (group) => {
       if (memberOf(group, me)) {
@@ -442,6 +449,7 @@ exports.invite = async (req, res) => {
     if (!validId(userId)) return res.status(400).json({ success: false, message: "Pick someone to invite." });
     const target = await User.findById(userId).select("_id");
     if (!target) return res.status(404).json({ success: false, message: "We couldn't find that person." });
+    if (await eitherBlocked(me, userId)) return res.status(403).json({ success: false, message: "You can't invite this person." });
     let message = "Invite sent.";
     await changeGroup(req.params.id, (group) => {
       const role = roleOf(group, me);

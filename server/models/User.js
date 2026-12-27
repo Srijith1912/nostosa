@@ -63,6 +63,19 @@ const userSchema = new mongoose.Schema(
         ref: "Post",
       },
     ],
+    // People this person blocked (utils/safety.js): neither side sees the
+    // other's posts, comments or chat messages, follows or invites.
+    blocked: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      default: [],
+      index: true,
+    },
+    // Banned by the admin from the Reports page: can't log in, and their
+    // posts no longer show
+    bannedAt: {
+      type: Date,
+      default: null,
+    },
     // Login tokens from before this time no longer work (a password reset
     // logs out every device). See middleware/authMiddleware.js.
     sessionsFrom: {

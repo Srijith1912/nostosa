@@ -7,6 +7,7 @@ import Layout from "../components/Layout";
 import DeleteAccountDialog from "../components/settings/DeleteAccountDialog";
 import InstallApp from "../components/settings/InstallApp";
 import UsernameForm from "../components/settings/UsernameForm";
+import BlockedList from "../components/settings/BlockedList";
 import { PasswordInput } from "../components/AuthLayout";
 import { Avatar, Button, Card, Field, Input, Segmented, useTheme } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
@@ -284,6 +285,9 @@ export default function SettingsPage() {
             </form>
           </Section>
 
+          <Section title="Blocked accounts" text="They can't see your posts, comments or chat messages, and you don't see theirs.">
+            <BlockedList />
+          </Section>
           <Section title="Your data" text="A copy of your profile, trips, posts and comments, as a file you can keep (JSON).">
             <div className="space-y-3">
               <Button variant="secondary" icon={Download} onClick={handleDownload} disabled={dataBusy}>

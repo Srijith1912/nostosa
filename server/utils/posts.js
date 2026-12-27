@@ -19,11 +19,14 @@ const POST_POPULATE = [
 // - `images` is always filled in, including for older posts with one `imageUrl`
 // - `trip` is only there while the trip's public link is on. Turning sharing
 //   off (or deleting the trip) removes it from the post.
-const toPublicPost = (post) => {
+// - comments by `hidden` people (blocked either way, or banned) are left out
+const toPublicPost = (post, hidden = []) => {
   const p = typeof post.toObject === "function" ? post.toObject() : { ...post };
   const images = p.images?.length ? p.images : p.imageUrl ? [p.imageUrl] : [];
   const trip = p.trip?.shareId ? p.trip : null;
-  return { ...p, images, imageUrl: images[0] || "", trip };
+  const skip = new Set(hidden.map(String));
+  const comments = skip.size ? (p.comments || []).filter((c) => !skip.has(String(c.userId?._id || c.userId))) : p.comments;
+  return { ...p, images, imageUrl: images[0] || "", trip, comments };
 };
 
 // Web links only, no blanks or repeats, at most MAX_IMAGES

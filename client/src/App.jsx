@@ -22,6 +22,7 @@ import PrivacyPage from './pages/PrivacyPage';
 import GroupsPage from './pages/GroupsPage';
 import NewGroupPage from './pages/NewGroupPage';
 import GroupPage, { GroupLinkPage } from './pages/GroupPage';
+import ReportsPage from './pages/ReportsPage';
 import { loginFor } from './utils/nextPath';
 import SlowNotice from './components/SlowNotice';
 
@@ -106,6 +107,7 @@ function App() {
           <Route path="/groups/new" element={<ProtectedRoute><NewGroupPage /></ProtectedRoute>} />
           <Route path="/groups/:id" element={<ProtectedRoute><GroupPage /></ProtectedRoute>} />
           <Route path="/g/:code" element={<ProtectedRoute><GroupLinkPage /></ProtectedRoute>} />
+          <Route path="/admin/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
 
           {UiPreviewPage && (
             <Route path="/ui" element={<Suspense fallback={null}><UiPreviewPage /></Suspense>} />

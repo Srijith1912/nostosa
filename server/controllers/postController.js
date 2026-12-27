@@ -3,6 +3,7 @@ const Post = require("../models/Post");
 const User = require("../models/User");
 const Trip = require("../models/Trip");
 const { POST_POPULATE, toPublicPost, cleanImages, cleanColor } = require("../utils/posts");
+const { hiddenPeople, visiblePosts, eitherBlocked } = require("../utils/safety");
 
 // The trip to attach, if it's yours. Attaching one turns its public link on,
 // since everyone who sees the post can open it. Returns undefined when the id
@@ -63,11 +64,12 @@ const createPost = async (req, res) => {
 // @access  Protected
 const getPosts = async (req, res) => {
   try {
-    const posts = await Post.find({ isArchived: { $ne: true } })
+    const hidden = await hiddenPeople(req.user.id);
+    const posts = await Post.find(visiblePosts(req.user.id, hidden, { isArchived: { $ne: true } }))
       .populate(POST_POPULATE)
       .sort({ createdAt: -1 });
 
-    res.status(200).json({ posts: posts.map(toPublicPost) });
+    res.status(200).json({ posts: posts.map((p) => toPublicPost(p, hidden)) });
   } catch (error) {
     console.error("Get posts error:", error);
     res.status(500).json({ message: "Server error fetching posts" });
@@ -85,14 +87,16 @@ const getPostsByUser = async (req, res) => {
     const isOwner = req.user.id === userId;
     const wantArchived = isOwner && req.query.archived === "true";
 
-    const posts = await Post.find({
+    const hidden = await hiddenPeople(req.user.id);
+    if (hidden.includes(String(userId))) return res.status(200).json({ posts: [] });
+    const posts = await Post.find(visiblePosts(req.user.id, hidden, {
       userId,
       isArchived: wantArchived ? true : { $ne: true },
-    })
+    }))
       .populate(POST_POPULATE)
       .sort({ createdAt: -1 });
 
-    res.status(200).json({ posts: posts.map(toPublicPost) });
+    res.status(200).json({ posts: posts.map((p) => toPublicPost(p, hidden)) });
   } catch (error) {
     console.error("Get user posts error:", error);
     res.status(500).json({ message: "Server error fetching user posts" });
@@ -140,8 +144,11 @@ const addComment = async (req, res) => {
     }
 
     const post = await Post.findById(req.params.id);
-    if (!post) {
+    if (!post || post.removedAt) {
       return res.status(404).json({ message: "Post not found" });
+    }
+    if (await eitherBlocked(req.user.id, post.userId)) {
+      return res.status(403).json({ message: "You can't comment on this post." });
     }
 
     post.comments.push({ userId: req.user.id, text: text.trim() });
@@ -163,10 +170,11 @@ const addComment = async (req, res) => {
 const getComments = async (req, res) => {
   try {
     const post = await Post.findById(req.params.id).populate(COMMENT_POPULATE);
-    if (!post) {
+    if (!post || post.removedAt) {
       return res.status(404).json({ message: "Post not found" });
     }
-    res.status(200).json({ comments: post.comments });
+    const hidden = new Set(await hiddenPeople(req.user.id));
+    res.status(200).json({ comments: post.comments.filter((c) => !hidden.has(String(c.userId?._id || c.userId))) });
   } catch (error) {
     console.error("Get comments error:", error);
     res.status(500).json({ message: "Server error fetching comments" });
@@ -238,9 +246,10 @@ const toggleSavePost = async (req, res) => {
 // @access  Protected
 const getSavedPosts = async (req, res) => {
   try {
+    const hidden = await hiddenPeople(req.user.id);
     const user = await User.findById(req.user.id).populate({
       path: "savedPosts",
-      match: { isArchived: { $ne: true } },
+      match: visiblePosts(req.user.id, hidden, { isArchived: { $ne: true } }),
       populate: POST_POPULATE,
       options: { sort: { createdAt: -1 } },
     });
@@ -248,7 +257,7 @@ const getSavedPosts = async (req, res) => {
     // Filter out any bookmarks whose post has since been deleted or archived
     // (the populate `match` above leaves those as null).
     const posts = (user.savedPosts || []).filter(Boolean);
-    res.status(200).json({ posts: posts.map(toPublicPost) });
+    res.status(200).json({ posts: posts.map((p) => toPublicPost(p, hidden)) });
   } catch (error) {
     console.error("Get saved posts error:", error);
     res.status(500).json({ message: "Server error fetching saved posts" });

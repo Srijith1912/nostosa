@@ -6,6 +6,8 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { emailReady, sendEmail } = require("../utils/email");
 const { ensureUsername, makeUsername, normalise, usernameProblem } = require("../utils/usernames");
+const { adminNames } = require("../utils/safety");
+const BANNED = "This account has been banned.";
 
 const generateToken = (userId) => {
   return jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
@@ -40,6 +42,8 @@ const userResponse = (user) => ({
   savedPosts: (user.savedPosts || []).map((id) => id.toString()),
   followingCount: (user.following || []).length,
   followerCount: (user.followers || []).length,
+  // The Reports page shows only for the admin (ADMIN_USERNAMES)
+  isAdmin: Boolean(user.username && adminNames().includes(user.username.toLowerCase())),
 });
 
 // REGISTER
@@ -125,6 +129,7 @@ exports.login = async (req, res) => {
         message: "Invalid email or password",
       });
     }
+    if (user.bannedAt) return res.status(403).json({ success: false, message: BANNED });
 
     const token = generateToken(user._id);
 
@@ -179,6 +184,8 @@ async function userFromGoogle(credential) {
       googleId: payload.sub,
       profilePicture: payload.picture || "",
     });
+  } else if (user.bannedAt) {
+    throw new GoogleError(403, BANNED);
   } else if (!user.googleId) {
     // Link Google to an existing local account.
     user.googleId = payload.sub;
@@ -266,6 +273,7 @@ exports.googleExchange = async (req, res) => {
     }
     const user = await User.findById(found.userId);
     if (!user) return res.status(404).json({ success: false, message: "Account not found" });
+    if (user.bannedAt) return res.status(403).json({ success: false, message: BANNED });
     return res.status(200).json({ success: true, token: generateToken(user._id), user: userResponse(user) });
   } catch (error) {
     console.error("Google exchange error:", error);

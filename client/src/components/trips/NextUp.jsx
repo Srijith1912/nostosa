@@ -66,8 +66,10 @@ export default function NextUp({ trip, then, packing, onAction }) {
   const color = whoColor(trip.travellers);
 
   return (
-    <section aria-label={now ? "Happening now" : "Next up"} className="overflow-hidden rounded-[28px] border border-line bg-surface md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <Link to={`/trips/${trip._id}`} aria-label={trip.title} className="group/next relative block aspect-[16/10] overflow-hidden bg-raised md:aspect-auto md:min-h-[360px]">
+    // The whole card opens the trip (the title's link stretches over it);
+    // the buttons sit above it
+    <section aria-label={now ? "Happening now" : "Next up"} className="group/next relative overflow-hidden rounded-[28px] border border-line bg-surface md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="relative block aspect-[16/10] overflow-hidden bg-raised md:aspect-auto md:min-h-[360px]">
         <SmartImage query={trip.destination} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover/next:scale-[1.03]" />
         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#0D1020]/80 via-[#0D1020]/20 to-transparent" />
         <span className="absolute bottom-4 left-5 right-5 text-[#FFFFFF] sm:bottom-6 sm:left-7">
@@ -77,11 +79,13 @@ export default function NextUp({ trip, then, packing, onAction }) {
             <span className="ml-3 text-2xl font-semibold tracking-normal sm:text-3xl">{now ? `of ${trip.duration}` : daysTo(trip) === 1 ? "day" : "days"}</span>
           </span>
         </span>
-      </Link>
+      </div>
 
       <div className="p-5 sm:p-7">
         <p className={`text-[13px] font-semibold ${labelClasses("amber").text}`}>{now ? "Happening now" : `Next up · ${countdown(trip).toLowerCase()}`}</p>
-        <h2 className="mt-1 font-display text-[28px] font-semibold leading-tight">{trip.title}</h2>
+        <h2 className="mt-1 font-display text-[28px] font-semibold leading-tight">
+          <Link to={`/trips/${trip._id}`} className="after:absolute after:inset-0 after:z-[1] after:content-[''] focus-visible:outline-none focus-visible:after:rounded-[28px] focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent">{trip.title}</Link>
+        </h2>
         <div className="mt-3 flex flex-wrap gap-2">
           <Chip color="amber">{formatTripDates(trip.startDate, trip.duration)}</Chip>
           <Chip color="teal">{budgetLabel(trip.budget)}</Chip>
@@ -118,13 +122,13 @@ export default function NextUp({ trip, then, packing, onAction }) {
           </>
         )}
 
-        <div className="mt-7 flex flex-wrap gap-2">
+        <div className="relative z-[2] mt-7 flex flex-wrap gap-2">
           <Button as={Link} to={`/trips/${trip._id}`} iconRight={ArrowRight}>{now ? "Open today" : "Open trip"}</Button>
           {trip.mine !== false && <Button variant="secondary" icon={Pencil} onClick={() => onAction("edit", trip)}>Edit itinerary</Button>}
           {!now && packing.total > 0 && <Button variant="ghost" onClick={() => onAction("pack", trip)}>Pack</Button>}
         </div>
         {then && (
-          <Link to={`/trips/${then._id}`} className="mt-6 flex min-h-[44px] items-center gap-2 border-t border-line pt-4 text-sm text-text-2 hover:text-text">
+          <Link to={`/trips/${then._id}`} className="relative z-[2] mt-6 flex min-h-[44px] items-center gap-2 border-t border-line pt-4 text-sm text-text-2 hover:text-text">
             <span>Then <span className="font-semibold text-text">{then.title}</span>, {countdown(then).toLowerCase()}</span>
             <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
           </Link>
