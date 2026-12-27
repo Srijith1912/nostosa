@@ -199,7 +199,6 @@ export default function ChatList({ activeId }) {
               <Row key={g.id} g={g} active={String(g.id) === String(activeId)} />
             ))}
           </ul>
-          <p className="px-4 pb-6 pt-3 text-center text-xs text-text-muted">Groups with new messages come first.</p>
         </>
       ) : (
         !state.error && (

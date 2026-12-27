@@ -7,7 +7,8 @@ import { dayLabel, placeLabel, stopDay } from "../../utils/places";
 import { dayWalkText, legText } from "../../utils/routes";
 
 // DayCard (docs/DESIGN_SYSTEM.md §4): coloured day pill + theme, then activity
-// rows: time · 72×56 photo · title and a short description. On phones the
+// rows: time · 72×56 photo · title and one line of the description (the rest
+// is in the place card, or a tap on the line opens it). On phones the
 // time sits above the title, so titles get the width. The header is a
 // full-width button that collapses and expands the day.
 //
@@ -19,6 +20,7 @@ import { dayWalkText, legText } from "../../utils/routes";
 // photos={false} leaves out the pictures (the offline view, where they can't load).
 export default function DayCard({ day, index, destination, defaultExpanded = true, places, startDate, onOpenPlace, route, photos = true }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const [opened, setOpened] = useState(() => new Set()); // descriptions tapped open
   const bodyId = useId();
   const color = colorForDay(index);
   const count = day.activities?.length || 0;
@@ -64,6 +66,7 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
         <ol id={bodyId} className="px-4 sm:px-5 pb-2 divide-y divide-line-soft">
           {day.activities?.map((activity, i) => {
             const info = places?.[placeLabel(activity)] || null;
+            const sheet = Boolean(info && onOpenPlace);
             const body = (
               <>
                 <span className="hidden sm:block pt-0.5 text-[13px] font-medium text-text-muted break-words">{activity.time}</span>
@@ -79,9 +82,22 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
                 <span className="block min-w-0">
                   {activity.time && <span className="sm:hidden block text-[12px] font-medium text-text-muted">{activity.time}</span>}
                   <span className="block font-semibold text-text leading-snug">{activity.title}</span>
-                  {activity.description && (
-                    <span className="block mt-0.5 text-sm text-text-muted line-clamp-3">{activity.description}</span>
-                  )}
+                  {activity.description && (sheet ? (
+                    <span className="mt-0.5 text-sm text-text-muted line-clamp-1">{activity.description}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-expanded={opened.has(i)}
+                      onClick={() => setOpened((s) => {
+                        const next = new Set(s);
+                        if (!next.delete(i)) next.add(i);
+                        return next;
+                      })}
+                      className={`mt-0.5 w-full text-left text-sm text-text-muted hover:text-text-2 ${opened.has(i) ? "block" : "line-clamp-1"}`}
+                    >
+                      {activity.description}
+                    </button>
+                  ))}
                   <PlaceLine info={info} iso={iso} />
                 </span>
               </>
@@ -91,7 +107,7 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
               : "grid grid-cols-1 sm:grid-cols-[76px_minmax(0,1fr)] gap-3 py-3.5 items-start";
             return (
               <li key={i}>
-                {info && onOpenPlace ? (
+                {sheet ? (
                   <button
                     type="button"
                     aria-haspopup="dialog"

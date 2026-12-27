@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
-import { Plus, Undo2 } from "lucide-react";
+import { Check, ChevronDown, Plus, Undo2 } from "lucide-react";
 import { Avatar, Button, ConfirmDialog, Select } from "../ui";
 import CostDialog from "./CostDialog";
 import { listCosts, listCurrencies, markPaid, setTripCurrency, undoPaid } from "../../services/groupService";
 import { errorText } from "../../services/serverStatus";
 import { fromMinor, money } from "../../utils/money";
 
-// The group's Costs tab (the "Group costs" mockup): pick All trips or one
-// trip; what you owe or are owed; who pays whom to settle up (Mark paid);
-// spending by trip; every cost (tap yours to change it); payments (Undo).
-// Balances are kept per currency: trips counted in different money show one
-// summary each, never mixed.
+// The group's Costs tab: pick All trips or one trip; one card for what you
+// owe or are owed (a line per currency, never mixed); who pays whom to settle
+// up (Mark paid); spending by trip; the costs and payments still open (tap a
+// cost to change it); and History: what's settled, one line each, tapped open
+// for the details. The server marks what's settled (`settled`).
+
+const HISTORY_SHOWN = 6;
 
 let currencyList = null; // the ECB list, asked for once per visit
 const currencies = () => (currencyList ||= listCurrencies().catch((err) => {
@@ -19,6 +21,7 @@ const currencies = () => (currencyList ||= listCurrencies().catch((err) => {
 }));
 
 const sameId = (a, b) => String(a) === String(b);
+const shortDate = (at) => new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const dayText = (iso) => {
   const [y, m, d] = String(iso).split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -33,6 +36,8 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
   const [paying, setPaying] = useState(null); // { from, to, amount, currency }
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [openRow, setOpenRow] = useState(null); // a History line that's open
+  const [allHistory, setAllHistory] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -120,6 +125,28 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
   const byTrip = !tripId && data.trips.filter((t) => t.count).length > 1;
   const oneMoney = new Set(data.trips.filter((t) => t.count).map((t) => t.homeCurrency)).size === 1;
 
+  // Where you stand, in each currency the trips are counted in
+  const standing = data.balances.map((b) => ({ currency: b.currency, total: b.total, net: b.people.find((p) => sameId(p.id, me))?.net || 0 }));
+  const owing = standing.filter((s) => s.net < 0);
+  const owedTo = standing.filter((s) => s.net > 0);
+  const squareIn = standing.filter((s) => s.net === 0).map((s) => s.currency);
+  const allSquare = !owing.length && !owedTo.length;
+  const where = current ? `On ${current.title}` : data.trips.length > 1 ? "Across all the trips" : `On ${data.trips[0].title}`;
+  const tone = allSquare || (owing.length && owedTo.length)
+    ? "border-line bg-surface"
+    : owing.length
+      ? "border-coral/50 bg-coral/10"
+      : "border-lime-deep/60 bg-lime/10 light:bg-lime/20";
+  const settle = data.balances.flatMap((b) => b.settle.map((s) => ({ ...s, currency: b.currency })));
+  const involvesMe = (s) => sameId(s.from, me) || sameId(s.to, me);
+  const settleRows = [...settle.filter(involvesMe), ...settle.filter((s) => !involvesMe(s))];
+  const openCosts = data.costs.filter((c) => !c.settled);
+  const openPayments = data.payments.filter((p) => !p.settled);
+  const history = [
+    ...data.costs.filter((c) => c.settled).map((c) => ({ key: `c${c.id}`, cost: c, day: String(c.date).slice(0, 10) })),
+    ...data.payments.filter((p) => p.settled).map((p) => ({ key: `p${p.id}`, pay: p, day: new Date(p.at).toISOString().slice(0, 10) })),
+  ].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start">
@@ -153,7 +180,6 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
         <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 sm:flex-row sm:items-center">
           <label htmlFor="trip-money" className="min-w-0 flex-1 text-sm text-text-2">
             <span className="block font-semibold text-text">Money for {pick.title}</span>
-            Its costs add up in this. You can change it until the first cost.
           </label>
           <div className="w-full sm:w-60">
             <Select id="trip-money" value={pick.homeCurrency || ""} onChange={(e) => e.target.value && chooseMoney(e.target.value)}>
@@ -172,56 +198,53 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
           <p className="mx-auto mt-1 max-w-sm text-sm text-text-2">Add a cost: say who paid and who it was for, and Nostosa works out who owes whom.</p>
         </div>
       ) : (
-        data.balances.map((b) => {
-          const mine = b.people.find((p) => sameId(p.id, me))?.net || 0;
-          const owed = mine > 0;
-          const square = mine === 0;
-          const where = current ? `On ${current.title}` : data.balances.length > 1 ? `Trips counted in ${b.currency}` : data.trips.length > 1 ? "Across all the trips" : `On ${data.trips[0].title}`;
-          const mineRows = b.settle.filter((s) => sameId(s.from, me) || sameId(s.to, me));
-          const others = b.settle.filter((s) => !sameId(s.from, me) && !sameId(s.to, me));
-          return (
-            <section key={b.currency} aria-label={`Balances in ${b.currency}`} className="space-y-4">
-              <div className={`rounded-card border p-4 ${square ? "border-line bg-surface" : owed ? "border-lime-deep/60 bg-lime/10 light:bg-lime/20" : "border-coral/50 bg-coral/10"}`}>
-                <p className="text-[13px] text-text-2">{where}</p>
-                <p className={`mt-0.5 font-display text-[26px] font-bold leading-tight ${square ? "text-text" : owed ? "text-lime light:text-lime-deep" : "text-coral-soft light:text-coral-deep"}`}>
-                  {square ? "You're all square" : owed ? `You're owed ${money(mine, b.currency)}` : `You owe ${money(-mine, b.currency)}`}
+        <>
+          <div className={`rounded-card border p-4 ${tone}`}>
+            <p className="text-[13px] text-text-2">{where}</p>
+            {allSquare ? (
+              <p className="mt-0.5 font-display text-[26px] font-bold leading-tight text-text">You're all square</p>
+            ) : (
+              [...owing, ...owedTo].map((s) => (
+                <p
+                  key={s.currency}
+                  className={`mt-0.5 font-display font-bold leading-tight ${owing.length + owedTo.length > 1 ? "text-[22px]" : "text-[26px]"} ${s.net < 0 ? "text-coral-soft light:text-coral-deep" : "text-lime light:text-lime-deep"}`}
+                >
+                  {s.net < 0 ? `You owe ${money(-s.net, s.currency)}` : `You're owed ${money(s.net, s.currency)}`}
                 </p>
-                <p className="mt-0.5 text-[13px] text-text-muted">{money(b.total, b.currency)} spent in all · costs in other money use the ECB rate for their day</p>
-                {current && data.trips.length > 1 && (
-                  <p className="mt-1.5 text-[13px] text-text-2">Only this trip's costs and payments. All trips shows what's left to pay overall.</p>
-                )}
-              </div>
+              ))
+            )}
+            {!allSquare && squareIn.length > 0 && <p className="mt-1 text-[13px] text-text-2">Square in {squareIn.join(" and ")}</p>}
+            <p className="mt-1 text-[13px] text-text-muted">{standing.map((s) => money(s.total, s.currency)).join(" · ")} spent</p>
+          </div>
 
-              {b.settle.length > 0 && (
-                <div>
-                  <h2 className="mb-2 text-sm font-bold text-text-2">Settle up</h2>
-                  <ul className="rounded-card border border-line bg-surface divide-y divide-line">
-                    {[...mineRows, ...others].map((s) => {
-                      const text = sameId(s.to, me) ? (
-                        <>{fullName(s.from)} owes you <b className="text-lime light:text-lime-deep">{money(s.amount, b.currency)}</b></>
-                      ) : sameId(s.from, me) ? (
-                        <>You owe {fullName(s.to)} <b className="text-coral-soft light:text-coral-deep">{money(s.amount, b.currency)}</b></>
-                      ) : (
-                        <>{fullName(s.from)} owes {fullName(s.to)} <b>{money(s.amount, b.currency)}</b></>
-                      );
-                      const other = sameId(s.from, me) ? s.to : s.from;
-                      const canMark = leads || sameId(s.from, me) || sameId(s.to, me);
-                      return (
-                        <li key={`${s.from}-${s.to}`} className="flex items-center gap-3 px-3 py-2.5">
-                          <Avatar name={data.people[other]?.name} src={data.people[other]?.profilePicture} seed={other} size={32} />
-                          <p className="min-w-0 flex-1 text-sm">{text}</p>
-                          {canMark && (
-                            <Button variant="secondary" className="!h-9 !px-3 !text-[13px]" onClick={() => setPaying({ ...s, currency: b.currency })}>Mark paid</Button>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-            </section>
-          );
-        })
+          {settleRows.length > 0 && (
+            <div>
+              <h2 className="mb-2 text-sm font-bold text-text-2">Settle up</h2>
+              <ul className="rounded-card border border-line bg-surface divide-y divide-line">
+                {settleRows.map((s) => {
+                  const text = sameId(s.to, me) ? (
+                    <>{fullName(s.from)} owes you <b className="text-lime light:text-lime-deep">{money(s.amount, s.currency)}</b></>
+                  ) : sameId(s.from, me) ? (
+                    <>You owe {fullName(s.to)} <b className="text-coral-soft light:text-coral-deep">{money(s.amount, s.currency)}</b></>
+                  ) : (
+                    <>{fullName(s.from)} owes {fullName(s.to)} <b>{money(s.amount, s.currency)}</b></>
+                  );
+                  const other = sameId(s.from, me) ? s.to : s.from;
+                  const canMark = leads || sameId(s.from, me) || sameId(s.to, me);
+                  return (
+                    <li key={`${s.currency}-${s.from}-${s.to}`} className="flex items-center gap-3 px-3 py-2.5">
+                      <Avatar name={data.people[other]?.name} src={data.people[other]?.profilePicture} seed={other} size={32} />
+                      <p className="min-w-0 flex-1 text-sm">{text}</p>
+                      {canMark && (
+                        <Button variant="secondary" className="!h-9 !px-3 !text-[13px]" onClick={() => setPaying(s)}>Mark paid</Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </>
       )}
 
       {byTrip && (
@@ -259,15 +282,15 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
         </div>
       )}
 
-      {data.costs.length > 0 && (
+      {openCosts.length > 0 && (
         <div>
-          <h2 className="mb-2 text-sm font-bold text-text-2">Costs · {data.costs.length}</h2>
+          <h2 className="mb-2 text-sm font-bold text-text-2">Costs · {openCosts.length}</h2>
           <ul className="rounded-card border border-line bg-surface divide-y divide-line">
-            {data.costs.map((c) => {
+            {openCosts.map((c) => {
               const meta = [
                 !tripId && data.trips.length > 1 ? tripTitle(c.trip) : null,
                 `${nameOf(c.paidBy)} paid`,
-                c.mode === "exact" ? "by amounts" : `${c.people.reduce((a, p) => a + (p.share || 0), 0)} shares`,
+                c.mode === "exact" ? "by amounts" : ((n) => `${n} ${n === 1 ? "share" : "shares"}`)(c.people.reduce((a, p) => a + (p.share || 0), 0)),
                 dayText(c.date),
               ].filter(Boolean).join(" · ");
               const body = (
@@ -298,16 +321,16 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
         </div>
       )}
 
-      {data.payments.length > 0 && (
+      {openPayments.length > 0 && (
         <div>
           <h2 className="mb-2 text-sm font-bold text-text-2">Paid back</h2>
           <ul className="rounded-card border border-line bg-surface divide-y divide-line">
-            {data.payments.map((p) => (
+            {openPayments.map((p) => (
               <li key={p.id} className="flex min-h-[52px] items-center gap-3 px-3 py-2">
                 <p className="min-w-0 flex-1 text-sm">
                   {fullName(p.from)} paid {sameId(p.to, me) ? "you" : fullName(p.to)}{" "}
                   <b>{money(p.amount, p.currency)}</b>
-                  <span className="block text-[12px] text-text-muted">{new Date(p.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}{!tripId && p.trip && data.trips.length > 1 ? ` · ${tripTitle(p.trip)}` : ""}</span>
+                  <span className="block text-[12px] text-text-muted">{shortDate(p.at)}{!tripId && p.trip && data.trips.length > 1 ? ` · ${tripTitle(p.trip)}` : ""}</span>
                 </p>
                 {p.canUndo && (
                   <Button variant="ghost" icon={Undo2} className="!h-9 !px-3 !text-[13px]" onClick={() => undo(p)}>Undo</Button>
@@ -315,6 +338,77 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div>
+          <h2 className="mb-2 text-sm font-bold text-text-2">History · {history.length}</h2>
+          <ul className="rounded-card border border-line bg-surface divide-y divide-line">
+            {(allHistory ? history : history.slice(0, HISTORY_SHOWN)).map((h) => {
+              const on = openRow === h.key;
+              const c = h.cost;
+              const p = h.pay;
+              const panel = `history-${h.key}`;
+              return (
+                <li key={h.key}>
+                  <button
+                    type="button"
+                    aria-expanded={on}
+                    aria-controls={panel}
+                    onClick={() => setOpenRow(on ? null : h.key)}
+                    className="flex min-h-[48px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-raised"
+                  >
+                    <Check size={16} strokeWidth={2.4} aria-hidden="true" className="shrink-0 text-teal-soft light:text-teal-deep" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-text-2">
+                      {c ? c.title : `${nameOf(p.from)} paid ${sameId(p.to, me) ? "you" : nameOf(p.to)}`}
+                    </span>
+                    <span className="shrink-0 text-sm font-semibold text-text-2">{c ? money(c.amount, c.currency) : money(p.amount, p.currency)}</span>
+                    <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-text-muted transition-transform ${on ? "rotate-180" : ""}`} />
+                  </button>
+                  {on && (
+                    <div id={panel} className="menu-in space-y-2 px-3 pb-3 pl-10 text-[13px] text-text-2">
+                      {c ? (
+                        <>
+                          <p>
+                            {fullName(c.paidBy)} paid · {dayText(c.date)}
+                            {data.trips.length > 1 ? ` · ${tripTitle(c.trip)}` : ""}
+                            {c.currency !== c.homeCurrency ? ` · ${money(c.home, c.homeCurrency)}` : ""}
+                          </p>
+                          <ul className="space-y-0.5">
+                            {c.people.map((x) => (
+                              <li key={String(x.user)} className="flex justify-between gap-3">
+                                <span className="min-w-0 truncate">{fullName(x.user)}</span>
+                                <span className="shrink-0">{money(x.owe, c.homeCurrency)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          {c.canChange && (
+                            <Button variant="secondary" className="!h-9 !px-3 !text-[13px]" onClick={() => setEditing({ cost: c })}>Change it</Button>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <p>
+                            {fullName(p.from)} paid {sameId(p.to, me) ? "you" : fullName(p.to)} · {shortDate(p.at)}
+                            {p.trip && data.trips.length > 1 ? ` · ${tripTitle(p.trip)}` : ""}
+                          </p>
+                          {p.canUndo && (
+                            <Button variant="ghost" icon={Undo2} className="!h-9 !px-3 !text-[13px]" onClick={() => undo(p)}>Undo</Button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {history.length > HISTORY_SHOWN && (
+            <Button variant="ghost" className="mt-1 !h-10 !text-[13px]" onClick={() => setAllHistory((v) => !v)}>
+              {allHistory ? "Show fewer" : `Show all ${history.length}`}
+            </Button>
+          )}
         </div>
       )}
 

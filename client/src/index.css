@@ -403,3 +403,20 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+
+/* A screen that takes the whole phone (a group's chat, components/groups/
+   GroupsShell.jsx). When the keyboard opens, phones shrink only what you can
+   see and scroll the page to show the text box, which pushed the header off
+   the top. .screen-fit sits exactly over the part you can see:
+   utils/useScreenFit.js keeps --screen-top and --screen-h in step with
+   window.visualViewport. */
+@media (max-width: 1023.98px) {
+  .screen-fit {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: var(--screen-top, 0px);
+    height: var(--screen-h, 100dvh);
+    z-index: 30;
+  }
+}

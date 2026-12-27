@@ -1,11 +1,15 @@
+import { useState } from "react";
 import { CalendarDays } from "lucide-react";
 import SmartImage from "../SmartImage";
 
 // The itinerary's header: a destination photo with a scrim panel holding the
 // title ("5 days in Lisbon"), chips for dates and choices, and the summary.
 // `chips` is a list of short strings; `children` renders under the summary
-// (e.g. actions on Trip detail).
+// (e.g. actions on Trip detail). A long summary shows two lines and More.
+const LONG = 120;
 export default function ItineraryHero({ destination, title, dates, chips = [], summary, children }) {
+  const [whole, setWhole] = useState(false);
+  const long = (summary || "").length > LONG;
   return (
     <section className="relative overflow-hidden rounded-[24px] min-h-[280px] sm:min-h-[320px] flex items-end bg-raised">
       <SmartImage
@@ -33,7 +37,21 @@ export default function ItineraryHero({ destination, title, dates, chips = [], s
             ))}
           </div>
         )}
-        {summary && <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-white/90 max-w-[70ch]">{summary}</p>}
+        {summary && (
+          <div className="mt-3 max-w-[70ch]">
+            <p className={`text-sm sm:text-[15px] leading-relaxed text-white/90 ${long && !whole ? "line-clamp-2" : ""}`}>{summary}</p>
+            {long && (
+              <button
+                type="button"
+                aria-expanded={whole}
+                onClick={() => setWhole((v) => !v)}
+                className="mt-1 -ml-1 min-h-[32px] rounded px-1 text-[13px] font-semibold text-white underline underline-offset-2 hover:no-underline"
+              >
+                {whole ? "Less" : "More"}
+              </button>
+            )}
+          </div>
+        )}
         {children}
       </div>
     </section>

@@ -60,7 +60,7 @@ export default function DestinationCard({ destination: d, onSelect, className = 
           {tagline && (
             <p className="grid grid-rows-[0fr] opacity-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100">
               <span className="overflow-hidden">
-                <span className="block pt-1 text-[13px] leading-snug text-white line-clamp-2">{tagline}</span>
+                <span className="pt-1 text-[13px] leading-snug text-white line-clamp-2">{tagline}</span>
               </span>
             </p>
           )}

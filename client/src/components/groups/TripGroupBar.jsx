@@ -24,10 +24,9 @@ const first = (name = "") => name.split(" ")[0] || "Someone";
 
 // Who you are to the trip, and how changes happen
 function roleText(access) {
-  const how = access.group.editMode === "leaders" ? "the leaders edit it" : "members suggest changes for a leader to accept";
-  if (access.isOwner) return `${access.groupRole === "leader" ? "You made it and lead the group" : "You made it"} · ${how}`;
-  if (access.role === "leader") return `${access.groupRole === "leader" ? "You lead the group" : "You're a co-leader"} · ${how}`;
-  return access.canSuggest ? "You can suggest changes; a leader accepts them" : "Only the leaders change this trip";
+  if (access.isOwner) return access.groupRole === "leader" ? "You made it and lead the group" : "You made it";
+  if (access.role === "leader") return access.groupRole === "leader" ? "You lead the group" : "You're a co-leader";
+  return access.canSuggest ? "You can suggest changes" : "Only the leaders change this trip";
 }
 
 export default function TripGroupBar({ tripId, version, access, onTrip }) {
