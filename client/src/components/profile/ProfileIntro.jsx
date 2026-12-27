@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, MapPin, Pencil, Settings, UserPlus } from "lucide-react";
+import { ArrowRight, Ban, Check, Flag, MapPin, Pencil, Settings, UserPlus } from "lucide-react";
+import MoreMenu from "../safety/MoreMenu";
 import SmartImage from "../SmartImage";
 import { Avatar, Button, Chip, ScrollRow, labelClasses } from "../ui";
 import { INTERESTS, formatTripDates } from "../../utils/tripOptions";
@@ -11,7 +12,8 @@ const interestColor = (name) => INTERESTS.find((i) => i.value === name)?.color;
 // The person, beside their globe: photo, name, bio, numbers, next trip and
 // Dream passport. onStat(id) opens a number's tab or list; onTrip(trip) finds a
 // trip on the globe.
-export default function ProfileIntro({ profile, viewer, trips, posts, spots, onStat, onTrip, onEdit, onFollow }) {
+// someone else's: Follow, and a ⋯ with Report and Block (onSafety("report" | "block" | "unblock"))
+export default function ProfileIntro({ profile, viewer, trips, posts, spots, onStat, onTrip, onEdit, onFollow, onSafety }) {
   const own = profile.isSelf;
   const interests = profile.travelInterests;
   const shared = own ? [] : interests.filter((i) => viewer.travelInterests?.includes(i));
@@ -92,9 +94,22 @@ export default function ProfileIntro({ profile, viewer, trips, posts, spots, onS
             <Button as={Link} to="/settings" variant="secondary" iconOnly icon={Settings} aria-label="Settings" />
           </div>
         ) : (
-          <Button variant={profile.isFollowing ? "secondary" : "primary"} icon={profile.isFollowing ? Check : UserPlus} onClick={onFollow} aria-pressed={profile.isFollowing}>
-            {profile.isFollowing ? "Following" : "Follow"}
-          </Button>
+          <div className="flex gap-2">
+            {profile.blocked ? (
+              <Button variant="secondary" icon={Ban} onClick={() => onSafety("unblock")}>Unblock</Button>
+            ) : (
+              <Button variant={profile.isFollowing ? "secondary" : "primary"} icon={profile.isFollowing ? Check : UserPlus} onClick={onFollow} aria-pressed={profile.isFollowing}>
+                {profile.isFollowing ? "Following" : "Follow"}
+              </Button>
+            )}
+            <MoreMenu
+              label={`More for ${profile.name}`}
+              items={[
+                { label: "Report account", icon: Flag, danger: true, onClick: () => onSafety("report") },
+                ...(profile.blocked ? [] : [{ label: `Block ${profile.username ? `@${profile.username}` : profile.name}`, icon: Ban, danger: true, onClick: () => onSafety("block") }]),
+              ]}
+            />
+          </div>
         )}
       </div>
 

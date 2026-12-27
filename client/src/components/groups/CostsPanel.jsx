@@ -142,13 +142,105 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
   const settleRows = [...settle.filter(involvesMe), ...settle.filter((s) => !involvesMe(s))];
   const openCosts = data.costs.filter((c) => !c.settled);
   const openPayments = data.payments.filter((p) => !p.settled);
-  const history = [
-    ...data.costs.filter((c) => c.settled).map((c) => ({ key: `c${c.id}`, cost: c, day: String(c.date).slice(0, 10) })),
-    ...data.payments.filter((p) => p.settled).map((p) => ({ key: `p${p.id}`, pay: p, day: new Date(p.at).toISOString().slice(0, 10) })),
-  ].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  // Settled costs, one line each; their payments show inside them
+  const history = data.costs.filter((c) => c.settled);
+
+  // "Leo owes you", "You owe Maya", "Leo owes Maya"
+  const owesLine = (from, to) =>
+    sameId(from, me) ? `You owe ${nameOf(to)}` : sameId(to, me) ? `${nameOf(from)} owes you` : `${nameOf(from)} owes ${nameOf(to)}`;
+  const paidLine = (from, to) =>
+    sameId(from, me) ? `You paid ${nameOf(to)}` : sameId(to, me) ? `${nameOf(from)} paid you` : `${nameOf(from)} paid ${nameOf(to)}`;
+  // One cost: a line, and tapped open, who paid it and who has paid them back
+  const costRow = (c, done = false) => {
+    const on = openRow === c.id;
+    const panel = `cost-${c.id}`;
+    const meta = [
+      !tripId && data.trips.length > 1 ? tripTitle(c.trip) : null,
+      `${nameOf(c.paidBy)} paid`,
+      dayText(c.date),
+    ].filter(Boolean).join(" · ");
+    const own = c.people.find((p) => sameId(p.user, c.paidBy))?.owe || 0;
+    return (
+      <li key={c.id}>
+        <button
+          type="button"
+          aria-expanded={on}
+          aria-controls={panel}
+          onClick={() => setOpenRow(on ? null : c.id)}
+          className="flex min-h-[56px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-raised"
+        >
+          {done && <Check size={16} strokeWidth={2.4} aria-hidden="true" className="shrink-0 text-teal-soft light:text-teal-deep" />}
+          <span className="min-w-0 flex-1">
+            <span className={`block truncate text-sm font-semibold ${done ? "text-text-2" : ""}`}>{c.title}</span>
+            <span className="block truncate text-[12px] text-text-muted">{meta}</span>
+          </span>
+          <span className="shrink-0 text-right">
+            <span className={`block text-sm font-bold ${done ? "text-text-2" : ""}`}>{money(c.amount, c.currency)}</span>
+            {c.currency !== c.homeCurrency && <span className="block text-[12px] text-text-muted">{money(c.home, c.homeCurrency)}</span>}
+          </span>
+          <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-text-muted transition-transform ${on ? "rotate-180" : ""}`} />
+        </button>
+        {on && (
+          <div id={panel} className="menu-in space-y-2.5 px-3 pb-3.5 text-[13px] text-text-2">
+            <p>
+              <b className="text-text">{sameId(c.paidBy, me) ? "You" : fullName(c.paidBy)}</b> paid {money(c.home, c.homeCurrency)}
+              {own > 0 ? ` (${sameId(c.paidBy, me) ? "your" : "their"} own share ${money(own, c.homeCurrency)})` : ""}
+            </p>
+            {c.parts.length > 0 && (
+              <ul className="divide-y divide-line-soft rounded-xl bg-bg/60">
+                {c.parts.map((x) => {
+                  const full = x.paid >= x.owe;
+                  return (
+                    <li key={String(x.user)} className="flex items-center gap-2.5 px-3 py-2">
+                      <Avatar name={data.people[x.user]?.name} src={data.people[x.user]?.profilePicture} seed={x.user} size={28} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-text">{full ? paidLine(x.user, c.paidBy) : owesLine(x.user, c.paidBy)}</span>
+                        <span className="block text-[12px] text-text-muted">{money(x.owe, c.homeCurrency)}{full && x.at ? ` · ${shortDate(x.at)}` : ""}</span>
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${
+                          full ? "bg-teal/15 text-teal-soft light:text-teal-deep" : x.paid > 0 ? "bg-amber/15 text-amber-soft light:text-amber-deep" : "bg-coral/15 text-coral-soft light:text-coral-deep"
+                        }`}
+                      >
+                        {full ? "Paid" : x.paid > 0 ? `${money(x.paid, c.homeCurrency)} paid` : "Not paid yet"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {c.canChange && (
+              <Button variant="secondary" className="!h-9 !px-3 !text-[13px]" onClick={() => setEditing({ cost: c })}>Change it</Button>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  };
 
   return (
     <div className="space-y-6">
+      {data.balances.length > 0 && (
+        <section aria-label="Your balance">
+          <div className={`rounded-card border p-4 ${tone}`}>
+            <p className="text-[13px] font-semibold text-text-2">Your balance · {where.replace(/^On /, "").replace(/^Across all the trips$/, "all trips")}</p>
+            {allSquare ? (
+              <p className="mt-1 font-display text-[30px] font-bold leading-tight text-text">You're all square</p>
+            ) : (
+              [...owing, ...owedTo].map((s) => (
+                <p
+                  key={s.currency}
+                  className={`mt-1 font-display font-bold leading-tight ${owing.length + owedTo.length > 1 ? "text-[24px]" : "text-[30px]"} ${s.net < 0 ? "text-coral-soft light:text-coral-deep" : "text-lime light:text-lime-deep"}`}
+                >
+                  {s.net < 0 ? `You owe ${money(-s.net, s.currency)}` : `You're owed ${money(s.net, s.currency)}`}
+                </p>
+              ))
+            )}
+            {!allSquare && squareIn.length > 0 && <p className="mt-1 text-[13px] text-text-2">Square in {squareIn.join(" and ")}</p>}
+            <p className="mt-1 text-[13px] text-text-muted">{standing.map((s) => money(s.total, s.currency)).join(" · ")} spent</p>
+          </div>
+        </section>
+      )}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start">
         <div role="group" aria-label="Which trips" className="flex min-w-0 flex-1 flex-wrap gap-2">
           {[{ id: "", title: "All trips" }, ...data.trips].map((t) => {
@@ -199,24 +291,6 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
         </div>
       ) : (
         <>
-          <div className={`rounded-card border p-4 ${tone}`}>
-            <p className="text-[13px] text-text-2">{where}</p>
-            {allSquare ? (
-              <p className="mt-0.5 font-display text-[26px] font-bold leading-tight text-text">You're all square</p>
-            ) : (
-              [...owing, ...owedTo].map((s) => (
-                <p
-                  key={s.currency}
-                  className={`mt-0.5 font-display font-bold leading-tight ${owing.length + owedTo.length > 1 ? "text-[22px]" : "text-[26px]"} ${s.net < 0 ? "text-coral-soft light:text-coral-deep" : "text-lime light:text-lime-deep"}`}
-                >
-                  {s.net < 0 ? `You owe ${money(-s.net, s.currency)}` : `You're owed ${money(s.net, s.currency)}`}
-                </p>
-              ))
-            )}
-            {!allSquare && squareIn.length > 0 && <p className="mt-1 text-[13px] text-text-2">Square in {squareIn.join(" and ")}</p>}
-            <p className="mt-1 text-[13px] text-text-muted">{standing.map((s) => money(s.total, s.currency)).join(" · ")} spent</p>
-          </div>
-
           {settleRows.length > 0 && (
             <div>
               <h2 className="mb-2 text-sm font-bold text-text-2">Settle up</h2>
@@ -286,37 +360,7 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
         <div>
           <h2 className="mb-2 text-sm font-bold text-text-2">Costs · {openCosts.length}</h2>
           <ul className="rounded-card border border-line bg-surface divide-y divide-line">
-            {openCosts.map((c) => {
-              const meta = [
-                !tripId && data.trips.length > 1 ? tripTitle(c.trip) : null,
-                `${nameOf(c.paidBy)} paid`,
-                c.mode === "exact" ? "by amounts" : ((n) => `${n} ${n === 1 ? "share" : "shares"}`)(c.people.reduce((a, p) => a + (p.share || 0), 0)),
-                dayText(c.date),
-              ].filter(Boolean).join(" · ");
-              const body = (
-                <>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold break-words">{c.title}</span>
-                    <span className="block text-[12px] text-text-muted">{meta}</span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-sm font-bold">{money(c.amount, c.currency)}</span>
-                    {c.currency !== c.homeCurrency && <span className="block text-[12px] text-text-muted">{money(c.home, c.homeCurrency)}</span>}
-                  </span>
-                </>
-              );
-              return (
-                <li key={c.id}>
-                  {c.canChange ? (
-                    <button type="button" onClick={() => setEditing({ cost: c })} aria-label={`Change ${c.title}, ${money(c.amount, c.currency)}`} className="flex min-h-[56px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-raised">
-                      {body}
-                    </button>
-                  ) : (
-                    <div className="flex min-h-[56px] items-center gap-3 px-3 py-2">{body}</div>
-                  )}
-                </li>
-              );
-            })}
+            {openCosts.map((c) => costRow(c))}
           </ul>
         </div>
       )}
@@ -345,64 +389,7 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
         <div>
           <h2 className="mb-2 text-sm font-bold text-text-2">History · {history.length}</h2>
           <ul className="rounded-card border border-line bg-surface divide-y divide-line">
-            {(allHistory ? history : history.slice(0, HISTORY_SHOWN)).map((h) => {
-              const on = openRow === h.key;
-              const c = h.cost;
-              const p = h.pay;
-              const panel = `history-${h.key}`;
-              return (
-                <li key={h.key}>
-                  <button
-                    type="button"
-                    aria-expanded={on}
-                    aria-controls={panel}
-                    onClick={() => setOpenRow(on ? null : h.key)}
-                    className="flex min-h-[48px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-raised"
-                  >
-                    <Check size={16} strokeWidth={2.4} aria-hidden="true" className="shrink-0 text-teal-soft light:text-teal-deep" />
-                    <span className="min-w-0 flex-1 truncate text-sm text-text-2">
-                      {c ? c.title : `${nameOf(p.from)} paid ${sameId(p.to, me) ? "you" : nameOf(p.to)}`}
-                    </span>
-                    <span className="shrink-0 text-sm font-semibold text-text-2">{c ? money(c.amount, c.currency) : money(p.amount, p.currency)}</span>
-                    <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-text-muted transition-transform ${on ? "rotate-180" : ""}`} />
-                  </button>
-                  {on && (
-                    <div id={panel} className="menu-in space-y-2 px-3 pb-3 pl-10 text-[13px] text-text-2">
-                      {c ? (
-                        <>
-                          <p>
-                            {fullName(c.paidBy)} paid · {dayText(c.date)}
-                            {data.trips.length > 1 ? ` · ${tripTitle(c.trip)}` : ""}
-                            {c.currency !== c.homeCurrency ? ` · ${money(c.home, c.homeCurrency)}` : ""}
-                          </p>
-                          <ul className="space-y-0.5">
-                            {c.people.map((x) => (
-                              <li key={String(x.user)} className="flex justify-between gap-3">
-                                <span className="min-w-0 truncate">{fullName(x.user)}</span>
-                                <span className="shrink-0">{money(x.owe, c.homeCurrency)}</span>
-                              </li>
-                            ))}
-                          </ul>
-                          {c.canChange && (
-                            <Button variant="secondary" className="!h-9 !px-3 !text-[13px]" onClick={() => setEditing({ cost: c })}>Change it</Button>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <p>
-                            {fullName(p.from)} paid {sameId(p.to, me) ? "you" : fullName(p.to)} · {shortDate(p.at)}
-                            {p.trip && data.trips.length > 1 ? ` · ${tripTitle(p.trip)}` : ""}
-                          </p>
-                          {p.canUndo && (
-                            <Button variant="ghost" icon={Undo2} className="!h-9 !px-3 !text-[13px]" onClick={() => undo(p)}>Undo</Button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
+            {(allHistory ? history : history.slice(0, HISTORY_SHOWN)).map((c) => costRow(c, true))}
           </ul>
           {history.length > HISTORY_SHOWN && (
             <Button variant="ghost" className="mt-1 !h-10 !text-[13px]" onClick={() => setAllHistory((v) => !v)}>

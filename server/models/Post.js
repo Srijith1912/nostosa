@@ -77,6 +77,17 @@ const postSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Hidden from everyone but its author after 3 reports, until the admin
+    // keeps it (back to null) or removes it (removedAt)
+    hiddenAt: {
+      type: Date,
+      default: null,
+    },
+    // Removed by the admin: shown to nobody
+    removedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );

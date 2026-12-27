@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { MessageCircle, UsersRound } from "lucide-react";
+import { Flag, MessageCircle, UsersRound } from "lucide-react";
+import ReportDialog from "../safety/ReportDialog";
 import { Button, Card } from "../ui";
 import { GroupTile, KindChip } from "./groupParts";
 import { peopleCount } from "./groupData";
@@ -12,6 +13,8 @@ import { errorText } from "../../services/serverStatus";
 export default function JoinCard({ group, code, onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState(false);
 
   const run = async (call, fallback) => {
     setBusy(true);
@@ -79,7 +82,21 @@ export default function JoinCard({ group, code, onChange }) {
         {actions}
         <p className="mt-3 text-[13px] text-text-muted leading-snug">{note}</p>
         {error && <p role="alert" className="mt-2 text-sm text-coral-soft light:text-coral-deep">{error}</p>}
+        {group.kind !== "private" && (
+          <button
+            type="button"
+            disabled={reported}
+            onClick={() => setReporting(true)}
+            className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-text-muted hover:bg-raised hover:text-text disabled:hover:bg-transparent"
+          >
+            <Flag size={14} aria-hidden="true" />
+            {reported ? "Reported. Thanks for telling us." : "Report the group"}
+          </button>
+        )}
       </div>
+      {reporting && (
+        <ReportDialog target={{ kind: "group", id: group.id }} who={group.name} onSent={() => setReported(true)} onClose={() => setReporting(false)} />
+      )}
     </Card>
   );
 }

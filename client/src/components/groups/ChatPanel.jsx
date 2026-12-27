@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, Check, Copy, ImagePlus, Images, Loader2, MapPinned, MoreHorizontal, Navigation, Plus, Reply, SendHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDown, Ban, Check, Copy, Flag, ImagePlus, Images, Loader2, MapPinned, MoreHorizontal, Navigation, Plus, Reply, SendHorizontal, Trash2, X } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Avatar, Button, ConfirmDialog, Dialog } from "../ui";
 import ShareToChatDialog from "./ShareToChatDialog";
 import MessageMenu from "./MessageMenu";
 import PinchZoom from "../PinchZoom";
 import DeleteVoteCard from "./DeleteVoteCard";
+import ReportDialog from "../safety/ReportDialog";
+import BlockDialog from "../safety/BlockDialog";
 import { deleteMessage, listMessages, removePhoto, sendMessage } from "../../services/groupService";
 import { addChatPhotoToAlbum } from "../../services/tripExtrasService";
 import { errorText, isOffline } from "../../services/serverStatus";
@@ -97,7 +99,27 @@ function ShareCard({ share }) {
 const HOLD = 450;
 const photoAt = (el) => el.closest?.("[data-photo]")?.dataset.photo || null;
 
-function Message({ m, head, tail, selected, onMenu }) {
+// A message from someone you blocked folds into one line, with Show
+function Message(props) {
+  const [show, setShow] = useState(false);
+  if (props.m.fromBlocked && !show) {
+    return (
+      <div className={`flex items-center gap-2 ${props.head ? "mt-3" : "mt-1"}`}>
+        <span className="w-8 shrink-0" aria-hidden="true" />
+        <p className="flex min-h-[36px] items-center gap-2 rounded-full border border-dashed border-line px-3 text-[13px] text-text-muted">
+          <Ban size={14} aria-hidden="true" />
+          A message from someone you blocked
+          <button type="button" onClick={() => setShow(true)} className="-mr-1 min-h-[36px] rounded-full px-2 font-semibold text-text-2 hover:text-text">
+            Show
+          </button>
+        </p>
+      </div>
+    );
+  }
+  return <ShownMessage {...props} />;
+}
+
+function ShownMessage({ m, head, tail, selected, onMenu }) {
   const press = useRef(null);
   const [pressing, setPressing] = useState(false);
   useEffect(() => () => clearTimeout(press.current?.timer), []);
@@ -167,7 +189,7 @@ function Message({ m, head, tail, selected, onMenu }) {
               </p>
             )}
             {m.deleted ? (
-              <p className="italic text-text-muted">{m.deletedBy === "leader" ? "Message deleted by a leader" : "Message deleted"}</p>
+              <p className="italic text-text-muted">{m.deletedBy === "admin" ? "Message removed" : m.deletedBy === "leader" ? "Message deleted by a leader" : "Message deleted"}</p>
             ) : (
               m.text && <p className={`whitespace-pre-wrap break-words ${filled ? "text-accent-on" : "text-text"}`}>{m.text}</p>
             )}
@@ -238,6 +260,7 @@ export default function ChatPanel({ group, me, onChange }) {
   const [askPhoto, setAskPhoto] = useState(null); // { m, url } behind "Remove this photo?"
   const [albumFor, setAlbumFor] = useState(null); // { m, urls, trip? }: trip set = "Add to the album?", else which trip
   const [note, setNote] = useState(""); // a short "done" line above the composer
+  const [safety, setSafety] = useState(null); // { kind: "report" | "block", m }
   const [canModerate, setCanModerate] = useState(false);
   const [newBelow, setNewBelow] = useState(0);
   const [adding, setAdding] = useState(false); // the ＋ menu
@@ -490,6 +513,10 @@ export default function ChatPanel({ group, me, onChange }) {
     }
     items.push({ icon: Trash2, label: "Delete for me", gap: items.length > 0, onClick: () => setAsking({ m, who: "me" }) });
     if (forEveryone) items.push({ icon: Trash2, label: "Delete for everyone", danger: true, onClick: () => setAsking({ m, who: "everyone" }) });
+    if (!m.mine && !m.deleted && m.user) {
+      items.push({ icon: Flag, label: "Report message", gap: true, danger: true, onClick: () => setSafety({ kind: "report", m }) });
+      if (!m.fromBlocked) items.push({ icon: Ban, label: `Block ${first(m.user.name)}`, danger: true, onClick: () => setSafety({ kind: "block", m }) });
+    }
     const note = !photo && m.photos?.length > 1 && (forEveryone || notIn.length) ? `For just one photo, ${coarse ? "hold" : "right-click"} it.` : "";
     return { items, note };
   };
@@ -689,6 +716,25 @@ export default function ChatPanel({ group, me, onChange }) {
             input.current?.focus();
           }}
           onClose={() => setPicking(false)}
+        />
+      )}
+      {safety?.kind === "report" && (
+        <ReportDialog
+          target={{ kind: "message", id: safety.m.id, parent: group.id }}
+          who={first(safety.m.user?.name)}
+          onSent={() => setNote("Thanks for telling us. We'll look at it.")}
+          onClose={() => setSafety(null)}
+        />
+      )}
+      {safety?.kind === "block" && (
+        <BlockDialog
+          person={{ id: safety.m.user.id, name: safety.m.user.name, username: safety.m.user.username }}
+          onBlocked={() => {
+            const who = safety.m.user.id;
+            setState((s) => ({ ...s, messages: s.messages.map((x) => (x.user?.id === who && !x.deleted ? { ...x, fromBlocked: true } : x)) }));
+            setNote(`You blocked ${first(safety.m.user.name)}. Their messages fold away.`);
+          }}
+          onClose={() => setSafety(null)}
         />
       )}
       {menu && (

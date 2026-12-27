@@ -8,6 +8,7 @@ const { ObjectId } = mongoose.Schema.Types;
 //
 // type: group_invite · join_request · join_accepted · made_coleader ·
 //       new_leader · delete_vote · delete_vote_passed · group_deleted · removed ·
+//       (reports, a warning) post_removed · comment_removed · message_removed · group_removed ·
 //       (trips) link_request · link_accepted · link_declined · trip_linked ·
 //       trip_unlinked · trip_changed · trip_suggestion · suggestion_accepted ·
 //       suggestion_declined · trip_deleted (its maker deleted it) · chat

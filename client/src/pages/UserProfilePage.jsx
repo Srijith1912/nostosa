@@ -16,6 +16,9 @@ import { Button, Chip, Tabs } from "../components/ui";
 import { getPostsByUser, getSavedPosts } from "../services/postService";
 import { setTripOnProfile } from "../services/tripService";
 import { getUserProfile, getUserTrips, toggleFollow } from "../services/userService";
+import { unblockUser } from "../services/safetyService";
+import ReportDialog from "../components/safety/ReportDialog";
+import BlockDialog from "../components/safety/BlockDialog";
 import { postPhotos } from "../utils/posts";
 
 // Posts without photos take turns through these, so neighbours differ. Counted
@@ -80,8 +83,9 @@ function Profile({ userId }) {
   const [lists, setLists] = useState({ posts: null, saved: null, archived: null });
   const [chosen, setChosen] = useState(null); // on the globe: a stop's id, or a place from Spin or the map
   const [from, setFrom] = useState(null); // the stop whose posts are shown
-  const [popup, setPopup] = useState(null); // "edit", "followers" or "following"
+  const [popup, setPopup] = useState(null); // "edit", "followers", "following", "report" or "block"
   const [notice, setNotice] = useState("");
+  const [said, setSaid] = useState(""); // what report, block or unblock just did
   const top = useRef(null);
   const sections = useRef(null);
 
@@ -212,6 +216,18 @@ function Profile({ userId }) {
       flip();
     }
   };
+  // Report, block, unblock (someone else's profile)
+  const onSafety = async (what) => {
+    if (what !== "unblock") return setPopup(what);
+    try {
+      await unblockUser(userId);
+      setProfile((p) => ({ ...p, blocked: false }));
+      setSaid(`You unblocked ${profile.name}.`);
+      load("posts");
+    } catch {
+      setSaid("Couldn't unblock them. Try again.");
+    }
+  };
   const toggleTrip = async (trip) => {
     const patch = (values) => setTrips((all) => all.map((t) => (t._id === trip._id ? { ...t, ...values } : t)));
     const show = !trip.showOnProfile;
@@ -319,11 +335,15 @@ function Profile({ userId }) {
             onTrip={showTrip}
             onEdit={() => setPopup("edit")}
             onFollow={follow}
+            onSafety={onSafety}
           />
         </ProfileGlobe>
       </div>
 
       <div ref={sections} className={`${WIDE} min-h-[60vh] scroll-mt-[72px] pb-16 pt-8`}>
+        <p role="status" className="mb-4 text-sm font-medium text-text-2 empty:hidden">
+          {said}
+        </p>
         <div className="mb-6 flex flex-wrap items-center gap-3">
           <Tabs variant="pill" label="Profile sections" tabs={tabs} value={tab} onChange={openTab} />
           {filter && tab === "posts" && (
@@ -337,6 +357,25 @@ function Profile({ userId }) {
       </div>
 
       {popup === "edit" && <EditProfileDialog user={user} onSave={saveProfile} onClose={() => setPopup(null)} />}
+      {popup === "report" && (
+        <ReportDialog
+          target={{ kind: "user", id: userId }}
+          who={profile.username ? `@${profile.username}` : profile.name}
+          onSent={() => setSaid("Thanks for telling us. We'll look at it.")}
+          onClose={() => setPopup(null)}
+        />
+      )}
+      {popup === "block" && (
+        <BlockDialog
+          person={{ id: userId, name: profile.name, username: profile.username }}
+          onBlocked={() => {
+            setProfile((p) => ({ ...p, blocked: true, isFollowing: false, followerCount: Math.max(0, p.followerCount - (p.isFollowing ? 1 : 0)) }));
+            setSaid(`You blocked ${profile.name}. You can unblock them here or in Settings.`);
+            load("posts");
+          }}
+          onClose={() => setPopup(null)}
+        />
+      )}
       {(popup === "followers" || popup === "following") && (
         <PeopleDialog
           userId={userId}

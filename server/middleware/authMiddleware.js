@@ -24,7 +24,7 @@ const authMiddleware = async (req, res, next) => {
 
   let user;
   try {
-    user = await User.findById(decoded.id).select("sessionsFrom").lean();
+    user = await User.findById(decoded.id).select("sessionsFrom bannedAt").lean();
   } catch (error) {
     if (error.name === "CastError") return refuse(res, "Invalid or expired token");
     // The database being unreachable isn't a reason to log someone out
@@ -32,6 +32,7 @@ const authMiddleware = async (req, res, next) => {
     return res.status(503).json({ success: false, message: "Couldn't check your login. Try again." });
   }
   if (!user) return refuse(res, "This account no longer exists");
+  if (user.bannedAt) return refuse(res, "This account has been banned.");
   if (user.sessionsFrom && decoded.iat < Math.floor(user.sessionsFrom.getTime() / 1000)) {
     return refuse(res, "Please log in again");
   }

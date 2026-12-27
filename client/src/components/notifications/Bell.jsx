@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bell as BellIcon, Check, Crown, History, Link2, Link2Off, LogOut, Map as MapIcon, MessageCircle, Send, ShieldCheck, Trash2, UserPlus, Users, Vote, X } from "lucide-react";
+import { Bell as BellIcon, Check, Crown, History, Link2, Link2Off, LogOut, Map as MapIcon, MessageCircle, Send, ShieldAlert, ShieldCheck, Trash2, UserPlus, Users, Vote, X } from "lucide-react";
 import Avatar from "../ui/Avatar";
 import Button from "../ui/Button";
 import { listNotifications, markRead, unreadCount } from "../../services/notificationService";
@@ -13,6 +13,8 @@ import { errorText, isOffline } from "../../services/serverStatus";
 // Opening the list marks it read.
 
 const EVERY = 60_000;
+
+const quoted = (n) => (n.data?.text ? <> "<b>{n.data.text}</b>"</> : "");
 
 // The words and where a line leads, by type (server: utils/groups.js notify)
 function describe(n) {
@@ -75,6 +77,15 @@ function describe(n) {
       return { icon: Vote, tone: "violet", text: <><b>{who}</b> started a vote to delete <b>{trip}</b> in <b>{group}</b></>, to };
     case "trip_deleted":
       return { icon: Trash2, tone: "coral", text: <><b>{who}</b> deleted their trip <b>{trip}</b> from <b>{group}</b></>, to };
+    // Warnings after the admin removed something that was reported
+    case "post_removed":
+      return { icon: ShieldAlert, tone: "coral", text: <>Your post{quoted(n)} was removed after reports. Please keep to the community rules.</>, to: null };
+    case "comment_removed":
+      return { icon: ShieldAlert, tone: "coral", text: <>Your comment{quoted(n)} was removed after reports. Please keep to the community rules.</>, to: null };
+    case "message_removed":
+      return { icon: ShieldAlert, tone: "coral", text: <>Your message{quoted(n)} in <b>{group}</b> was removed after reports. Please keep to the community rules.</>, to };
+    case "group_removed":
+      return { icon: ShieldAlert, tone: "coral", text: <>Your group <b>{n.data?.name || "a group"}</b> was removed after reports. Please keep to the community rules.</>, to: null };
     default:
       return { icon: BellIcon, tone: "sky", text: <>Something new in <b>{group}</b></>, to };
   }

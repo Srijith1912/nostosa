@@ -46,6 +46,7 @@ app.use("/api/photos", photoRoutes);
 app.use("/api/geo", geoRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/reports", require("./routes/reportRoutes"));
 
 const PORT = process.env.PORT || 5000;
 

@@ -7,8 +7,10 @@ import { dayLabel, placeLabel, stopDay } from "../../utils/places";
 import { dayWalkText, legText } from "../../utils/routes";
 
 // DayCard (docs/DESIGN_SYSTEM.md §4): coloured day pill + theme, then activity
-// rows: time · 72×56 photo · title and one line of the description (the rest
-// is in the place card, or a tap on the line opens it). On phones the
+// rows: time · 72×56 photo · title, the place line and the walk. With
+// onOpenPlace (a saved trip) every row opens its card, which has the plan's
+// words; without it (the Planner) one line of the words shows and a tap
+// opens them. On phones the
 // time sits above the title, so titles get the width. The header is a
 // full-width button that collapses and expands the day.
 //
@@ -66,7 +68,8 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
         <ol id={bodyId} className="px-4 sm:px-5 pb-2 divide-y divide-line-soft">
           {day.activities?.map((activity, i) => {
             const info = places?.[placeLabel(activity)] || null;
-            const sheet = Boolean(info && onOpenPlace);
+            // On a saved trip every stop opens its card, where its words are
+            const sheet = Boolean(onOpenPlace);
             const body = (
               <>
                 <span className="hidden sm:block pt-0.5 text-[13px] font-medium text-text-muted break-words">{activity.time}</span>
@@ -82,9 +85,7 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
                 <span className="block min-w-0">
                   {activity.time && <span className="sm:hidden block text-[12px] font-medium text-text-muted">{activity.time}</span>}
                   <span className="block font-semibold text-text leading-snug">{activity.title}</span>
-                  {activity.description && (sheet ? (
-                    <span className="mt-0.5 text-sm text-text-muted line-clamp-1">{activity.description}</span>
-                  ) : (
+                  {activity.description && !sheet && (
                     <button
                       type="button"
                       aria-expanded={opened.has(i)}
@@ -97,7 +98,7 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
                     >
                       {activity.description}
                     </button>
-                  ))}
+                  )}
                   <PlaceLine info={info} iso={iso} />
                 </span>
               </>

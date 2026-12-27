@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Compass, Download, GalleryVerticalEnd, LogIn, LogOut, Luggage, Mail, Menu, Moon, Settings, Share2, Shield, SquarePlus, Sun, User, UsersRound, X,
+  Compass, Download, Flag, GalleryVerticalEnd, LogIn, LogOut, Luggage, Mail, Menu, Moon, Settings, Share2, Shield, SquarePlus, Sun, User, UsersRound, X,
 } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 import Avatar from "./ui/Avatar";
@@ -253,6 +253,7 @@ export default function Navbar({ variant = "app" }) {
                       <>
                         <Item to={`/profile/${user.id}`} icon={User}>My profile</Item>
                         <Item to="/settings" icon={Settings}>Settings</Item>
+                        {user.isAdmin && <Item to="/admin/reports" icon={Flag}>Reports</Item>}
                       </>
                     ) : (
                       <Item to="/login" icon={LogIn} plain>Log in</Item>

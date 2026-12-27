@@ -76,12 +76,10 @@ function PhaseAction({ trip, packing, onAction }) {
 export function TripCard({ trip, packing, onAction }) {
   const color = whoColor(trip.travellers);
   return (
-    <article className="group/card flex flex-col">
-      <Link
-        to={`/trips/${trip._id}`}
-        aria-label={trip.title}
-        className="relative block aspect-[16/10] overflow-hidden rounded-[22px] bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
+    // The whole card opens the trip (the title's link stretches over it);
+    // the menu and the buttons sit above it
+    <article className="group/card relative flex flex-col">
+      <div className="relative block aspect-[16/10] overflow-hidden rounded-[22px] bg-raised">
         <SmartImage query={trip.destination} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover/card:scale-[1.04]" />
         {color && <span className="absolute left-3 top-3"><Chip variant="label" color={color}>{travellersLabel(trip.travellers)}</Chip></span>}
         <span className="absolute right-3 top-3"><PhaseChip trip={trip} /></span>
@@ -90,18 +88,20 @@ export function TripCard({ trip, packing, onAction }) {
             <Eye size={16} aria-label="On your profile" />
           </span>
         )}
-      </Link>
+      </div>
       <div className="mt-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-display text-lg font-semibold leading-snug">{trip.title}</h3>
+          <h3 className="truncate font-display text-lg font-semibold leading-snug">
+            <Link to={`/trips/${trip._id}`} className="after:absolute after:inset-0 after:z-[1] after:content-[''] focus-visible:outline-none focus-visible:after:rounded-[22px] focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent">{trip.title}</Link>
+          </h3>
           <p className="truncate text-[13px] text-text-2">
             {dates(trip)} · {plural(trip.duration, "day")} · {budgetLabel(trip.budget)}
           </p>
           <GroupLine trip={trip} />
         </div>
-        <TripMenu trip={trip} onAction={onAction} />
+        <div className="relative z-[2]"><TripMenu trip={trip} onAction={onAction} /></div>
       </div>
-      <div className="mt-2 empty:hidden">
+      <div className="relative z-[2] mt-2 empty:hidden">
         <PhaseAction trip={trip} packing={packing} onAction={onAction} />
       </div>
     </article>
@@ -111,8 +111,8 @@ export function TripCard({ trip, packing, onAction }) {
 // One line per trip, under the year strip
 export function TripRow({ trip, onAction }) {
   return (
-    <li className="group/card flex items-center gap-4 py-2.5">
-      <Link to={`/trips/${trip._id}`} className="flex min-w-0 flex-1 items-center gap-4">
+    <li className="group/card relative flex items-center gap-4 py-2.5">
+      <Link to={`/trips/${trip._id}`} className="flex min-w-0 flex-1 items-center gap-4 after:absolute after:inset-0 after:z-[1] after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent">
         <span className="relative h-16 w-24 shrink-0 overflow-hidden rounded-2xl bg-raised">
           <SmartImage query={trip.destination} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         </span>
@@ -128,7 +128,7 @@ export function TripRow({ trip, onAction }) {
         </span>
       </Link>
       <span className="hidden sm:block"><PhaseChip trip={trip} /></span>
-      <TripMenu trip={trip} onAction={onAction} />
+      <div className="relative z-[2]"><TripMenu trip={trip} onAction={onAction} /></div>
     </li>
   );
 }

@@ -12,6 +12,7 @@ const TripNote = require("../models/TripNote");
 const TripSuggestion = require("../models/TripSuggestion");
 const PackItem = require("../models/PackItem");
 const TripPhoto = require("../models/TripPhoto");
+const Report = require("../models/Report");
 const { changeGroup, deleteGroup, notify, removeMember } = require("../utils/groups");
 const { forgetPerson } = require("./notificationController");
 
@@ -132,9 +133,11 @@ exports.deleteAccount = async (req, res) => {
     await Post.updateMany({ "comments.likes": me }, { $pull: { "comments.$[].likes": me } });
     await Post.updateMany({ trip: { $in: tripIds } }, { $set: { trip: null } });
     await User.updateMany(
-      { $or: [{ followers: me }, { following: me }, { savedPosts: { $in: postIds } }] },
-      { $pull: { followers: me, following: me, savedPosts: { $in: postIds } } },
+      { $or: [{ followers: me }, { following: me }, { blocked: me }, { savedPosts: { $in: postIds } }] },
+      { $pull: { followers: me, following: me, blocked: me, savedPosts: { $in: postIds } } },
     );
+    // The reports they made go; reports about them stay for the admin
+    await Report.deleteMany({ reporter: me });
     // Out of every group, as if they'd left (a leader hands over), then off
     // every list they were waiting on, and out of the bell
     const groupIds = await Group.find({ "members.user": me }).distinct("_id");
