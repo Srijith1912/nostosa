@@ -82,9 +82,9 @@ const tileSkeletons = (count) =>
   ));
 
 const PLANNER_POINTS = [
-  { icon: CalendarDays, color: 'sky', text: 'A day-by-day plan in seconds, sized to your days and budget' },
-  { icon: MapIcon, color: 'teal', text: 'Every stop pinned on a map, with weather and a packing list' },
-  { icon: MessagesSquare, color: 'violet', text: 'Refine it by chatting: swap a day, add a hot spring, slow it down' },
+  { icon: CalendarDays, color: 'sky', text: 'A day-by-day plan in seconds, sized to your days and budget', short: 'A day-by-day plan in seconds' },
+  { icon: MapIcon, color: 'teal', text: 'Every stop pinned on a map, with weather and a packing list', short: 'Every stop on a map, with weather' },
+  { icon: MessagesSquare, color: 'violet', text: 'Refine it by chatting: swap a day, add a hot spring, slow it down', short: 'Change it by chatting' },
 ];
 
 const SAMPLE_DAYS = [
@@ -335,29 +335,33 @@ export default function ExplorePage() {
 
       {/* Plan with AI: a picture of the product, not live data */}
       <section className="max-w-page mx-auto w-full px-4 sm:px-8 pt-20 sm:pt-24">
-        <div className="rounded-[32px] bg-surface border border-line-soft p-6 sm:p-10 lg:p-14 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+        <div className="rounded-[28px] sm:rounded-[32px] bg-surface border border-line-soft p-5 sm:p-10 lg:p-14 grid grid-cols-1 lg:grid-cols-2 gap-7 sm:gap-10 lg:gap-14 items-center">
           <div>
             <p className={`${EYEBROW} text-teal-soft light:text-teal-deep mb-3`}>Plan with AI</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold leading-tight text-text">
+            <h2 className="font-display text-[26px] sm:text-4xl font-semibold leading-tight text-text">
               A whole trip, drafted before your coffee cools.
             </h2>
-            <p className="mt-4 text-lg text-text-2 max-w-[46ch]">
+            {/* Phones skip the intro: the points say it */}
+            <p className="mt-4 hidden sm:block text-lg text-text-2 max-w-[46ch]">
               Tell Nostosa where you're going and for how long. You get a plan you can actually use, then make it yours.
             </p>
-            <ul className="mt-7 space-y-4">
+            <ul className="mt-5 sm:mt-7 space-y-3 sm:space-y-4">
               {PLANNER_POINTS.map((point) => {
                 const PointIcon = point.icon;
                 return (
-                  <li key={point.text} className="flex items-center gap-4">
-                    <span className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center ${labelClasses(point.color).tint}`}>
-                      <PointIcon size={20} aria-hidden="true" />
+                  <li key={point.text} className="flex items-center gap-3 sm:gap-4">
+                    <span className={`shrink-0 w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center ${labelClasses(point.color).tint}`}>
+                      <PointIcon size={18} aria-hidden="true" />
                     </span>
-                    <span className="text-text">{point.text}</span>
+                    <span className="text-[15px] sm:text-base text-text">
+                      <span className="sm:hidden">{point.short}</span>
+                      <span className="hidden sm:inline">{point.text}</span>
+                    </span>
                   </li>
                 );
               })}
             </ul>
-            <Button as={Link} to={plannerTarget} size="lg" iconRight={ArrowRight} className="mt-8">
+            <Button as={Link} to={plannerTarget} size="lg" iconRight={ArrowRight} className="mt-6 sm:mt-8">
               Try the planner
             </Button>
           </div>
@@ -365,7 +369,7 @@ export default function ExplorePage() {
           <div
             role="img"
             aria-label="Example of a planned trip: four days in Reykjavík, with a chat refinement"
-            className="rounded-card bg-bg border border-line-soft p-5 sm:p-6 shadow-float"
+            className="rounded-card bg-bg border border-line-soft p-4 sm:p-6 shadow-float"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -374,9 +378,9 @@ export default function ExplorePage() {
               </div>
               <Chip color="teal">Saved</Chip>
             </div>
-            <div className="mt-5 space-y-3">
-              {SAMPLE_DAYS.map((d) => (
-                <div key={d.day} className={`border-l-[3px] ${labelClasses(d.color).border} rounded-r-xl bg-surface pl-4 pr-3 py-3`}>
+            <div className="mt-4 sm:mt-5 space-y-2.5 sm:space-y-3">
+              {SAMPLE_DAYS.map((d, i) => (
+                <div key={d.day} className={`${i > 0 ? 'hidden sm:block' : ''} border-l-[3px] ${labelClasses(d.color).border} rounded-r-xl bg-surface pl-4 pr-3 py-3`}>
                   <div className="flex items-center gap-2 min-w-0">
                     <Chip variant="label" color={d.color} className="shrink-0">{d.day}</Chip>
                     <p className="font-semibold text-text truncate min-w-0">{d.title}</p>
@@ -384,9 +388,12 @@ export default function ExplorePage() {
                   <p className="mt-1.5 text-[13px] text-text-muted">{d.text}</p>
                 </div>
               ))}
-              <p className="text-[13px] text-text-muted pl-1">+ 1 more day</p>
+              <p className="text-[13px] text-text-muted pl-1">
+                <span className="sm:hidden">+ 3 more days</span>
+                <span className="hidden sm:inline">+ 1 more day</span>
+              </p>
             </div>
-            <div className="mt-5 pt-5 border-t border-line-soft space-y-2.5">
+            <div className="mt-4 pt-4 sm:mt-5 sm:pt-5 border-t border-line-soft space-y-2.5">
               <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-raised px-4 py-2.5 text-sm text-text">
                 Can we fit in a hot spring?
               </p>

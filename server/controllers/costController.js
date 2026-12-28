@@ -162,6 +162,73 @@ function partsPaid(costs, payments, settled) {
   return byCost;
 }
 
+// A payment marked from All trips belongs to no trip. To show each trip's
+// own balance, it is shared out to the trips it pays off, in the order things
+// were added: first where the payer owes and the person paid is owed, then
+// where either is, then the trip most recently in that currency. The shares
+// always add up to the payment, so All trips is always the sum of the trips.
+// Map: payment id -> [{ trip, amount }]
+function shareOut(costs, payments) {
+  const when = (x) => new Date(x.createdAt).getTime() || 0;
+  const events = [
+    ...costs.map((c) => ({ at: when(c), cost: c })),
+    ...payments.map((p) => ({ at: when(p), pay: p })),
+  ].sort((a, b) => a.at - b.at || (a.cost && !b.cost ? -1 : b.cost && !a.cost ? 1 : 0));
+  const nets = new Map(); // "trip|currency" -> { user: net }
+  const order = []; // the trip keys, in the order they first had a cost
+  const netOf = (trip, currency) => {
+    const k = `${id(trip)}|${currency}`;
+    if (!nets.has(k)) {
+      nets.set(k, {});
+      order.push({ k, trip: id(trip), currency });
+    }
+    return nets.get(k);
+  };
+  const add = (net, u, v) => {
+    net[id(u)] = (net[id(u)] || 0) + v;
+  };
+  const shares = new Map();
+  for (const e of events) {
+    if (e.cost) {
+      const net = netOf(e.cost.trip, e.cost.homeCurrency);
+      add(net, e.cost.paidBy, e.cost.home);
+      for (const p of e.cost.people) add(net, p.user, -p.owe);
+      continue;
+    }
+    const p = e.pay;
+    const pay = (trip, amount) => {
+      if (amount <= 0) return;
+      const net = netOf(trip, p.currency);
+      add(net, p.from, amount);
+      add(net, p.to, -amount);
+      const list = shares.get(id(p._id)) || [];
+      const same = list.find((s) => s.trip === trip);
+      if (same) same.amount += amount;
+      else list.push({ trip, amount });
+      shares.set(id(p._id), list);
+    };
+    if (p.trip) {
+      pay(id(p.trip), p.amount);
+      continue;
+    }
+    const trips = order.filter((o) => o.currency === p.currency);
+    if (!trips.length) continue;
+    let left = p.amount;
+    const owes = (o) => Math.max(0, -(nets.get(o.k)[id(p.from)] || 0));
+    const owed = (o) => Math.max(0, nets.get(o.k)[id(p.to)] || 0);
+    for (const room of [(o) => Math.min(owes(o), owed(o)), owes, owed]) {
+      for (const o of trips) {
+        if (left <= 0) break;
+        const take = Math.min(left, room(o));
+        pay(o.trip, take);
+        left -= take;
+      }
+    }
+    if (left > 0) pay(trips[trips.length - 1].trip, left);
+  }
+  return shares;
+}
+
 const shapeCost = (c, group, me, settled = new Set(), parts = new Map()) => ({
   id: c._id,
   trip: c.trip,
@@ -218,7 +285,18 @@ exports.listCosts = async (req, res) => {
     if (one && !tripList.some((t) => id(t.id) === one)) throw new CostError(404, "That trip isn't in this group.");
 
     const costs = one ? allCosts.filter((c) => id(c.trip) === one) : allCosts;
-    const payments = await Payment.find(one ? { group: group._id, trip: one } : { group: group._id }).sort({ createdAt: -1 }).lean();
+    const allPayments = await Payment.find({ group: group._id }).sort({ createdAt: -1 }).lean();
+    // One trip: its own payments, and its share of those marked from All trips
+    // (`whole` is the full payment, which Undo takes back)
+    let payments = allPayments;
+    if (one) {
+      const shares = shareOut(allCosts, allPayments);
+      payments = allPayments.flatMap((p) => {
+        const share = (shares.get(id(p._id)) || []).find((s) => s.trip === one);
+        if (!share) return [];
+        return [p.trip || share.amount === p.amount ? p : { ...p, amount: share.amount, whole: p.amount }];
+      });
+    }
 
     // Everyone named anywhere, and whether they're still in the group
     const ids = new Set(group.members.map((m) => id(m.user)));
@@ -245,9 +323,15 @@ exports.listCosts = async (req, res) => {
         currency: p.currency,
         at: p.createdAt,
         settled: settled.has(id(p._id)),
+        ...(p.whole ? { whole: p.whole } : {}),
         canUndo: [p.markedBy, p.from, p.to].some((u) => sameId(u, me)) || leads(roleOf(group, me)),
       })),
       balances: balances(costs, payments),
+      // One trip: where you stand across all the group's trips, per currency,
+      // so the tab can say when other trips balance this one out
+      ...(one
+        ? { overall: Object.fromEntries(balances(allCosts, allPayments).map((b) => [b.currency, b.people.find((p) => sameId(p.id, me))?.net || 0])) }
+        : {}),
       people,
       members: group.members.map((m) => id(m.user)),
     });

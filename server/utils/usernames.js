@@ -1,7 +1,8 @@
 const crypto = require("crypto");
 const User = require("../models/User");
 
-// Usernames: the @tag people find and invite each other by. 3–20 characters,
+// Usernames: the @tag people find and invite each other by. 3–15 characters
+// (it was 20 until Dec 2026: a longer one already taken can be kept),
 // lower-case letters, numbers, dots and underscores; it starts and ends with a
 // letter or number and never has two dots in a row. Stored lower-case, so
 // "Asha.V" and "asha.v" are the same name.
@@ -12,14 +13,16 @@ const RESERVED = new Set([
   "settings", "login", "signup", "explore", "feed", "trips", "planner", "null", "undefined",
 ]);
 
+const MAX = 15;
 const PATTERN = /^[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/;
 
 // What's wrong with a username, in words, or "" when it's fine (taken or not
 // is checked separately).
-function usernameProblem(raw) {
+// current: the account's own username, which may keep the old length.
+function usernameProblem(raw, current = "") {
   const name = String(raw || "").trim().toLowerCase();
   if (name.length < 3) return "Use at least 3 characters.";
-  if (name.length > 20) return "Use 20 characters or fewer.";
+  if (name.length > (name === current ? 20 : MAX)) return `Use ${MAX} characters or fewer.`;
   if (!/^[a-z0-9._]+$/.test(name)) return "Use only letters, numbers, dots and underscores.";
   if (!PATTERN.test(name)) return "Start and end with a letter or a number.";
   if (name.includes("..")) return "Don't put two dots in a row.";
@@ -40,7 +43,7 @@ function baseFrom(name, email) {
       .replace(/^\.+|\.+$/g, "")
       .replace(/\.{2,}/g, ".");
   let base = clean(name) || clean(String(email || "").split("@")[0]) || "voyager";
-  base = base.slice(0, 15).replace(/\.+$/g, "");
+  base = base.slice(0, 10).replace(/\.+$/g, ""); // room for up to 5 digits
   if (base.length < 3) base = `${base}.voyager`.replace(/^\./, "");
   if (RESERVED.has(base)) base = `${base}.voyager`;
   return base;

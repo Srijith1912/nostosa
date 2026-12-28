@@ -39,10 +39,10 @@ export default function OwnerMenu({ post, onEdit, onArchive, onDelete, onReport,
           setOpen(false);
           action();
         }}
-        className={`w-full min-h-[44px] flex items-center gap-3 px-4 text-sm font-medium hover:bg-raised ${look}`}
+        className={`w-full min-h-[44px] flex items-center gap-2.5 px-3.5 text-left text-[13px] font-medium hover:bg-raised ${look}`}
       >
-        <Icon size={16} aria-hidden="true" />
-        {label}
+        <Icon size={15} aria-hidden="true" className="shrink-0" />
+        <span className="min-w-0 truncate">{label}</span>
       </button>
     );
 
@@ -59,7 +59,7 @@ export default function OwnerMenu({ post, onEdit, onArchive, onDelete, onReport,
         <MoreVertical size={20} aria-hidden="true" />
       </button>
       {open && (
-        <div className="menu-in absolute right-0 top-12 z-30 w-52 rounded-field border border-line bg-surface py-1.5 shadow-float">
+        <div className="menu-in absolute right-0 top-12 z-30 w-60 max-w-[calc(100vw-2rem)] rounded-field border border-line bg-surface py-1.5 shadow-float">
           {item("Edit", Pencil, onEdit && (() => setEditing(true)))}
           {item(post.isArchived ? "Unarchive" : "Archive", post.isArchived ? ArchiveRestore : Archive, onArchive && (() => onArchive(post._id)))}
           {item("Delete", Trash2, onDelete && (() => setConfirming(true)), "text-coral-soft light:text-coral-deep")}

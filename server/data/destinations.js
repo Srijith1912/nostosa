@@ -1,3 +1,6 @@
+// The Explore destinations. Photos from Wikimedia Commons are kept in the app
+// (client/public/destinations/, 720px wide, credits below): Wikimedia now
+// rate-limits pictures linked from other sites, and phones often got none.
 const destinations = [
   {
     id: 1,
@@ -50,7 +53,7 @@ const destinations = [
       "Los Glaciares NP",
     ],
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Fitz_Roy_1.jpg/960px-Fitz_Roy_1.jpg",
+      "/destinations/patagonia.jpg",
     photoCredit: {
       author: "Prissantenbär",
       license: "Public domain",
@@ -85,7 +88,7 @@ const destinations = [
       "Fjords, glaciers, bungee jumping, and landscapes straight out of Middle Earth.",
     highlights: ["Milford Sound", "Queenstown", "Franz Josef Glacier"],
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b6/Milford_Sound_%28New_Zealand%29.JPG/960px-Milford_Sound_%28New_Zealand%29.JPG",
+      "/destinations/new-zealand-south-island.jpg",
     photoCredit: {
       author: "Maros Mraz",
       license: "CC BY-SA 3.0",
@@ -105,7 +108,7 @@ const destinations = [
       "Dramatic cliffside villages, turquoise coves, limoncello, and la dolce vita at its finest.",
     highlights: ["Positano", "Path of the Gods", "Ravello Gardens"],
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Positano_Sunset.JPG/960px-Positano_Sunset.JPG",
+      "/destinations/amalfi-coast.jpg",
     photoCredit: {
       author: "JeCCo",
       license: "CC BY 4.0",
@@ -170,7 +173,7 @@ const destinations = [
       "Turquoise glacial lakes, snow-capped Rockies, and wildlife around every corner.",
     highlights: ["Lake Louise", "Moraine Lake", "Icefields Parkway"],
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Moraine_Lake_17092005.jpg/960px-Moraine_Lake_17092005.jpg",
+      "/destinations/banff.jpg",
     photoCredit: {
       author: "Gorgo",
       license: "Public domain",
@@ -190,7 +193,7 @@ const destinations = [
       "Sun-soaked tiles, Fado music drifting from alleyways, and one of Europe's most underrated food scenes.",
     highlights: ["Alfama District", "Belém Tower", "Time Out Market"],
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Lisbon_in_a_day_-_Tram_28_Alfama_%2839271341600%29.jpg/960px-Lisbon_in_a_day_-_Tram_28_Alfama_%2839271341600%29.jpg",
+      "/destinations/lisbon.jpg",
     photoCredit: {
       author: "Michael Meraner",
       license: "CC BY 2.0",
@@ -229,7 +232,7 @@ const destinations = [
       "Colorful colonial cities, coffee region highlands, and a warmth and energy that gets under your skin.",
     highlights: ["Cartagena Old City", "Coffee Region", "Lost City Trek"],
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Valle_del_cocora_-_general_view.jpg/960px-Valle_del_cocora_-_general_view.jpg",
+      "/destinations/colombia.jpg",
     photoCredit: {
       author: "Angela Calle and Daniel Di Palma",
       license: "CC BY-SA 4.0",
@@ -283,7 +286,7 @@ const destinations = [
       "Chianti Wine Region",
     ],
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/San_Quirico_d%27Orcia_-_typical_farmhouse_on_hill_in_autumn.jpg/960px-San_Quirico_d%27Orcia_-_typical_farmhouse_on_hill_in_autumn.jpg",
+      "/destinations/tuscany.jpg",
     photoCredit: {
       author: "Enrico Pighetti",
       license: "CC BY 2.0",
@@ -318,7 +321,7 @@ const destinations = [
       "Caucasus mountain villages, ancient cave monasteries, legendary wine, and barely any tourists.",
     highlights: ["Kazbegi Mountains", "Vardzia Cave City", "Tbilisi Old Town"],
     imageUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Gergeti_Trinity_Church_09.23.jpg/960px-Gergeti_Trinity_Church_09.23.jpg",
+      "/destinations/georgia.jpg",
     photoCredit: {
       author: "Supanut Arunoprayote",
       license: "CC BY 4.0",

@@ -580,7 +580,7 @@ export default function ChatPanel({ group, me, onChange }) {
         </div>
       )}
 
-      <div className="shrink-0 border-t border-line-soft bg-bg px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-3">
+      <div className="chat-composer shrink-0 border-t border-line-soft bg-bg px-2 pt-2 sm:px-3">
         {error && <p role="alert" className="mb-2 px-1 text-[13px] text-coral-soft light:text-coral-deep">{error}</p>}
         <p role="status" className="mb-2 px-1 text-[13px] font-semibold text-teal-soft light:text-teal-deep empty:hidden">{note}</p>
         {replyTo && (
