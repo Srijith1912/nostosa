@@ -224,7 +224,7 @@ const GOOGLE_CODE_MS = 2 * 60 * 1000;
 const googleCodes = new Map(); // code -> { userId, expires }
 
 const appUrl = (req) => {
-  const known = ["http://localhost:5173", "https://nostosa.vercel.app", process.env.CLIENT_URL].filter(Boolean);
+  const known = ["http://localhost:5173", "https://nostosa.com", "https://www.nostosa.com", "https://nostosa.vercel.app", process.env.CLIENT_URL].filter(Boolean);
   // Vercel's pass-through says where the person was (x-forwarded-host); the
   // dev proxy keeps the Host. A call straight from the site has its Origin.
   // Anything else goes to the real site.
@@ -234,7 +234,7 @@ const appUrl = (req) => {
   } catch {
     // not an address: ignore it
   }
-  return known.find((u) => hosts.includes(new URL(u).host)) || process.env.CLIENT_URL || "https://nostosa.vercel.app";
+  return known.find((u) => hosts.includes(new URL(u).host)) || process.env.CLIENT_URL || "https://nostosa.com";
 };
 
 const cookieValue = (req, name) => {

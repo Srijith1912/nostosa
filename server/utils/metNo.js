@@ -5,7 +5,7 @@
 // itself in the User-Agent and to cache answers; we keep them for 3 hours.
 
 const URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact";
-const AGENT = "Nostosa/1.0 (+https://nostosa.vercel.app)";
+const AGENT = "Nostosa/1.0 (+https://nostosa.com)";
 
 // symbol_code (without _day/_night/_polartwilight) → the client's conditions,
 // with a rank so a day shows its worst weather, like Open-Meteo's daily code.

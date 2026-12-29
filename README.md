@@ -2,7 +2,7 @@
 
 An AI-powered travel planning web app where users generate personalized itineraries with a conversational AI assistant, save trips, explore curated destinations on an interactive map, and share travel posts through a social community feed with comments, follows, and bookmarks.
 
-🌍 **Live App:** https://nostosa.vercel.app
+🌍 **Live App:** https://nostosa.com
 
 ---
 
