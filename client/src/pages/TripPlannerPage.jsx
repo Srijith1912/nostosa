@@ -19,6 +19,10 @@ import AIPill from "../components/itinerary/AIPill";
 import DayCard from "../components/itinerary/DayCard";
 import ItineraryHero from "../components/itinerary/ItineraryHero";
 import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
+import { BeforeYouGo, PlaceSheet } from "../components/itinerary/PlaceInfo";
+import usePlaceInfo from "../components/itinerary/usePlaceInfo";
+import useDayRoutes from "../components/itinerary/useDayRoutes";
+import { closedStops, mergePins, moveRequest, placeLabel } from "../utils/places";
 import TravelTips from "../components/itinerary/TravelTips";
 import TripNotes from "../components/itinerary/TripNotes";
 import { Button, Chip, DatePicker, DuskScene, Field, Input, Segmented, Tabs } from "../components/ui";
@@ -450,6 +454,41 @@ export default function TripPlannerPage() {
   const plan = planParams || formData;
   const dayCount = itinerary?.days?.length || Number(plan.duration) || 1;
   const placeName = itinerary ? itinerary.destination.split(",")[0].trim() : "";
+
+  // Place info before the trip is saved (hours, checks, the walks), as on a
+  // saved trip; asked again when the plan's places or dates change
+  const preview = useMemo(() => {
+    if (!itinerary?.destination) return null;
+    const days = (itinerary.days || []).map((d) => ({
+      activities: (d.activities || []).map((a) => ({ place: typeof a.place === "string" ? a.place : undefined, title: a.title || "" })),
+    }));
+    const labels = (itinerary.days || []).flatMap((d) => (d.activities || []).map(placeLabel)).filter(Boolean);
+    return {
+      key: `${itinerary.destination}|${plan.startDate || ""}|${labels.join("|")}`,
+      plan: { destination: itinerary.destination, startDate: plan.startDate || null, days },
+    };
+  }, [itinerary, plan.startDate]);
+  const places = usePlaceInfo({ plan: preview?.plan, key: preview?.key });
+  const [openStop, setOpenStop] = useState(null); // { activity, info, dayIndex, iso } in the place card
+  const [chatDraft, setChatDraft] = useState(null);
+  const [mapFocus, setMapFocus] = useState(null);
+  const mapBox = useRef(null);
+  const [pins, setPins] = useState(null);
+  const routePins = useMemo(() => pins && mergePins(pins, places), [pins, places]);
+  const routes = useDayRoutes(itinerary?.days, routePins);
+  const issues = closedStops(itinerary?.days || [], places, plan.startDate || null);
+  const known = Object.values(places).filter(Boolean);
+  // "Ask the AI to move it": the request is typed into the chat, ready to send
+  const askAiToMove = (stop) => {
+    setOpenStop(null);
+    setChatDraft({ id: Date.now(), text: moveRequest(stop) });
+    setChatOpen(true);
+  };
+  const showOnMap = (stop) => {
+    setOpenStop(null);
+    setMapFocus({ label: placeLabel(stop.activity), lat: stop.info.lat, lng: stop.info.lng, n: Date.now() });
+    setTimeout(() => mapBox.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  };
   const heroChips = itinerary
     ? [
         `${budgetLabel(plan.budget)} budget`,
@@ -793,6 +832,13 @@ export default function TripPlannerPage() {
                 >
                   {activeView === "itinerary" && (
                     <div className="space-y-4">
+                      <BeforeYouGo
+                        issues={issues}
+                        checked={known.filter((p) => p.status === "verified").length}
+                        total={known.length}
+                        onOpen={setOpenStop}
+                        onAskAi={askAiToMove}
+                      />
                       {itinerary.days?.map((day, i) => (
                         <DayCard
                           key={day.day ?? i}
@@ -800,6 +846,10 @@ export default function TripPlannerPage() {
                           index={i}
                           destination={itinerary.destination}
                           defaultExpanded={i < 2}
+                          places={places}
+                          startDate={plan.startDate || null}
+                          onOpenPlace={setOpenStop}
+                          route={routes[i]}
                         />
                       ))}
                     </div>
@@ -818,12 +868,20 @@ export default function TripPlannerPage() {
             <aside aria-label="Trip extras" className="min-w-0 space-y-5">
               <div className="hidden lg:block">{saveCard}</div>
 
-              <section className="rounded-card bg-surface border border-line-soft overflow-hidden">
+              <section ref={mapBox} className="rounded-card bg-surface border border-line-soft overflow-hidden">
                 <h3 className="flex items-center gap-2 px-5 pt-4 pb-3 font-display text-lg font-semibold text-text">
                   <MapPin size={18} aria-hidden="true" className="text-coral" />
                   Map
                 </h3>
-                <MapView destination={itinerary.destination} itinerary={itinerary.days || []} height={300} />
+                <MapView
+                  destination={itinerary.destination}
+                  itinerary={itinerary.days || []}
+                  height={300}
+                  focus={mapFocus}
+                  onPins={setPins}
+                  routes={routes}
+                  places={places}
+                />
               </section>
 
               <WeatherStrip city={itinerary.destination} startDate={plan.startDate} days={dayCount} />
@@ -841,7 +899,11 @@ export default function TripPlannerPage() {
         onItineraryUpdate={handleChatItineraryUpdate}
         onSuggestDestination={handleChatSuggestDestination}
         formContext={formContext}
+        draft={chatDraft}
       />
+      {openStop && (
+        <PlaceSheet stop={openStop} onClose={() => setOpenStop(null)} onShowOnMap={showOnMap} onAskAi={askAiToMove} />
+      )}
 
       {/* Discard-unsaved-itinerary dialog */}
       {discardModal && (

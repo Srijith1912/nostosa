@@ -801,6 +801,36 @@ const getTripPlaces = async (req, res) => {
   }
 };
 
+// @desc    Place info for a plan that isn't saved yet (the Planner), so it
+//          shows hours and checks before the trip is saved. Same limits as a
+//          saved trip's (which anyone can save with any plan): logged in, at
+//          most 40 places, the shared OpenStreetMap queue, the same cache.
+// @route   POST /api/trips/places/preview  { destination, startDate?, days: [{ activities: [{ place, title }] }] }
+// @access  Private
+const previewPlaces = async (req, res) => {
+  try {
+    const { destination, startDate, days } = req.body || {};
+    if (typeof destination !== "string" || !destination.trim() || !Array.isArray(days)) {
+      return res.status(400).json({ message: "Send the plan's destination and days." });
+    }
+    const start = typeof startDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(startDate) && !Number.isNaN(Date.parse(startDate)) ? startDate : null;
+    const text = (v) => (typeof v === "string" ? v.slice(0, 160) : "");
+    const plan = {
+      destination: destination.slice(0, 120),
+      startDate: start,
+      generatedItinerary: {
+        days: days.slice(0, 30).map((d) => ({
+          activities: (Array.isArray(d?.activities) ? d.activities : []).slice(0, 15).map((a) => ({ place: typeof a?.place === "string" ? a.place.slice(0, 160) : undefined, title: text(a?.title) })),
+        })),
+      },
+    };
+    return sendTripPlaces(res, plan);
+  } catch (error) {
+    console.error("previewPlaces error:", error);
+    res.status(500).json({ message: "Server error fetching place info" });
+  }
+};
+
 // @desc    Place info for a shared trip's stops
 // @route   GET /api/trips/shared/:shareId/places
 // @access  Public
@@ -838,6 +868,7 @@ module.exports = {
   sharedPins,
   sharedWeather,
   getTripPlaces,
+  previewPlaces,
   sharedPlaces,
   generateTrip,
   saveTrip,

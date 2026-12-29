@@ -215,6 +215,12 @@ export const getTripPlaces = async (id) => {
   }
 };
 
+// Place info for the Planner's plan before it's saved: { places, incomplete }
+export const previewPlaces = async (plan) => {
+  const response = await axios.post(`${BASE}/places/preview`, plan, { headers: getAuthHeader() });
+  return response.data;
+};
+
 export const getSharedPlaces = async (shareId) => {
   const response = await axios.get(`${BASE}/shared/${encodeURIComponent(shareId)}/places`);
   return response.data;

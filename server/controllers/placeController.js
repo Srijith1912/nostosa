@@ -1,8 +1,9 @@
 // Place info for a saved trip's stops (see utils/placeInfo.js for how places
 // are found and checked, utils/placeHours.js for the hours).
 //
-// The places always come from the trip itself, never from the request, so
-// these routes can't be used to look up anything else. Each place is looked up
+// The places come from a saved trip, or for the Planner's plan that isn't
+// saved yet, from the request (POST /api/trips/places/preview: logged in,
+// the same limits; anyone could save a trip with that plan anyway). Each place is looked up
 // once for every user and cached (PlaceInfo). New places take a second or two
 // each (OpenStreetMap allows one request a second for the whole app), so the
 // answer comes after a few seconds with what's ready and `incomplete: true`;

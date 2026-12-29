@@ -7,6 +7,8 @@
 // nostosa:offline:me     { owner, savedAt, user }
 // nostosa:offline:trips  { owner, savedAt, order: [id], trips: { id: { trip, savedAt, places? } } }
 
+import { forgetDrafts } from "./drafts";
+
 const ME = "nostosa:offline:me";
 const TRIPS = "nostosa:offline:trips";
 
@@ -106,6 +108,7 @@ export function savePlaces(tripId, places) {
 }
 
 export function forgetCopies() {
+  forgetDrafts(); // chat drafts go too
   try {
     localStorage.removeItem(ME);
     localStorage.removeItem(TRIPS);

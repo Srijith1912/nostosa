@@ -10,6 +10,18 @@ import { useEffect } from "react";
 // the home bar, so the composer drops its safe-area padding (.chat-composer)
 // and sits right on the keyboard (on iPhones, on Safari's ˄ ˅ ✓ bar, which a
 // website can't hide).
+// A text box has the focus on a touch screen: the keyboard is up. iPhones'
+// installed apps shrink window.innerHeight too once the keyboard has opened,
+// so comparing it with the visual viewport stops telling after the first time.
+const NOT_TYPED = new Set(["button", "checkbox", "radio", "submit", "reset", "file", "range", "color", "image", "hidden"]);
+function typing() {
+  if (!window.matchMedia?.("(pointer: coarse)").matches) return false;
+  const el = document.activeElement;
+  if (!el) return false;
+  if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
+  return el.tagName === "INPUT" && !NOT_TYPED.has(el.type);
+}
+
 export function useScreenFit(on) {
   useEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
@@ -20,10 +32,10 @@ export function useScreenFit(on) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         // No keyboard (the visual viewport is the whole window): back to the top
-        const open = window.innerHeight - vv.height > 1;
+        const keyboard = typing() || window.innerHeight - vv.height > 150;
+        const open = keyboard || window.innerHeight - vv.height > 1;
         if (!open && (window.scrollY || vv.offsetTop)) window.scrollTo(0, 0);
-        // A keyboard is far taller than a browser's bars coming and going
-        root.classList.toggle("keyboard-open", window.innerHeight - vv.height > 150);
+        root.classList.toggle("keyboard-open", keyboard);
         root.style.setProperty("--screen-top", `${open ? vv.offsetTop : 0}px`);
         root.style.setProperty("--screen-h", `${vv.height}px`);
       });
@@ -35,7 +47,9 @@ export function useScreenFit(on) {
     vv.addEventListener("scroll", fit);
     window.addEventListener("scroll", fit, { passive: true });
     document.addEventListener("focusout", later);
+    document.addEventListener("focusin", fit);
     return () => {
+      document.removeEventListener("focusin", fit);
       cancelAnimationFrame(frame);
       vv.removeEventListener("resize", fit);
       vv.removeEventListener("scroll", fit);
