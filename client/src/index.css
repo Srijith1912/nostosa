@@ -410,6 +410,11 @@ html {
    the top. .screen-fit sits exactly over the part you can see:
    utils/useScreenFit.js keeps --screen-top and --screen-h in step with
    window.visualViewport. */
+/* The chat's composer: room for the home bar, except when the keyboard
+   (which covers it) is up, so it sits right on the keyboard */
+.chat-composer { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+html.keyboard-open .chat-composer { padding-bottom: 0.5rem; }
+
 @media (max-width: 1023.98px) {
   .screen-fit {
     position: fixed;

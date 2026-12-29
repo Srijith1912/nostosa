@@ -18,6 +18,7 @@ import TripNotes from "../components/itinerary/TripNotes";
 import TripBasics from "../components/itinerary/TripBasics";
 import { BeforeYouGo, PlaceSheet } from "../components/itinerary/PlaceInfo";
 import usePlaceInfo from "../components/itinerary/usePlaceInfo";
+import useStopTips from "../components/itinerary/useStopTips";
 import useDayRoutes from "../components/itinerary/useDayRoutes";
 import { Button, Dialog, Tabs } from "../components/ui";
 import TripGroupBar from "../components/groups/TripGroupBar";
@@ -203,7 +204,9 @@ export default function TripDetailPage() {
     return trip ? `${trip.startDate || ""}|${labels.join("|")}` : null;
   }, [trip, itinerary]);
   const places = usePlaceInfo({ tripId: id, key: placesKey });
-  const [openStop, setOpenStop] = useState(null); // { activity, info, dayIndex, iso } in the place card
+  const [openStop, setOpenStop] = useState(null); // { activity, info, dayIndex, iso, tip } in the place card
+  // A tip line for stops with no place info (not on the copy saved offline)
+  const stopTips = useStopTips({ tripId: id, saved: trip?.stopTips, days: itinerary?.days, places, enabled: Boolean(trip) && !fromDevice });
   const [chatDraft, setChatDraft] = useState(null);
   const [mapFocus, setMapFocus] = useState(null);
   const mapBox = useRef(null);
@@ -216,6 +219,12 @@ export default function TripDetailPage() {
   const askAiToMove = (stop) => {
     setOpenStop(null);
     setChatDraft({ id: Date.now(), text: moveRequest(stop) });
+    setChatOpen(true);
+  };
+  // A stop's "Ask the AI": its question typed into the chat, ready to send
+  const askAi = (text) => {
+    setOpenStop(null);
+    setChatDraft({ id: Date.now(), text });
     setChatOpen(true);
   };
   const showOnMap = (stop) => {
@@ -567,6 +576,7 @@ export default function TripDetailPage() {
                             startDate={trip.startDate}
                             onOpenPlace={setOpenStop}
                             route={routes[i]}
+                            tips={stopTips}
                           />
                         ))}
                       </div>
@@ -632,7 +642,7 @@ export default function TripDetailPage() {
       />
 
       {openStop && (
-        <PlaceSheet stop={openStop} onClose={() => setOpenStop(null)} onShowOnMap={showOnMap} onAskAi={askAiToMove} />
+        <PlaceSheet stop={openStop} onClose={() => setOpenStop(null)} onShowOnMap={showOnMap} onAskAi={askAiToMove} onAsk={canChange ? askAi : undefined} />
       )}
 
       {/* Save bar while editing */}

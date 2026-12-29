@@ -104,6 +104,13 @@ const tripSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // A line for each stop with no place info (made by the AI once, kept):
+    // key "<day from 0>|<title, lower case>", a tip or fact, and for a meal or
+    // free time a question to ask the AI
+    stopTips: {
+      type: [{ key: String, tip: String, ask: String, _id: false }],
+      default: [],
+    },
   },
   { timestamps: true },
 );

@@ -246,6 +246,81 @@ const makePackingList = async (req, res) => {
   }
 };
 
+// A stop's key in trip.stopTips: its day (from 0) and its title
+const tipKey = (day, title) => `${day}|${String(title || "").trim().toLowerCase()}`;
+const MAX_TIPS = 300; // kept per trip; old ones (from titles since changed) drop off first
+
+// @desc    One line for each stop that has no place info: a tip or a fact,
+//          and for a meal or free time a question to ask the AI. Made once
+//          per stop and kept on the trip.
+// @route   POST /api/trips/:id/stop-tips  { stops: [{ day, title }] }
+// @access  Private (anyone who can open the trip)
+const makeStopTips = async (req, res) => {
+  try {
+    const trip = await Trip.findById(req.params.id).select("userId group destination generatedItinerary stopTips");
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    const access = await tripAccess(trip, req.user.id);
+    if (!access) return res.status(403).json({ message: "Not authorized" });
+    const days = trip.generatedItinerary?.days || [];
+    const have = new Set((trip.stopTips || []).map((t) => t.key));
+    // Only stops that are really in the plan, each once, at most 40 a time
+    const wanted = new Map();
+    for (const s of Array.isArray(req.body?.stops) ? req.body.stops.slice(0, 80) : []) {
+      const day = Number(s?.day);
+      const title = typeof s?.title === "string" ? s.title.trim().slice(0, 160) : "";
+      if (!Number.isInteger(day) || !title || !days[day]) continue;
+      const activity = (days[day].activities || []).find((a) => String(a.title || "").trim() === title);
+      const key = tipKey(day, title);
+      if (activity && !have.has(key) && !wanted.has(key)) wanted.set(key, { day, activity });
+      if (wanted.size >= 40) break;
+    }
+    if (!wanted.size) return res.json({ stopTips: trip.stopTips || [] });
+
+    const list = [...wanted.values()].map(({ day, activity }, n) =>
+      `${n + 1}. Day ${day + 1} (${days[day].theme || ""}): ${activity.title}${activity.description ? ` (${String(activity.description).slice(0, 220)})` : ""}`);
+    const response = await openai.chat.completions.create({
+      model: SMART_MODEL,
+      temperature: 0.5,
+      max_tokens: 1800,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: `You add one short line to stops on a travel itinerary. Reply ONLY in JSON: { "tips": [{ "n": 1, "tip": "...", "ask": "..." }] }, one entry per stop, in order.
+tip: one sentence under 90 characters a traveller would be glad to know: a local custom, a food or etiquette tip, a fact about the area, or a practical heads-up (cash, dress, booking, timing). Tie it to the stop and the destination. Vary them; never repeat one.
+Never name a specific restaurant, shop, bar or business, and give no prices, opening hours or phone numbers. Only say what is widely true; if unsure, give a general tip.
+ask: only for a meal, coffee, drinks, shopping, a market or free time, a short question the traveller could ask an AI travel assistant, under 60 characters, e.g. "Good places for dinner near Trastevere?". Otherwise "".`,
+        },
+        { role: "user", content: `Destination: ${trip.destination}\nStops:\n${list.join("\n")}` },
+      ],
+    });
+    const answer = JSON.parse(response.choices[0].message.content);
+    const keys = [...wanted.keys()];
+    const fresh = (Array.isArray(answer.tips) ? answer.tips : [])
+      .map((t, i) => {
+        const n = Number.isInteger(t?.n) && t.n >= 1 && t.n <= keys.length ? t.n - 1 : i;
+        const tip = typeof t?.tip === "string" ? t.tip.trim().slice(0, 140) : "";
+        const ask = typeof t?.ask === "string" ? t.ask.trim().slice(0, 100) : "";
+        return keys[n] && tip ? { key: keys[n], tip, ask } : null;
+      })
+      .filter(Boolean)
+      .filter((t, i, all) => all.findIndex((x) => x.key === t.key) === i);
+    if (!fresh.length) return res.status(502).json({ message: "The AI didn't come back with tips." });
+    const saved = await Trip.findByIdAndUpdate(
+      trip._id,
+      { $push: { stopTips: { $each: fresh, $slice: -MAX_TIPS } } },
+      { new: true, projection: { stopTips: 1 } },
+    ).lean();
+    // Two people opening the trip at once can both add a stop's line: keep the first
+    const seen = new Set();
+    res.json({ stopTips: (saved?.stopTips || fresh).filter((t) => !seen.has(t.key) && seen.add(t.key)) });
+  } catch (error) {
+    if (error.name === "CastError") return res.status(404).json({ message: "Trip not found" });
+    console.error("makeStopTips error:", error.message);
+    res.status(500).json({ message: "Couldn't make the tips." });
+  }
+};
+
 // @desc    Conversational refinement of an existing (or about-to-be-built) itinerary.
 // @route   POST /api/trips/refine
 // @access  Private
@@ -773,4 +848,5 @@ module.exports = {
   refineItinerary,
   suggestDestination,
   makePackingList,
+  makeStopTips,
 };

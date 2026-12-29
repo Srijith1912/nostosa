@@ -293,7 +293,8 @@ const searchUsers = async (req, res) => {
 const checkUsername = async (req, res) => {
   try {
     const wanted = normalise(req.query.u);
-    const problem = usernameProblem(wanted);
+    const current = (await User.findById(req.user.id).select("username").lean())?.username || "";
+    const problem = usernameProblem(wanted, current);
     if (problem) return res.status(200).json({ available: false, message: problem });
     const taken = await User.exists({ username: wanted, _id: { $ne: req.user.id } });
     res.status(200).json(taken ? { available: false, message: "That username is taken." } : { available: true, message: "Available" });

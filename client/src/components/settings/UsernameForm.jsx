@@ -39,7 +39,7 @@ export default function UsernameForm() {
   if (!error && changed && wanted.length > 0 && wanted.length < 3) error = "Use at least 3 characters.";
   if (!error && changed && known.available === false) error = known.message;
   const hint =
-    changed && known.available ? "Available" : "People find and invite you by this. 3–20 letters, numbers, dots or underscores.";
+    changed && known.available ? "Available" : "People find and invite you by this. 3–15 letters, numbers, dots or underscores.";
 
   const save = async (e) => {
     e.preventDefault();
@@ -63,7 +63,7 @@ export default function UsernameForm() {
           id="username"
           icon={AtSign}
           value={value}
-          maxLength={21}
+          maxLength={Math.max(16, current.length + 1)}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}

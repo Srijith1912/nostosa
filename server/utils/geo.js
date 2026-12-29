@@ -5,7 +5,7 @@
 
 const GeoCache = require("../models/GeoCache");
 
-const USER_AGENT = "Nostosa/1.0 (+https://nostosa.vercel.app)";
+const USER_AGENT = "Nostosa/1.0 (+https://nostosa.com)";
 const MISS_TTL_MS = 7 * 24 * 60 * 60 * 1000; // retry places we couldn't find after a week
 const NOMINATIM_GAP_MS = 1100;
 

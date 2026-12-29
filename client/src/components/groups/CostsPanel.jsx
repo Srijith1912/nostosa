@@ -131,7 +131,11 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
   const owedTo = standing.filter((s) => s.net > 0);
   const squareIn = standing.filter((s) => s.net === 0).map((s) => s.currency);
   const allSquare = !owing.length && !owedTo.length;
-  const where = current ? `On ${current.title}` : data.trips.length > 1 ? "Across all the trips" : `On ${data.trips[0].title}`;
+  // On one trip: where you stand across all of them, when other trips change it
+  const overall = current && data.overall ? Object.entries(data.overall) : [];
+  const differs = overall.some(([cur, v]) => (standing.find((s) => s.currency === cur)?.net || 0) !== v);
+  const overallParts = overall.filter(([, v]) => v !== 0).map(([cur, v]) => (v < 0 ? `you owe ${money(-v, cur)}` : `you're owed ${money(v, cur)}`));
+  const overallLine = differs ? (overallParts.length ? `Across all trips, ${overallParts.join(" and ")}.` : "Across all trips, you're all square.") : "";
   const tone = allSquare || (owing.length && owedTo.length)
     ? "border-line bg-surface"
     : owing.length
@@ -223,7 +227,7 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
       {data.balances.length > 0 && (
         <section aria-label="Your balance">
           <div className={`rounded-card border p-4 ${tone}`}>
-            <p className="text-[13px] font-semibold text-text-2">Your balance · {where.replace(/^On /, "").replace(/^Across all the trips$/, "all trips")}</p>
+            <p className="text-[13px] font-semibold text-text-2">Your balance · {current ? current.title : "All trips"}</p>
             {allSquare ? (
               <p className="mt-1 font-display text-[30px] font-bold leading-tight text-text">You're all square</p>
             ) : (
@@ -238,6 +242,7 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
             )}
             {!allSquare && squareIn.length > 0 && <p className="mt-1 text-[13px] text-text-2">Square in {squareIn.join(" and ")}</p>}
             <p className="mt-1 text-[13px] text-text-muted">{standing.map((s) => money(s.total, s.currency)).join(" · ")} spent</p>
+            {overallLine && <p className="mt-2 border-t border-line-soft pt-2 text-[13px] font-semibold text-text-2">{overallLine}</p>}
           </div>
         </section>
       )}
@@ -374,7 +379,7 @@ export default function CostsPanel({ group, me, tripId, onPickTrip }) {
                 <p className="min-w-0 flex-1 text-sm">
                   {fullName(p.from)} paid {sameId(p.to, me) ? "you" : fullName(p.to)}{" "}
                   <b>{money(p.amount, p.currency)}</b>
-                  <span className="block text-[12px] text-text-muted">{shortDate(p.at)}{!tripId && p.trip && data.trips.length > 1 ? ` · ${tripTitle(p.trip)}` : ""}</span>
+                  <span className="block text-[12px] text-text-muted">{shortDate(p.at)}{!tripId && p.trip && data.trips.length > 1 ? ` · ${tripTitle(p.trip)}` : ""}{p.whole ? ` · this trip's part of ${money(p.whole, p.currency)} paid across all trips` : ""}</span>
                 </p>
                 {p.canUndo && (
                   <Button variant="ghost" icon={Undo2} className="!h-9 !px-3 !text-[13px]" onClick={() => undo(p)}>Undo</Button>

@@ -6,6 +6,10 @@ import { useEffect } from "react";
 // closes, the page can stay scrolled up. This follows window.visualViewport
 // (--screen-top, --screen-h) and puts the page back at the top once the
 // keyboard has gone, so the header and the composer never move off screen.
+// While the keyboard is up, <html> has .keyboard-open: the keyboard covers
+// the home bar, so the composer drops its safe-area padding (.chat-composer)
+// and sits right on the keyboard (on iPhones, on Safari's ˄ ˅ ✓ bar, which a
+// website can't hide).
 export function useScreenFit(on) {
   useEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
@@ -18,6 +22,8 @@ export function useScreenFit(on) {
         // No keyboard (the visual viewport is the whole window): back to the top
         const open = window.innerHeight - vv.height > 1;
         if (!open && (window.scrollY || vv.offsetTop)) window.scrollTo(0, 0);
+        // A keyboard is far taller than a browser's bars coming and going
+        root.classList.toggle("keyboard-open", window.innerHeight - vv.height > 150);
         root.style.setProperty("--screen-top", `${open ? vv.offsetTop : 0}px`);
         root.style.setProperty("--screen-h", `${vv.height}px`);
       });
@@ -37,6 +43,7 @@ export function useScreenFit(on) {
       document.removeEventListener("focusout", later);
       root.style.removeProperty("--screen-top");
       root.style.removeProperty("--screen-h");
+      root.classList.remove("keyboard-open");
     };
   }, [on]);
 }

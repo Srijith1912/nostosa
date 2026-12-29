@@ -124,6 +124,13 @@ export const makePackingList = async (id) => {
   return response.data;
 };
 
+// A line for each stop with no place info ({ key, tip, ask }); the server
+// makes the missing ones and answers the trip's whole list
+export const makeStopTips = async (id, stops) => {
+  const response = await axios.post(`${BASE}/${id}/stop-tips`, { stops }, { headers: getAuthHeader() });
+  return response.data.stopTips || [];
+};
+
 // ---- Group trips: what changed, and members' suggested edits ----
 
 export const getTripChanges = async (id) => {

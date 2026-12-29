@@ -8,6 +8,7 @@ import {
   Clock,
   ExternalLink,
   Globe,
+  Lightbulb,
   MapPin,
   Navigation,
   Sparkles,
@@ -113,9 +114,10 @@ export function BeforeYouGo({ issues, checked, total, onOpen, onAskAi }) {
 // photos={false} leaves the picture out (the offline view). A stop with no
 // place info (info null: "Dinner at a local cafe") gets a plain card with
 // the plan's words.
-export function PlaceSheet({ stop, onClose, onShowOnMap, onAskAi, photos = true }) {
+// onAsk(text), optional: types a question into the trip's AI chat (a stop's tip.ask)
+export function PlaceSheet({ stop, onClose, onShowOnMap, onAskAi, onAsk, photos = true }) {
   const titleId = useId();
-  const { activity, info, dayIndex, iso } = stop;
+  const { activity, info, dayIndex, iso, tip } = stop;
   if (!info) {
     return (
       <Dialog labelledBy={titleId} onClose={onClose} className="max-w-lg">
@@ -132,6 +134,27 @@ export function PlaceSheet({ stop, onClose, onShowOnMap, onAskAi, photos = true 
           </p>
           <h2 id={titleId} className="mt-1 font-display text-2xl font-semibold leading-tight text-text">{activity.title}</h2>
           {activity.description && <p className="mt-3 text-sm leading-relaxed text-text">{activity.description}</p>}
+          {tip?.tip && (
+            <p className="mt-4 flex gap-2.5 rounded-xl bg-raised px-3.5 py-3 text-sm leading-relaxed text-text-2">
+              <Lightbulb size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-amber-soft light:text-amber-deep" />
+              <span>
+                <b className="font-semibold text-text">Good to know.</b> {tip.tip}
+              </span>
+            </p>
+          )}
+          {tip?.ask && onAsk && (
+            <button
+              type="button"
+              onClick={() => onAsk(tip.ask)}
+              className="mt-2.5 flex min-h-[52px] w-full items-center gap-2.5 rounded-xl border border-line px-3.5 py-2.5 text-left hover:bg-raised"
+            >
+              <Sparkles size={16} aria-hidden="true" className="shrink-0 text-accent" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12px] text-text-muted">Ask the AI</span>
+                <span className="block text-sm font-semibold text-text">{tip.ask}</span>
+              </span>
+            </button>
+          )}
           <div className="mt-5 flex justify-end">
             <Button variant="secondary" onClick={onClose}>Close</Button>
           </div>

@@ -24,7 +24,6 @@ const allowedOrigins = [
   "https://nostosa.com",
   "https://www.nostosa.com",
   "https://nostosa.vercel.app",
-  "https://wanderwise-ai-psi.vercel.app", // old address, kept until the custom domain is live
   process.env.CLIENT_URL,
 ].filter(Boolean);
 

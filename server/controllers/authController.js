@@ -224,7 +224,7 @@ const GOOGLE_CODE_MS = 2 * 60 * 1000;
 const googleCodes = new Map(); // code -> { userId, expires }
 
 const appUrl = (req) => {
-  const known = ["http://localhost:5173", "https://nostosa.vercel.app", process.env.CLIENT_URL].filter(Boolean);
+  const known = ["http://localhost:5173", "https://nostosa.com", "https://www.nostosa.com", "https://nostosa.vercel.app", process.env.CLIENT_URL].filter(Boolean);
   // Vercel's pass-through says where the person was (x-forwarded-host); the
   // dev proxy keeps the Host. A call straight from the site has its Origin.
   // Anything else goes to the real site.
@@ -234,7 +234,7 @@ const appUrl = (req) => {
   } catch {
     // not an address: ignore it
   }
-  return known.find((u) => hosts.includes(new URL(u).host)) || process.env.CLIENT_URL || "https://nostosa.vercel.app";
+  return known.find((u) => hosts.includes(new URL(u).host)) || process.env.CLIENT_URL || "https://nostosa.com";
 };
 
 const cookieValue = (req, name) => {
@@ -525,7 +525,8 @@ exports.updateProfile = async (req, res) => {
     const updates = {};
     if (typeof username === "string") {
       const wanted = normalise(username);
-      const problem = usernameProblem(wanted);
+      const current = (await User.findById(req.user.id).select("username").lean())?.username || "";
+      const problem = usernameProblem(wanted, current);
       if (problem) return res.status(400).json({ success: false, message: problem });
       const taken = await User.exists({ username: wanted, _id: { $ne: req.user.id } });
       if (taken) return res.status(409).json({ success: false, message: "That username is taken. Try another." });
