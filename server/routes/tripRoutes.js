@@ -17,6 +17,7 @@ const {
   sharedPins,
   sharedWeather,
   getTripPlaces,
+  previewPlaces,
   sharedPlaces,
 } = require("../controllers/tripController");
 const protect = require("../middleware/authMiddleware");
@@ -27,6 +28,7 @@ router.post("/generate", protect, generateTrip);
 router.post("/save", protect, saveTrip);
 router.post("/refine", protect, refineItinerary);
 router.post("/suggest-destination", protect, suggestDestination);
+router.post("/places/preview", protect, previewPlaces);
 // Public, read-only views of a shared trip (before the /:id routes)
 router.get("/shared/:shareId", getSharedTrip);
 router.get("/shared/:shareId/pins", sharedPins);

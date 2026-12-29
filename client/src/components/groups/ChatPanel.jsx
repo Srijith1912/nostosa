@@ -14,6 +14,7 @@ import { addChatPhotoToAlbum } from "../../services/tripExtrasService";
 import { errorText, isOffline } from "../../services/serverStatus";
 import { cloudinaryConfigured, shrinkImage, uploadToCloudinary } from "../../utils/cloudinary";
 import { usePullBlock } from "../../utils/pullBlock";
+import { readDraft, saveDraft } from "../../utils/drafts";
 
 // A group's chat. Everyone in the group sees the whole history. The free
 // server can't push, so new messages are fetched every few seconds while the
@@ -48,6 +49,16 @@ function dayLabel(at) {
 }
 const timeOf = (at) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const first = (name = "") => name.split(" ")[0] || "Someone";
+// Each person's name in their own colour (the same colour every time)
+const NAME_COLORS = [
+  "text-teal-soft light:text-teal-deep",
+  "text-sky-soft light:text-sky-deep",
+  "text-violet-soft light:text-violet-deep",
+  "text-coral-soft light:text-coral-deep",
+  "text-amber-soft light:text-amber-deep",
+  "text-lime light:text-lime-deep",
+];
+const nameColor = (id = "") => NAME_COLORS[[...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % NAME_COLORS.length];
 
 function Photo({ url, many, name, inAlbum }) {
   const [failed, setFailed] = useState(false);
@@ -124,9 +135,15 @@ function ShownMessage({ m, head, tail, selected, onMenu }) {
   const [pressing, setPressing] = useState(false);
   useEffect(() => () => clearTimeout(press.current?.timer), []);
   const hasBubble = m.deleted || m.text || m.replyTo;
-  // Filled bubbles: yours in the accent, everyone else's on the raised surface
+  // Filled bubbles: yours in amber (a little deeper at night), everyone else's
+  // on the raised surface. A run of messages from one person sits close
+  // together; the corners between them are smaller. The time sits inside.
   const filled = m.mine && !m.deleted;
-  const bubble = m.deleted ? "bg-raised/60" : filled ? "bg-accent text-accent-on" : "bg-raised";
+  const bubble = m.deleted ? "bg-raised/60" : filled ? "bg-[#D08840] light:bg-accent text-accent-on" : "bg-raised";
+  const corners = m.mine
+    ? `${head ? "" : "rounded-tr-lg"} ${tail ? "" : "rounded-br-lg"}`
+    : `${head ? "" : "rounded-tl-lg"} ${tail ? "" : "rounded-bl-lg"}`;
+  const time = timeOf(m.at);
   const ring = selected ? "ring-2 ring-text/50 ring-offset-2 ring-offset-bg" : "";
   const letGo = () => {
     clearTimeout(press.current?.timer);
@@ -164,19 +181,19 @@ function ShownMessage({ m, head, tail, selected, onMenu }) {
     },
   };
   return (
-    <div className={`group/msg flex gap-2 ${m.mine ? "flex-row-reverse" : ""} ${head ? "mt-3" : "mt-1"}`}>
-      {!m.mine && (head ? <Avatar name={m.user?.name} src={m.user?.profilePicture} seed={m.user?.id} size={32} /> : <span className="w-8 shrink-0" aria-hidden="true" />)}
+    <div className={`group/msg flex items-end gap-2 ${m.mine ? "flex-row-reverse" : ""} ${head ? "mt-3" : "mt-[3px]"}`}>
+      {!m.mine && (tail ? <Avatar name={m.user?.name} src={m.user?.profilePicture} seed={m.user?.id} size={32} /> : <span className="w-8 shrink-0" aria-hidden="true" />)}
       <div
         {...hold}
         className={`flex min-w-0 max-w-[82%] flex-col transition-transform duration-[400ms] ease-out [-webkit-touch-callout:none] [@media(pointer:coarse)]:select-none ${m.mine ? "items-end origin-right" : "items-start origin-left"} ${pressing ? "scale-[0.97]" : ""}`}
       >
         {head && !m.mine && (
-          <p className="mb-0.5 px-1 text-[13px] font-semibold text-text-2">
+          <p className={`mb-1 px-1.5 text-[13px] font-semibold ${m.user ? nameColor(m.user.id) : "text-text-2"}`}>
             {m.user ? <Link to={`/profile/${m.user.id}`} className="hover:underline">{m.user.name}</Link> : "Someone"}
           </p>
         )}
         {hasBubble && (
-          <div className={`rounded-[18px] px-3 py-2 text-[15px] leading-snug transition-shadow ${bubble} ${ring} ${m.mine ? "rounded-tr-md" : "rounded-tl-md"}`}>
+          <div className={`relative rounded-[22px] px-3.5 pb-2 pt-[7px] text-[16px] leading-[1.35] transition-shadow ${bubble} ${ring} ${corners}`}>
             {m.replyTo && (
               <p className={`mb-1.5 border-l-2 pl-2 text-[13px] line-clamp-2 ${filled ? "border-accent-on/40 text-accent-on/75" : "border-accent text-text-muted"}`}>
                 {m.replyTo.deleted ? (
@@ -189,10 +206,17 @@ function ShownMessage({ m, head, tail, selected, onMenu }) {
               </p>
             )}
             {m.deleted ? (
-              <p className="italic text-text-muted">{m.deletedBy === "admin" ? "Message removed" : m.deletedBy === "leader" ? "Message deleted by a leader" : "Message deleted"}</p>
+              <p className="italic text-text-muted">
+                {m.deletedBy === "admin" ? "Message removed" : m.deletedBy === "leader" ? "Message deleted by a leader" : "Message deleted"}
+                <TimeRoom />
+              </p>
             ) : (
-              m.text && <p className={`whitespace-pre-wrap break-words ${filled ? "text-accent-on" : "text-text"}`}>{m.text}</p>
+              <p className={`whitespace-pre-wrap break-words ${filled ? "text-accent-on" : "text-text"}`}>
+                {m.text}
+                <TimeRoom />
+              </p>
             )}
+            <span className={`absolute bottom-1.5 right-3 text-[11px] leading-none ${filled ? "text-accent-on/70" : "text-text-muted"}`}>{time}</span>
           </div>
         )}
         {m.photos?.length > 0 && (
@@ -203,7 +227,7 @@ function ShownMessage({ m, head, tail, selected, onMenu }) {
           </PinchZoom>
         )}
         {m.share && <div className="mt-1"><ShareCard share={m.share} /></div>}
-        {tail && <span className="mt-0.5 px-1 text-[11px] text-text-muted">{timeOf(m.at)}</span>}
+        {!hasBubble && <span className="mt-0.5 px-1.5 text-[11px] text-text-muted">{time}</span>}
       </div>
       <div className="flex shrink-0 items-start">
         <button
@@ -224,6 +248,10 @@ function ShownMessage({ m, head, tail, selected, onMenu }) {
     </div>
   );
 }
+
+// Room at the end of a message's last line for the time, which sits in the
+// bubble's corner (it goes on a line of its own when the line is full)
+const TimeRoom = () => <span aria-hidden="true" className="inline-block w-[62px]" />;
 
 function AddItem({ icon, label, hint, disabled = false, onClick }) {
   const Icon = icon;
@@ -248,7 +276,17 @@ function AddItem({ icon, label, hint, disabled = false, onClick }) {
 export default function ChatPanel({ group, me, onChange }) {
   const [state, setState] = useState({ for: null, messages: [], more: false, error: "" });
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [text, setText] = useState("");
+  // What's typed and not sent is kept per group on this device (a draft)
+  const [text, setTextNow] = useState(() => readDraft(group.id));
+  const [textFor, setTextFor] = useState(group.id);
+  if (textFor !== group.id) {
+    setTextFor(group.id);
+    setTextNow(readDraft(group.id));
+  }
+  const setText = (value) => {
+    setTextNow(value);
+    saveDraft(group.id, value);
+  };
   const [photos, setPhotos] = useState([]); // [{ key, url?, busy? }]
   const [replyTo, setReplyTo] = useState(null);
   const [share, setShare] = useState(null);
@@ -271,8 +309,16 @@ export default function ChatPanel({ group, me, onChange }) {
   const last = useRef(null); // the newest message's id, for the checks
   const inner = useRef(null);
   const stick = useRef(true); // at the bottom: stay there as photos and cards load
+  const touched = useRef(0); // when the person last scrolled the list themselves
   const ready = useRef(false);
   usePullBlock(Boolean(text.trim() || photos.length || share));
+  // A kept draft of several lines opens at its height
+  useEffect(() => {
+    const box = input.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = box.value ? `${Math.min(box.scrollHeight, 140)}px` : "";
+  }, [textFor]);
 
   const nearBottom = () => {
     const box = list.current;
@@ -286,7 +332,10 @@ export default function ChatPanel({ group, me, onChange }) {
       setNewBelow(0);
     });
 
-  // Pictures load after the words: keep the newest message in view meanwhile
+  // Pictures and cards load after the words, and the list changes height when
+  // the keyboard opens: keep the newest message in view meanwhile. Only the
+  // person scrolling (touch, wheel, keys) lets go of the bottom; a scroll the
+  // page makes by itself as things load doesn't.
   useEffect(() => {
     const box = list.current;
     if (!inner.current || !box || typeof ResizeObserver === "undefined") return undefined;
@@ -294,9 +343,15 @@ export default function ChatPanel({ group, me, onChange }) {
       if (stick.current) box.scrollTop = box.scrollHeight;
     });
     watch.observe(inner.current);
+    watch.observe(box);
     return () => watch.disconnect();
   }, []);
+  const byHand = () => {
+    touched.current = Date.now();
+  };
   const onScroll = () => {
+    if (Date.now() - touched.current > 1200) return;
+    touched.current = Date.now(); // a fling keeps going after the finger lifts
     stick.current = nearBottom();
     if (stick.current) setNewBelow(0);
   };
@@ -311,7 +366,10 @@ export default function ChatPanel({ group, me, onChange }) {
         setState({ for: group.id, messages: d.messages, more: d.more, error: "" });
         setCanModerate(Boolean(d.canModerate));
         ready.current = true;
+        stick.current = true;
         toBottom();
+        // Once more after the first pictures have had a moment to load
+        setTimeout(() => stick.current && toBottom(), 400);
         window.dispatchEvent(new Event("nostosa:bell"));
         window.dispatchEvent(new Event("nostosa:groups")); // read now: the list's count goes
       })
@@ -527,7 +585,18 @@ export default function ChatPanel({ group, me, onChange }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {group.deleteVote && <DeleteVoteCard key={`${group.deleteVote.startedAt}:${group.deleteVote.yes >= group.deleteVote.needed}`} group={group} me={me} onChange={onChange} pinned />}
-      <div ref={list} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5" aria-live="polite" aria-relevant="additions">
+      <div
+        ref={list}
+        onScroll={onScroll}
+        onTouchStart={byHand}
+        onTouchMove={byHand}
+        onWheel={byHand}
+        onKeyDown={byHand}
+        onPointerDown={byHand}
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [overflow-anchor:none] sm:px-5"
+        aria-live="polite"
+        aria-relevant="additions"
+      >
         {loading && (
           <p role="status" className="flex h-full items-center justify-center gap-2 text-sm text-text-muted">
             <Loader2 size={18} aria-hidden="true" className="animate-spin" /> Loading the chat…

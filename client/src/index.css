@@ -296,7 +296,9 @@ html.has-bottom-bar { --nav-bottom: calc(4rem + 1px + env(safe-area-inset-bottom
     to   { opacity: 1; transform: translateY(0); }
   }
   .rise-in {
-    animation: rise-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    /* backwards, not both: a transform left after the end would put each post
+       on its own layer, and the next post would cover an open ⋯ menu */
+    animation: rise-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
   /* Heart burst on like */

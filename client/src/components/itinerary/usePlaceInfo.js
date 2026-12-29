@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getSharedPlaces, getTripPlaces } from "../../services/tripService";
+import { getSharedPlaces, getTripPlaces, previewPlaces } from "../../services/tripService";
 import { savedTrip } from "../../utils/offline";
 
 const RETRY_MS = 3000;
@@ -13,7 +13,9 @@ const keptFor = (tripId) => (tripId && savedTrip(tripId)?.places) || {};
 // places take the server a second or two each, so while the answer says
 // `incomplete` it asks again every few seconds and fills in as they arrive.
 // `key` changes when the saved places or dates do (after an edit is saved).
-export default function usePlaceInfo({ tripId, shareId, key }) {
+// plan (the Planner, nothing saved yet): { destination, startDate, days },
+// sent with each ask (memoise it on `key`, which changes when its places or dates do).
+export default function usePlaceInfo({ tripId, shareId, plan, key }) {
   const [state, setState] = useState(() => ({ tripId, places: keptFor(tripId) }));
   // Another trip: start again from what's kept for it
   let current = state;
@@ -23,13 +25,13 @@ export default function usePlaceInfo({ tripId, shareId, key }) {
   }
 
   useEffect(() => {
-    if (!key || (!tripId && !shareId)) return undefined;
+    if (!key || (!tripId && !shareId && !plan)) return undefined;
     let cancelled = false;
     let timer;
     let asks = 0;
     const ask = () => {
       asks += 1;
-      (shareId ? getSharedPlaces(shareId) : getTripPlaces(tripId))
+      (plan ? previewPlaces(plan) : shareId ? getSharedPlaces(shareId) : getTripPlaces(tripId))
         .then((data) => {
           if (cancelled) return;
           // Keep the saved lines for places the server is still looking up
@@ -44,7 +46,7 @@ export default function usePlaceInfo({ tripId, shareId, key }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [tripId, shareId, key]);
+  }, [tripId, shareId, key, plan]);
 
   return current.places;
 }
