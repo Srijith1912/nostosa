@@ -3,7 +3,8 @@ import Layout from "../components/Layout";
 import { Card } from "../components/ui";
 
 const LAST_UPDATED = "December 21, 2026";
-const link = "font-semibold text-text underline underline-offset-4 hover:text-accent";
+// Links in the text: amber, underlined only on hover
+const link = "font-semibold text-amber-soft hover:underline underline-offset-4 light:text-amber-deep";
 
 const sections = [
   {

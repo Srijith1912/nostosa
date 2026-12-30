@@ -27,6 +27,8 @@ export default defineConfig({
         background_color: NIGHT,
         theme_color: NIGHT,
         categories: ["travel"],
+        // Lets a browser tab ask "is the app installed?" (getInstalledRelatedApps)
+        related_applications: [{ platform: "webapp", url: "https://www.nostosa.com/manifest.webmanifest" }],
         icons: [
           { src: "/pwa-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
           { src: "/pwa-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

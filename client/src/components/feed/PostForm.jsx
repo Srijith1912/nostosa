@@ -117,9 +117,9 @@ function TripPicker({ selectedId, onPick }) {
     return (
       <p className="text-sm text-text-2">
         You have no saved trips yet.{" "}
-        <Link to="/planner" className="font-semibold text-amber-soft light:text-amber-deep underline underline-offset-4">
+        <Button as={Link} to="/planner" variant="secondary" size="sm" className="ml-1">
           Plan one
-        </Link>
+        </Button>
       </p>
     );
   }

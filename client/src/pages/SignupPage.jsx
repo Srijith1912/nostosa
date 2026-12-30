@@ -95,11 +95,11 @@ export default function SignupPage() {
 
       <GoogleSignInButton nextPath={next} />
 
-      <p className="mt-6 text-center text-sm text-text-2">
-        Already have an account?{" "}
-        <Link to={`/login${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`} className="inline-flex min-h-[44px] items-center font-semibold text-text underline underline-offset-4 hover:text-accent">
+      <p className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-text-2">
+        Already have an account?
+        <Button as={Link} variant="secondary" to={`/login${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`} className="!h-10 !px-4">
           Log in
-        </Link>
+        </Button>
       </p>
     </AuthLayout>
   );

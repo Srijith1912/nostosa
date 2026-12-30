@@ -1,7 +1,9 @@
 // Button (docs/DESIGN_SYSTEM.md §4).
 // variant: primary (amber CTA) · secondary (outlined) · ghost · light (cream pill
 //          for dark heroes, same in both themes)
-// size:    md = 44px · lg = 52px
+// size:    sm = 36px (its tap area still 44px) · md = 44px · lg = 52px.
+//          A small outlined button (variant secondary, size sm) is for actions
+//          that used to be underlined words: Log in, Undo, Add a bio.
 // shape:   pill (standalone) · field (14px radius, inside form bands)
 // as:      render as a Link or <a> instead of <button>, e.g. as={Link} to="/planner"
 // icon / iconRight: a lucide icon component. For an icon-only button pass
@@ -15,6 +17,7 @@ const VARIANTS = {
 };
 
 const SIZES = {
+  sm: { box: "relative h-9 px-3.5 text-[13px] gap-1.5 after:absolute after:-inset-1 after:content-['']", square: "w-9 h-9", glyph: 15 },
   md: { box: "h-11 px-5 text-sm gap-2", square: "w-11 h-11", glyph: 18 },
   lg: { box: "h-[52px] px-6 text-base gap-2.5", square: "w-[52px] h-[52px]", glyph: 20 },
 };

@@ -787,16 +787,11 @@ export default function TripPlannerPage() {
                   </div>
                 </>
               ) : (
-                <p className="mt-1 text-[13px] text-text-2">
-                  Try a real city or country name, or{" "}
-                  <button
-                    type="button"
-                    onClick={() => setChatOpen(true)}
-                    className="font-semibold underline underline-offset-2 text-text hover:text-amber-soft light:hover:text-amber-deep"
-                  >
-                    ask the AI
-                  </button>
-                  .
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-text-2">
+                  Try a real city or country name, or
+                  <Button variant="secondary" size="sm" icon={Sparkles} onClick={() => setChatOpen(true)}>
+                    Ask the AI
+                  </Button>
                 </p>
               )}
             </div>

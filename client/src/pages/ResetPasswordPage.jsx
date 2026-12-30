@@ -57,7 +57,7 @@ export default function ResetPasswordPage() {
           Get a new link
         </Button>
         <p className="mt-6 text-center text-sm">
-          <Link to="/login" className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-text underline underline-offset-4 hover:text-accent">
+          <Link to="/login" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 font-semibold text-text transition hover:bg-raised">
             <ArrowLeft size={16} aria-hidden="true" />
             Back to log in
           </Link>
