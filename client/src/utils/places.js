@@ -24,6 +24,43 @@ export const weekday = (iso) => localDay(iso).toLocaleDateString("en", { weekday
 // What the hours say on that day: { open: true|false|null, text, note? } or null
 export const hoursOn = (info, iso) => (iso && info?.hours?.days?.[iso]) || null;
 
+// The hours as the line under a stop says them: "9:00 AM – 6:00 PM",
+// "Open any time", "Sunrise to sunset".
+export function shortHours(text = "") {
+  if (/^Open 24 hours$/i.test(text)) return "Open any time";
+  if (/^Open sunrise to sunset$/i.test(text)) return "Sunrise to sunset";
+  return text.replace(/^Open /, "");
+}
+
+// What the line under a stop says (DayCard's PlaceLine):
+// { closed } when it's closed on the planned day (closedText), else
+// { hours, fee, warn }: hours on that day ("Open any time" for a park or a
+// square with no hours, "Hours not confirmed" for a museum we couldn't check),
+// "Entry fee" or "Free entry" when OpenStreetMap says, and warn when it's
+// closed on another weekday every week ("Closed Mondays"; a one-off holiday
+// in that week isn't one: the planned day itself gets `closed`).
+export function placeSummary(info, iso) {
+  const day = hoursOn(info, iso);
+  if (day?.open === false) return { closed: closedText(day, iso) };
+  const week = info.hours?.week || [];
+  if (!iso && week.length && week.every((d) => d.open === false)) return { closed: "Listed as closed" };
+
+  let hours;
+  if (day) hours = day.open === null ? "Hours unclear" : shortHours(day.text);
+  else if (info.hours) {
+    // No date: one line for the week when every open day reads the same
+    const open = [...new Set(week.filter((d) => d.open).map((d) => d.text))];
+    hours = open.length === 1 && !week.some((d) => d.open === null) ? shortHours(open[0]) : "Hours vary by day";
+  } else hours = info.hoursExpected ? "Hours not confirmed" : "Open any time";
+
+  const shut = week.filter((d) => d.open === false && d.why === "weekday").map((d) => d.day);
+  const plural = { Mon: "Mondays", Tue: "Tuesdays", Wed: "Wednesdays", Thu: "Thursdays", Fri: "Fridays", Sat: "Saturdays", Sun: "Sundays" };
+  const warn =
+    shut.length === 0 ? null : shut.length === 1 ? `Closed ${plural[shut[0]] || shut[0]}` : `Closed ${shut.length > 2 ? shut.join(", ") : shut.join(" & ")}`;
+  const fee = info.fee === "Free" ? "Free entry" : info.fee || null;
+  return { hours, fee, warn };
+}
+
 // Stops planned on a day their place is closed, in trip order.
 export function closedStops(days = [], places = {}, startDate) {
   const out = [];

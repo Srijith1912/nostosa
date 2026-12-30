@@ -218,7 +218,7 @@ export default function PostForm({ post, start, files, startPanel = null, title,
   const textRef = useRef(null);
   const menuRef = useRef(null);
   const tookFiles = useRef(false);
-  usePullBlock(!draft.empty);
+  usePullBlock(!draft.empty, { body: "Your post isn't shared yet. If you reload, it will be lost." });
 
   // Photos picked from the feed's photo button, before this opened
   useEffect(() => {

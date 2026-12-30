@@ -122,7 +122,9 @@ export default function PlannerChat({
   return (
     <>
       {/* Mobile backdrop: only shows when open and on small screens */}
+      {/* data-no-pull: pulling down in the chat scrolls it, never reloads the page */}
       <div
+        data-no-pull
         className={`fixed inset-0 bg-black/50 z-40 transition-opacity lg:hidden ${
           open ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
@@ -130,6 +132,7 @@ export default function PlannerChat({
       />
 
       <aside
+        data-no-pull
         aria-label="Plan with AI"
         className={`fixed bottom-0 right-0 lg:bottom-6 lg:right-6 z-50 w-full lg:w-[400px] xl:w-[420px] h-[85vh] lg:h-[600px] lg:max-h-[calc(100vh-7rem)] bg-surface border border-line rounded-t-[24px] lg:rounded-[24px] shadow-float flex flex-col transition-all duration-300 ${
           open

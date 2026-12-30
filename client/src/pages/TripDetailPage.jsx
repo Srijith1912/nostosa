@@ -16,7 +16,7 @@ import ShareCard from "../components/itinerary/ShareCard";
 import TravelTips from "../components/itinerary/TravelTips";
 import TripNotes from "../components/itinerary/TripNotes";
 import TripBasics from "../components/itinerary/TripBasics";
-import { BeforeYouGo, PlaceSheet } from "../components/itinerary/PlaceInfo";
+import { BeforeYouGo, PlaceSheet, StillChecking } from "../components/itinerary/PlaceInfo";
 import usePlaceInfo from "../components/itinerary/usePlaceInfo";
 import useStopTips from "../components/itinerary/useStopTips";
 import useDayRoutes from "../components/itinerary/useDayRoutes";
@@ -100,7 +100,10 @@ export default function TripDetailPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Pull to refresh would lose an edit in progress or a chat
-  usePullBlock(editMode || chatOpen || renaming);
+  usePullBlock(editMode || chatOpen || renaming, {
+    body: editMode ? "Your changes to this trip aren't saved yet. If you reload, they'll be lost." : undefined,
+    unload: editMode,
+  });
   const [deleting, setDeleting] = useState(false);
 
   // Notes: what's typed (null = untouched) and the last text the server has
@@ -203,17 +206,17 @@ export default function TripDetailPage() {
     const labels = (itinerary?.days || []).flatMap((d) => (d.activities || []).map(placeLabel)).filter(Boolean);
     return trip ? `${trip.startDate || ""}|${labels.join("|")}` : null;
   }, [trip, itinerary]);
-  const places = usePlaceInfo({ tripId: id, key: placesKey });
+  const { places, loading: placesLoading } = usePlaceInfo({ tripId: id, key: placesKey });
   const [openStop, setOpenStop] = useState(null); // { activity, info, dayIndex, iso, tip } in the place card
   // A tip line for stops with no place info (not on the copy saved offline)
-  const stopTips = useStopTips({ tripId: id, saved: trip?.stopTips, days: itinerary?.days, places, enabled: Boolean(trip) && !fromDevice });
+  const { tips: stopTips, waiting: tipsWaiting } = useStopTips({ tripId: id, saved: trip?.stopTips, days: itinerary?.days, places, enabled: Boolean(trip) && !fromDevice });
   const [chatDraft, setChatDraft] = useState(null);
   const [mapFocus, setMapFocus] = useState(null);
   const mapBox = useRef(null);
   // Walking routes between each day's stops, from the map's pins
   const [pins, setPins] = useState(null);
   const routePins = useMemo(() => pins && mergePins(pins, places), [pins, places]);
-  const routes = useDayRoutes(itinerary?.days, routePins);
+  const { routes, loading: walksLoading } = useDayRoutes(itinerary?.days, routePins);
 
   // "Ask the AI to move it": the request is typed into the chat, ready to send
   const askAiToMove = (stop) => {
@@ -558,6 +561,7 @@ export default function TripDetailPage() {
                   {shownView === "itinerary" &&
                     (days.length > 0 ? (
                       <div className="space-y-4">
+                        <StillChecking places={placesLoading} walks={walksLoading} tips={tipsWaiting.size > 0} />
                         <BeforeYouGo
                           issues={issues}
                           checked={known.filter((p) => p.status === "verified").length}
@@ -577,6 +581,8 @@ export default function TripDetailPage() {
                             onOpenPlace={setOpenStop}
                             route={routes[i]}
                             tips={stopTips}
+                            checking={placesLoading}
+                            tipsWaiting={tipsWaiting}
                           />
                         ))}
                       </div>

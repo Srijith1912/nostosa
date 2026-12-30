@@ -10,6 +10,7 @@ const {
   refineItinerary,
   makePackingList,
   makeStopTips,
+  previewStopTips,
   suggestDestination,
   setSharing,
   setOnProfile,
@@ -29,6 +30,7 @@ router.post("/save", protect, saveTrip);
 router.post("/refine", protect, refineItinerary);
 router.post("/suggest-destination", protect, suggestDestination);
 router.post("/places/preview", protect, previewPlaces);
+router.post("/stop-tips/preview", protect, previewStopTips);
 // Public, read-only views of a shared trip (before the /:id routes)
 router.get("/shared/:shareId", getSharedTrip);
 router.get("/shared/:shareId/pins", sharedPins);

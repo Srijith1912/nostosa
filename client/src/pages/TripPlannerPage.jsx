@@ -19,8 +19,9 @@ import AIPill from "../components/itinerary/AIPill";
 import DayCard from "../components/itinerary/DayCard";
 import ItineraryHero from "../components/itinerary/ItineraryHero";
 import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
-import { BeforeYouGo, PlaceSheet } from "../components/itinerary/PlaceInfo";
+import { BeforeYouGo, PlaceSheet, StillChecking } from "../components/itinerary/PlaceInfo";
 import usePlaceInfo from "../components/itinerary/usePlaceInfo";
+import useStopTips from "../components/itinerary/useStopTips";
 import useDayRoutes from "../components/itinerary/useDayRoutes";
 import { closedStops, mergePins, moveRequest, placeLabel } from "../utils/places";
 import TravelTips from "../components/itinerary/TravelTips";
@@ -131,8 +132,15 @@ export default function TripPlannerPage() {
 
   // Discard-confirm modal: holds the destination string to use if the user confirms.
   const [hasUnsavedItinerary, setHasUnsavedItinerary] = useState(false);
-  // Pull to refresh would lose a plan that isn't saved, one being made, or a chat
-  usePullBlock(hasUnsavedItinerary || loading || validating || chatOpen);
+  // A reload would lose a plan that isn't saved or one being made: pull to
+  // refresh asks first, and so does the browser (reload or closing the tab)
+  usePullBlock(hasUnsavedItinerary || loading || validating, {
+    body:
+      loading || validating
+        ? "Your trip is still being planned. If you reload, it stops and the plan is lost."
+        : "Your trip isn't saved yet. If you reload, this plan and its progress will be lost.",
+    unload: hasUnsavedItinerary || loading,
+  });
   const [discardModal, setDiscardModal] = useState(null);
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
@@ -400,6 +408,7 @@ export default function TripPlannerPage() {
         endDate: computeEndDate(p.startDate, p.duration),
         generatedItinerary: itinerary,
         notes,
+        stopTips: Object.values(stopTips),
       });
       const id = data?.trip?._id || null;
       // Carry the Planner's packing ticks and own items over to the saved trip
@@ -468,20 +477,41 @@ export default function TripPlannerPage() {
       plan: { destination: itinerary.destination, startDate: plan.startDate || null, days },
     };
   }, [itinerary, plan.startDate]);
-  const places = usePlaceInfo({ plan: preview?.plan, key: preview?.key });
-  const [openStop, setOpenStop] = useState(null); // { activity, info, dayIndex, iso } in the place card
+  const { places, loading: placesLoading } = usePlaceInfo({ plan: preview?.plan, key: preview?.key });
+  // Tips for stops with no place info, as on a saved trip; saving sends them along
+  const tipPlan = useMemo(
+    () =>
+      itinerary?.destination
+        ? {
+            destination: itinerary.destination,
+            days: (itinerary.days || []).map((d) => ({
+              theme: d.theme || "",
+              activities: (d.activities || []).map((a) => ({ title: a.title || "", description: a.description || "" })),
+            })),
+          }
+        : null,
+    [itinerary],
+  );
+  const { tips: stopTips, waiting: tipsWaiting } = useStopTips({ plan: tipPlan, days: itinerary?.days, places, enabled: Boolean(tipPlan) });
+  const [openStop, setOpenStop] = useState(null); // { activity, info, dayIndex, iso, tip } in the place card
   const [chatDraft, setChatDraft] = useState(null);
   const [mapFocus, setMapFocus] = useState(null);
   const mapBox = useRef(null);
   const [pins, setPins] = useState(null);
   const routePins = useMemo(() => pins && mergePins(pins, places), [pins, places]);
-  const routes = useDayRoutes(itinerary?.days, routePins);
+  const { routes, loading: walksLoading } = useDayRoutes(itinerary?.days, routePins);
   const issues = closedStops(itinerary?.days || [], places, plan.startDate || null);
   const known = Object.values(places).filter(Boolean);
   // "Ask the AI to move it": the request is typed into the chat, ready to send
   const askAiToMove = (stop) => {
     setOpenStop(null);
     setChatDraft({ id: Date.now(), text: moveRequest(stop) });
+    setChatOpen(true);
+  };
+  // A stop card's "Ask the AI": the question is typed into the chat
+  const askAi = (text) => {
+    setOpenStop(null);
+    setChatDraft({ id: Date.now(), text });
     setChatOpen(true);
   };
   const showOnMap = (stop) => {
@@ -832,6 +862,7 @@ export default function TripPlannerPage() {
                 >
                   {activeView === "itinerary" && (
                     <div className="space-y-4">
+                      <StillChecking places={placesLoading} walks={walksLoading} tips={tipsWaiting.size > 0} />
                       <BeforeYouGo
                         issues={issues}
                         checked={known.filter((p) => p.status === "verified").length}
@@ -850,6 +881,9 @@ export default function TripPlannerPage() {
                           startDate={plan.startDate || null}
                           onOpenPlace={setOpenStop}
                           route={routes[i]}
+                          tips={stopTips}
+                          checking={placesLoading}
+                          tipsWaiting={tipsWaiting}
                         />
                       ))}
                     </div>
@@ -902,7 +936,7 @@ export default function TripPlannerPage() {
         draft={chatDraft}
       />
       {openStop && (
-        <PlaceSheet stop={openStop} onClose={() => setOpenStop(null)} onShowOnMap={showOnMap} onAskAi={askAiToMove} />
+        <PlaceSheet stop={openStop} onClose={() => setOpenStop(null)} onShowOnMap={showOnMap} onAskAi={askAiToMove} onAsk={askAi} />
       )}
 
       {/* Discard-unsaved-itinerary dialog */}

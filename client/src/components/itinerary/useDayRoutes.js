@@ -7,6 +7,8 @@ import { walkingRoute } from "../../utils/routes";
 // in day order. `index` is the activity's place in the day, so a stop list
 // can show the walk between two stops that follow each other.
 // pins: { [place]: { lat, lng } | null } from MapView's onPins, or null
+// → { routes, loading }: loading while the walks for these pins are being
+// worked out (not before the map has its pins: then nothing is known yet).
 export default function useDayRoutes(days, pins) {
   const plan = useMemo(
     () =>
@@ -37,8 +39,9 @@ export default function useDayRoutes(days, pins) {
     };
   }, [plan, pins, key]);
 
-  return useMemo(
+  const routes = useMemo(
     () => (found.key === key ? found.list.map((route, i) => route && { ...route, stops: plan[i] }) : []),
     [found, key, plan],
   );
+  return { routes, loading: Boolean(pins) && found.key !== key };
 }

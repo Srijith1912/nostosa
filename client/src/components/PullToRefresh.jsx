@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCw } from "lucide-react";
-import { pullBlocked } from "../utils/pullBlock";
+import { pullBlock } from "../utils/pullBlock";
+import { ConfirmDialog } from "./ui";
 
 // Pull to refresh (touch screens): at the very top of a page, pull down and a
 // space opens with a spinner; let go past the line and the page reloads. Online
 // that's fresh data; offline the app starts again from the copies on this
 // device. The installed app has no reload button, so this is it.
-// Not while a page holds unsaved work (usePullBlock), and not from inside a
-// popup, the map, a text field or a box that scrolls on its own.
+// While a page holds unsaved work (usePullBlock) it asks first, in that page's
+// words. Never from inside a popup, the map, a text field or a box that
+// scrolls on its own.
 
 const START = 8; // px of finger travel before it counts as a pull
 const TRIGGER = 72; // the space it takes to refresh
 const MAX = 110;
 const HOLD = 60; // the space kept open while it reloads
+
+// A moment for the spinner to show, then a fresh start of this page
+const reloadSoon = () => setTimeout(() => window.location.reload(), 300);
 
 const SKIP = '[role="dialog"], [role="alertdialog"], .mapboxgl-map, [data-no-pull], input, textarea, select, [contenteditable="true"]';
 
@@ -33,6 +38,7 @@ export default function PullToRefresh({ dusk = false }) {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [anchor, setAnchor] = useState(0); // where the opened space starts on screen
+  const [asking, setAsking] = useState(null); // the unsaved work's words, while we ask
   const space = useRef(null);
   const touch = useRef(null); // { y, x, pulling, top }
   const shown = useRef(0);
@@ -46,7 +52,7 @@ export default function PullToRefresh({ dusk = false }) {
     };
     const onStart = (e) => {
       touch.current = null;
-      if (e.touches.length !== 1 || window.scrollY > 0 || pullBlocked()) return;
+      if (e.touches.length !== 1 || window.scrollY > 0) return;
       const target = e.target instanceof Element ? e.target : null;
       if (target && (target.closest(SKIP) || scrolledInside(target))) return;
       const t = e.touches[0];
@@ -84,10 +90,15 @@ export default function PullToRefresh({ dusk = false }) {
       if (!s?.pulling) return;
       setDragging(false);
       if (shown.current >= TRIGGER) {
+        const held = pullBlock();
+        if (held) {
+          show(0);
+          setAsking(held);
+          return;
+        }
         setBusy(true);
         show(HOLD);
-        // A moment for the spinner to show, then a fresh start of this page
-        setTimeout(() => window.location.reload(), 300);
+        reloadSoon();
       } else {
         show(0);
       }
@@ -134,6 +145,21 @@ export default function PullToRefresh({ dusk = false }) {
             />
           </span>
         </div>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title="Reload the page?"
+          body={asking}
+          confirmLabel="Reload"
+          cancelLabel="Stay here"
+          onConfirm={() => {
+            setAsking(null);
+            setBusy(true);
+            setPull(HOLD);
+            reloadSoon();
+          }}
+          onClose={() => setAsking(null)}
+        />
       )}
       {busy && (
         <p role="status" className="sr-only">

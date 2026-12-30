@@ -117,9 +117,12 @@ function hoursFor(raw, where, dates = []) {
     // The week (Monday first) around the first planned day, or this week.
     const first = dates.length ? dayOf([...dates].sort()[0]) : new Date();
     const monday = addDays(new Date(first.getFullYear(), first.getMonth(), first.getDate()), -((first.getDay() + 6) % 7));
+    // A closed day says why, so a page can tell "closed every Monday" from a holiday
     const week = Array.from({ length: 7 }, (_, i) => {
       const date = addDays(monday, i);
-      return { day: DAY_NAMES[date.getDay()], date: isoOf(date), ...describeDay(oh, date) };
+      const day = describeDay(oh, date);
+      if (day.open === false) day.why = whyClosed(oh, date);
+      return { day: DAY_NAMES[date.getDay()], date: isoOf(date), ...day };
     });
 
     return { days, week, seasonal: MONTHS.test(raw) };

@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Car, ChevronDown, ChevronRight, Footprints, Lightbulb } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Chip, colorForDay } from "../ui";
-import { PlaceLine } from "./PlaceInfo";
+import { PlaceLine, StillLoading } from "./PlaceInfo";
 import { tipKey } from "./useStopTips";
 import { dayLabel, placeLabel, stopDay } from "../../utils/places";
 import { dayWalkText, legText } from "../../utils/routes";
@@ -21,9 +21,11 @@ import { dayWalkText, legText } from "../../utils/routes";
 // route (optional): this day's walking route from useDayRoutes, for the walk
 // between stops that follow each other and the day's total.
 // photos={false} leaves out the pictures (the offline view, where they can't load).
-// tips (optional, saved trips): { [tipKey]: { tip, ask } } from useStopTips, one
-// line for a stop with no place info; its card shows it whole.
-export default function DayCard({ day, index, destination, defaultExpanded = true, places, startDate, onOpenPlace, route, photos = true, tips }) {
+// tips (optional): { [tipKey]: { tip, ask } } from useStopTips, one line for a
+// stop with no place info; its card shows it whole.
+// checking (optional): place info is still being looked up (usePlaceInfo's
+// loading), and tipsWaiting a Set of tipKeys still being made: those stops say so.
+export default function DayCard({ day, index, destination, defaultExpanded = true, places, startDate, onOpenPlace, route, photos = true, tips, checking = false, tipsWaiting }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [opened, setOpened] = useState(() => new Set()); // descriptions tapped open
   const bodyId = useId();
@@ -70,10 +72,14 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
       {expanded && (
         <ol id={bodyId} className="px-4 sm:px-5 pb-2 divide-y divide-line-soft">
           {day.activities?.map((activity, i) => {
-            const info = places?.[placeLabel(activity)] || null;
+            const label = placeLabel(activity);
+            const info = places?.[label] || null;
             // On a saved trip every stop opens its card, where its words are
             const sheet = Boolean(onOpenPlace);
             const tip = !info && activity.title ? tips?.[tipKey(index, activity.title)] || null : null;
+            // Not heard about yet: its place is still being looked up, or its tip made
+            const lookingUp = checking && label && places && !(label in places);
+            const tipComing = !info && !tip && !lookingUp && activity.title && tipsWaiting?.has(tipKey(index, activity.title));
             const body = (
               <>
                 <span className="hidden sm:block pt-0.5 text-[13px] font-medium text-text-muted break-words">{activity.time}</span>
@@ -104,7 +110,9 @@ export default function DayCard({ day, index, destination, defaultExpanded = tru
                     </button>
                   )}
                   <PlaceLine info={info} iso={iso} />
-                  {sheet && tip && (
+                  {lookingUp && <StillLoading>Checking hours…</StillLoading>}
+                  {tipComing && <StillLoading>Finding a tip…</StillLoading>}
+                  {tip && (
                     <span className="mt-0.5 line-clamp-1 text-[13px] text-text-muted">
                       <Lightbulb size={13} aria-hidden="true" className="mr-1 inline -mt-0.5 text-amber-soft light:text-amber-deep" />
                       {tip.tip}

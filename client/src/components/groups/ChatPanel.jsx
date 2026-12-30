@@ -182,10 +182,10 @@ function ShownMessage({ m, head, tail, selected, onMenu }) {
   };
   return (
     <div className={`group/msg flex items-end gap-2 ${m.mine ? "flex-row-reverse" : ""} ${head ? "mt-3" : "mt-[3px]"}`}>
-      {!m.mine && (tail ? <Avatar name={m.user?.name} src={m.user?.profilePicture} seed={m.user?.id} size={32} /> : <span className="w-8 shrink-0" aria-hidden="true" />)}
+      {!m.mine && (tail ? <Avatar name={m.user?.name} src={m.user?.profilePicture} seed={m.user?.id} size="xs" /> : <span className="w-8 shrink-0" aria-hidden="true" />)}
       <div
         {...hold}
-        className={`flex min-w-0 max-w-[82%] flex-col transition-transform duration-[400ms] ease-out [-webkit-touch-callout:none] [@media(pointer:coarse)]:select-none ${m.mine ? "items-end origin-right" : "items-start origin-left"} ${pressing ? "scale-[0.97]" : ""}`}
+        className={`flex min-w-0 max-w-[82%] sm:max-w-[min(75%,520px)] flex-col transition-transform duration-[400ms] ease-out [-webkit-touch-callout:none] [@media(pointer:coarse)]:select-none ${m.mine ? "items-end origin-right" : "items-start origin-left"} ${pressing ? "scale-[0.97]" : ""}`}
       >
         {head && !m.mine && (
           <p className={`mb-1 px-1.5 text-[13px] font-semibold ${m.user ? nameColor(m.user.id) : "text-text-2"}`}>
@@ -311,7 +311,8 @@ export default function ChatPanel({ group, me, onChange }) {
   const stick = useRef(true); // at the bottom: stay there as photos and cards load
   const touched = useRef(0); // when the person last scrolled the list themselves
   const ready = useRef(false);
-  usePullBlock(Boolean(text.trim() || photos.length || share));
+  // The words are kept as a draft; photos and a shared trip aren't
+  usePullBlock(Boolean(photos.length || share), { body: "The photos or the trip you're adding to this message will be lost." });
   // A kept draft of several lines opens at its height
   useEffect(() => {
     const box = input.current;
