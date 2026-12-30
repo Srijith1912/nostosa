@@ -15,7 +15,10 @@ const keptFor = (tripId) => (tripId && savedTrip(tripId)?.places) || {};
 // `key` changes when the saved places or dates do (after an edit is saved).
 // plan (the Planner, nothing saved yet): { destination, startDate, days },
 // sent with each ask (memoise it on `key`, which changes when its places or dates do).
+// → { places, loading }: loading is true while the server is still looking
+// places up (the page shows "Checking…" on stops it hasn't heard about yet).
 export default function usePlaceInfo({ tripId, shareId, plan, key }) {
+  const [settled, setSettled] = useState(null); // the last key whose lookup has finished
   const [state, setState] = useState(() => ({ tripId, places: keptFor(tripId) }));
   // Another trip: start again from what's kept for it
   let current = state;
@@ -29,6 +32,7 @@ export default function usePlaceInfo({ tripId, shareId, plan, key }) {
     let cancelled = false;
     let timer;
     let asks = 0;
+    const settle = () => setSettled(key);
     const ask = () => {
       asks += 1;
       (plan ? previewPlaces(plan) : shareId ? getSharedPlaces(shareId) : getTripPlaces(tripId))
@@ -37,9 +41,12 @@ export default function usePlaceInfo({ tripId, shareId, plan, key }) {
           // Keep the saved lines for places the server is still looking up
           setState((s) => ({ ...s, places: data.incomplete ? { ...s.places, ...data.places } : data.places || {} }));
           if (data.incomplete && asks < MAX_ASKS) timer = setTimeout(ask, RETRY_MS);
+          else settle();
         })
         // Place info is extra: if it can't load, the plan reads as before.
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) settle();
+        });
     };
     ask();
     return () => {
@@ -48,5 +55,6 @@ export default function usePlaceInfo({ tripId, shareId, plan, key }) {
     };
   }, [tripId, shareId, key, plan]);
 
-  return current.places;
+  const asking = Boolean(key && (tripId || shareId || plan));
+  return { places: current.places, loading: asking && settled !== key };
 }

@@ -11,7 +11,7 @@ import DayCard from "../components/itinerary/DayCard";
 import ItineraryHero from "../components/itinerary/ItineraryHero";
 import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
 import TravelTips from "../components/itinerary/TravelTips";
-import { PlaceSheet } from "../components/itinerary/PlaceInfo";
+import { PlaceSheet, StillChecking } from "../components/itinerary/PlaceInfo";
 import usePlaceInfo from "../components/itinerary/usePlaceInfo";
 import useDayRoutes from "../components/itinerary/useDayRoutes";
 import { mergePins, placeLabel } from "../utils/places";
@@ -37,13 +37,13 @@ export default function SharedTripPage() {
   const trip = loading ? null : loaded.trip;
   const [view, setView] = useState("itinerary");
   // Place info comes through the share route, like the map and weather
-  const places = usePlaceInfo({ shareId, key: shareId });
+  const { places, loading: placesLoading } = usePlaceInfo({ shareId, key: shareId });
   const [openStop, setOpenStop] = useState(null);
   const [mapFocus, setMapFocus] = useState(null);
   const mapBox = useRef(null);
   const [pins, setPins] = useState(null);
   const routePins = useMemo(() => pins && mergePins(pins, places), [pins, places]);
-  const routes = useDayRoutes(trip?.generatedItinerary?.days, routePins);
+  const { routes, loading: walksLoading } = useDayRoutes(trip?.generatedItinerary?.days, routePins);
   const showOnMap = (stop) => {
     setOpenStop(null);
     setMapFocus({ label: placeLabel(stop.activity), lat: stop.info.lat, lng: stop.info.lng, n: Date.now() });
@@ -126,6 +126,7 @@ export default function SharedTripPage() {
               <div role="tabpanel" id="shared-panel" aria-labelledby={`tab-${view}`} className="pt-6">
                 {view === "itinerary" && (
                   <div className="space-y-4">
+                    <StillChecking places={placesLoading} walks={walksLoading} />
                     {days.map((day, i) => (
                       <DayCard
                         key={day.day ?? i}
@@ -137,6 +138,7 @@ export default function SharedTripPage() {
                         startDate={trip.startDate}
                         onOpenPlace={setOpenStop}
                         route={routes[i]}
+                        checking={placesLoading}
                       />
                     ))}
                   </div>

@@ -225,3 +225,10 @@ export const getSharedPlaces = async (shareId) => {
   const response = await axios.get(`${BASE}/shared/${encodeURIComponent(shareId)}/places`);
   return response.data;
 };
+
+// The same lines for the Planner's plan before it's saved ({ destination, days, stops });
+// answers only the new ones, which saving the trip sends along
+export const previewStopTips = async (body) => {
+  const response = await axios.post(`${BASE}/stop-tips/preview`, body, { headers: getAuthHeader() });
+  return response.data.stopTips || [];
+};

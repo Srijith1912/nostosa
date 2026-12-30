@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Globe,
   Lightbulb,
+  Loader2,
   MapPin,
   Navigation,
   Sparkles,
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Button, Dialog, labelClasses } from "../ui";
-import { closedText, dayLabel, hoursOn, shortAbout, siteName } from "../../utils/places";
+import { closedText, dayLabel, hoursOn, placeSummary, shortAbout, siteName } from "../../utils/places";
 
 // Place info on a trip (docs/DESIGN_SYSTEM.md §6.3, layout A from the
 // Dec 21 mockups): one quiet line under each stop, a place card that opens
@@ -32,35 +33,60 @@ const Source = ({ href, children }) => (
   </a>
 );
 
-// The line under a stop. Quiet when all is well, an amber chip when the place
-// is closed that day, nothing at all when we know nothing.
+// The line under a stop: the check, then the hours on that day and the entry
+// fee, and an amber note when it's closed another day that week. An amber
+// chip instead when it's closed on the planned day; nothing when we know nothing.
 export function PlaceLine({ info, iso }) {
   if (!info) return null;
-  const day = hoursOn(info, iso);
-  if (day?.open === false) {
+  const { closed, hours, fee, warn } = placeSummary(info, iso);
+  if (closed) {
     return (
       <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold ${amber.tint}`}>
         <TriangleAlert size={14} aria-hidden="true" />
-        {closedText(day, iso)}
+        {closed}
       </span>
     );
   }
-
-  let hours = null;
-  if (day) hours = day.open === null ? "Hours unclear" : day.text;
-  else if (!info.hours && info.hoursExpected && iso) hours = "Hours not confirmed";
-  const parts = [hours || (!iso || !info.hoursExpected ? info.kind : null), info.fee].filter(Boolean);
-  if (parts.length === 0 && info.status !== "verified") return null;
-
-  const verified = info.status === "verified";
   return (
     <span className="mt-1.5 block text-[13px] leading-snug text-text-muted">
-      {verified ? (
+      {info.status === "verified" ? (
         <BadgeCheck size={15} aria-label="Verified." className={`inline align-[-3px] mr-1.5 ${teal.text}`} />
       ) : hours === "Hours not confirmed" ? (
         <CircleHelp size={15} aria-hidden="true" className="inline align-[-3px] mr-1.5" />
       ) : null}
-      {parts.length ? parts.join(" · ") : "Verified"}
+      {[hours, fee].filter(Boolean).join(" · ")}
+      {warn && (
+        <span className={`whitespace-nowrap font-semibold ${amber.text}`}>
+          {" · "}
+          <TriangleAlert size={13} aria-hidden="true" className="inline align-[-2px] mr-1" />
+          {warn}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// Above the days while place info, walks or tips are still coming in:
+// "Still checking opening hours, walks and tips…". Nothing once all are in.
+export function StillChecking({ places = false, walks = false, tips = false }) {
+  const parts = [places && "opening hours", walks && "walks", tips && "tips"].filter(Boolean);
+  if (!parts.length) return null;
+  const what = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  return (
+    <p role="status" className="inline-flex items-center gap-2 rounded-full border border-line-soft bg-surface px-3.5 py-2 text-[13px] text-text-2">
+      <Loader2 size={15} aria-hidden="true" className="shrink-0 animate-spin text-accent" />
+      Still checking {what}…
+    </p>
+  );
+}
+
+// While a stop's place info or tip is still on its way: a small spinner and
+// a word, so it's clear more is coming.
+export function StillLoading({ children }) {
+  return (
+    <span role="status" className="mt-1.5 flex items-center gap-1.5 text-[13px] leading-snug text-text-muted">
+      <Loader2 size={13} aria-hidden="true" className="shrink-0 animate-spin" />
+      {children}
     </span>
   );
 }

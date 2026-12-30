@@ -34,7 +34,7 @@ export default function NewGroupPage() {
   const [kind, setKind] = useState("private");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  usePullBlock(Boolean(name || about || photo) && !saving);
+  usePullBlock(Boolean(name || about || photo) && !saving, { body: "The group isn't made yet. If you reload, what you've filled in will be lost." });
 
   const submit = async (e) => {
     e.preventDefault();
