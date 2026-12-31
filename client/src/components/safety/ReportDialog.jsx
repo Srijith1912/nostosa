@@ -52,7 +52,7 @@ export default function ReportDialog({ target, who, onSent, onClose }) {
             </label>
           ))}
         </fieldset>
-        <label htmlFor={`${titleId}-note`} className="mt-4 block text-[13px] font-semibold text-text-2">Anything to add? (optional)</label>
+        <label htmlFor={`${titleId}-note`} className="mt-4 block text-[13px] font-semibold text-text-2">Anything to add? <span className="font-normal text-text-muted">(optional)</span></label>
         <textarea
           id={`${titleId}-note`}
           rows={2}

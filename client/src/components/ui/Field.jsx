@@ -8,12 +8,14 @@ import { CONTROL } from "./controlStyles";
 // error: a coral line (wins over the rest); ok: a teal line with a tick, for
 // a box that checks itself as you type ("Looks good", "They match"); hint: a
 // muted line. The line under the box is read out as it changes.
-export function Field({ label, id, hint, error, ok, className = "", children }) {
+// optional: adds a muted "(optional)" after the label.
+export function Field({ label, id, hint, error, ok, optional = false, className = "", children }) {
   return (
     <div className={className}>
       {label && (
         <label htmlFor={id} className="block mb-1.5 text-[13px] font-semibold text-text-2">
           {label}
+          {optional && <span className="font-normal text-text-muted"> (optional)</span>}
         </label>
       )}
       {children}

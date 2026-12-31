@@ -135,11 +135,11 @@ export default function EditProfileDialog({ user, onSave, onClose }) {
           <Field label="Name" id={`${id}n`}>
             <Input id={`${id}n`} value={draft.name} autoComplete="name" onChange={(e) => set({ name: e.target.value })} />
           </Field>
-          <Field label="Home" id={`${id}h`}>
+          <Field label="Home" optional id={`${id}h`}>
             <Input id={`${id}h`} icon={MapPin} iconClassName="text-coral" value={draft.homeCountry} placeholder="City, country" onChange={(e) => set({ homeCountry: e.target.value })} />
           </Field>
         </div>
-        <Field label="Bio" id={`${id}b`} hint={`${bioMax - draft.bio.length} characters left`} className="mt-4">
+        <Field label="Bio" optional id={`${id}b`} hint={`${bioMax - draft.bio.length} characters left`} className="mt-4">
           <textarea
             id={`${id}b`}
             rows={3}

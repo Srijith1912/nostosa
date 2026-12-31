@@ -100,7 +100,7 @@ export default function ContactPage() {
                 </div>
               </fieldset>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Name" id="name" hint="Optional">
+                <Field label="Name" optional id="name">
                   <Input id="name" name="name" autoComplete="name" value={form.name} onChange={update} placeholder="Your name" />
                 </Field>
                 <Field label="Email" id="email">

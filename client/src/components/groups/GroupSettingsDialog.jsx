@@ -43,7 +43,7 @@ export default function GroupSettingsDialog({ group, onClose, onChange }) {
         <Field label="Group name" id="settings-name">
           <Input id="settings-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoComplete="off" />
         </Field>
-        <Field label="About" id="settings-about">
+        <Field label="About" optional id="settings-about">
           <Textarea id="settings-about" rows={2} maxLength={300} value={about} onChange={(e) => setAbout(e.target.value)} className="!min-h-[80px]" />
         </Field>
         <KindPicker value={kind} onChange={setKind} name="settings-kind" />

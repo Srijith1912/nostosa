@@ -656,7 +656,7 @@ export default function TripPlannerPage() {
                 max={30}
               />
             </Field>
-            <Field label="Start date (optional)" id="planner-start">
+            <Field label="Start date" optional id="planner-start">
               <DatePicker
                 id="planner-start"
                 value={formData.startDate}

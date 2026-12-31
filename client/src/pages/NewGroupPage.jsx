@@ -73,7 +73,7 @@ export default function NewGroupPage() {
           <Field label="Group name" id="group-name">
             <Input id="group-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Lisbon crew" autoComplete="off" required />
           </Field>
-          <Field label="About (optional)" id="group-about" hint="What it's for, or where you're going.">
+          <Field label="About" optional id="group-about" hint="What it's for, or where you're going.">
             <Textarea id="group-about" rows={2} maxLength={300} value={about} onChange={(e) => setAbout(e.target.value)} className="!min-h-[80px]" />
           </Field>
           <KindPicker value={kind} onChange={setKind} />
