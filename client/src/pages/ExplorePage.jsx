@@ -14,7 +14,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { getDestinations, getTrending } from '../services/exploreService';
+import { getDestinations, getNear, getTrending } from '../services/exploreService';
 import { getPosts } from '../services/postService';
 import { useAuth } from '../contexts/useAuth';
 import Layout from '../components/Layout';
@@ -23,7 +23,7 @@ import DestinationCard from '../components/DestinationCard';
 import DestinationRail from '../components/DestinationRail';
 import { Avatar, Button, Chip, Field, Input, Select, labelClasses } from '../components/ui';
 import { CATEGORIES } from '../utils/categories';
-import { awayText, findNear, nearAnswer, nearFirst, sayNo } from '../utils/nearby';
+import { awayText, countryName, findNear, nearAnswer, nearFirst, sayNo } from '../utils/nearby';
 import { pickOne, HERO_HEADLINES, HERO_SUBTITLES, HERO_PHOTOS, HERO_FALLBACK, heroPhoto } from '../utils/copy';
 
 const formatPlace = (name, country) => {
@@ -104,6 +104,22 @@ export default function ExplorePage() {
   const [nearBusy, setNearBusy] = useState(false);
   const [nearError, setNearError] = useState('');
   const shown = useMemo(() => nearFirst(destinations, near), [destinations, near]);
+  // Real places around you (server/data/nearPlaces.js), above the featured ones
+  const [nearby, setNearby] = useState({ key: '', places: [] });
+  const nearKey = near?.answer === 'yes' ? `${near.lat},${near.lng}` : '';
+  useEffect(() => {
+    if (!nearKey) return undefined;
+    let live = true;
+    const [lat, lng] = nearKey.split(',').map(Number);
+    getNear(lat, lng)
+      .then((places) => live && setNearby({ key: nearKey, places }))
+      .catch(() => live && setNearby({ key: nearKey, places: [] }));
+    return () => {
+      live = false;
+    };
+  }, [nearKey]);
+  const nearPlaces = nearby.key === nearKey ? nearby.places : [];
+  const nearLoading = Boolean(nearKey) && nearby.key !== nearKey;
   const sorted = near?.answer === 'yes';
   const askNear = async () => {
     setNearBusy(true);
@@ -526,6 +542,26 @@ export default function ExplorePage() {
             </button>
           )}
         </div>
+
+        {nearKey && (nearLoading || nearPlaces.length > 0) && (
+          <div className="mb-8">
+            <h3 className="font-display text-xl font-semibold text-text">Near you</h3>
+            <p className="mb-3 text-sm text-text-2">Well-known places within 500 km, from Wikivoyage's travel guides. Tap one to plan it.</p>
+            <DestinationRail label="Places near you">
+              {nearLoading
+                ? tileSkeletons(5)
+                : nearPlaces.map((p) => (
+                    <DestinationCard
+                      key={p.wikidata}
+                      destination={{ id: p.wikidata, name: p.name, country: countryName(p.country), imageQuery: `${p.name} ${countryName(p.country)}`.trim() }}
+                      onSelect={handleQuickPick}
+                      away={awayText(p.km)}
+                    />
+                  ))}
+            </DestinationRail>
+            <h3 className="mt-8 font-display text-xl font-semibold text-text">Featured destinations</h3>
+          </div>
+        )}
 
         {error ? (
           <p className="text-center text-coral-soft light:text-coral-deep py-12">{error}</p>

@@ -33,7 +33,7 @@ export default function LiveLocationBar({ floating = false }) {
 
   if (floating) {
     return (
-      <div role="status" className="fixed bottom-5 left-5 z-40 hidden max-w-[360px] items-center gap-2 rounded-full border border-coral/40 bg-surface py-1.5 pl-4 pr-1.5 text-[13px] text-text shadow-float lg:flex">
+      <div role="status" className="fixed bottom-5 left-5 z-40 hidden max-w-[460px] items-center gap-2 rounded-full border border-coral/40 bg-surface py-1.5 pl-4 pr-1.5 text-[13px] text-text shadow-float lg:flex">
         {dot}
         <Link to={to} className="min-w-0 truncate hover:underline">
           {words}
@@ -47,7 +47,7 @@ export default function LiveLocationBar({ floating = false }) {
   return (
     <div role="status" className="flex min-h-[44px] items-center gap-2.5 border-y border-coral/40 bg-surface px-4 text-[13px] text-text lg:hidden">
       {dot}
-      <Link to={to} className="min-w-0 flex-1 truncate py-2">
+      <Link to={to} className="min-w-0 flex-1 py-1.5 leading-snug">
         {words}
       </Link>
       <button type="button" onClick={stopAll} className="h-8 shrink-0 rounded-full border border-line px-3 text-[13px] font-semibold text-text">

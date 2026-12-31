@@ -78,3 +78,15 @@ export function nearFirst(list, near) {
 
 // "320 km away", "Near you" under 50 km
 export const awayText = (km) => (km == null ? "" : km < 50 ? "Near you" : `${km.toLocaleString()} km away`);
+
+// "PT" → "Portugal" (the browser knows the names)
+let regions = null;
+export const countryName = (code) => {
+  if (!code) return "";
+  try {
+    regions ||= new Intl.DisplayNames(["en"], { type: "region" });
+    return regions.of(code) || "";
+  } catch {
+    return "";
+  }
+};

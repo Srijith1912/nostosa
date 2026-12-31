@@ -141,4 +141,32 @@ const getTrending = async (req, res) => {
   }
 };
 
-module.exports = { getDestinations, getTrending };
+// GET /api/explore/near?lat=&lng= — real travel destinations around a point
+// (data/nearPlaces.js, from Wikidata and Wikivoyage), for Explore's "Near
+// you": the best known ones 40–500 km away (your own town left out), and if
+// there are fewer than 4, the closest ones up to 1,000 km. The point is
+// rounded to about 10 km before it's used, and nothing is kept.
+const NEAR = require("../data/nearPlaces");
+const kmBetween = (a, b, c, d) => {
+  const t = Math.PI / 180;
+  const x = Math.sin(((c - a) * t) / 2) ** 2 + Math.cos(a * t) * Math.cos(c * t) * Math.sin(((d - b) * t) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(x));
+};
+const getNear = (req, res) => {
+  const lat = Math.round(Number(req.query.lat) * 10) / 10;
+  const lng = Math.round(Number(req.query.lng) * 10) / 10;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return res.status(400).json({ message: "lat and lng are needed" });
+  }
+  const all = NEAR.map(([name, plat, plng, country, guides, wikidata]) => ({ name, lat: plat, lng: plng, country, guides, wikidata, km: kmBetween(lat, lng, plat, plng) })).filter(
+    (p) => p.km >= 40,
+  );
+  let places = all.filter((p) => p.km <= 500).sort((a, b) => b.guides - a.guides || a.km - b.km);
+  if (places.length < 4) places = all.filter((p) => p.km <= 1000).sort((a, b) => a.km - b.km);
+  res.set("Cache-Control", "public, max-age=86400");
+  res.status(200).json({
+    places: places.slice(0, 10).map((p) => ({ name: p.name, country: p.country, lat: p.lat, lng: p.lng, km: Math.round(p.km), wikidata: p.wikidata })),
+  });
+};
+
+module.exports = { getDestinations, getTrending, getNear };

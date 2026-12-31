@@ -19,3 +19,10 @@ export const getTrending = async () => {
   const res = await axios.get(`${BASE}/trending`);
   return res.data; // { destinations, generatedAt, cached, stale? }
 };
+
+// Real destinations around a rounded point, for Explore's "Near you":
+// [{ name, country (ISO code), lat, lng, km, wikidata }]
+export const getNear = async (lat, lng) => {
+  const res = await axios.get(`${BASE}/near`, { params: { lat, lng } });
+  return res.data.places || [];
+};
