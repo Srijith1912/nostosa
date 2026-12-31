@@ -35,12 +35,14 @@ export default function NewGroupPage() {
   const [kind, setKind] = useState("private");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [noName, setNoName] = useState(false); // sent without a name: the box is coral
   usePullBlock(Boolean(name || about || photo) && !saving, { body: "The group isn't made yet. If you reload, what you've filled in will be lost." });
 
   const submit = async (e) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError("Give the group a name.");
+      setNoName(true);
+      requestAnimationFrame(() => document.getElementById("group-name")?.focus());
       return;
     }
     setSaving(true);
@@ -75,8 +77,8 @@ export default function NewGroupPage() {
 
         <Card as="form" onSubmit={submit} noValidate className="mt-6 p-5 sm:p-6 space-y-5 !overflow-visible">
           <GroupPhotoPicker group={{ name: name || "Group" }} photo={photo} onChange={setPhoto} onError={setError} />
-          <Field label="Group name" id="group-name">
-            <Input id="group-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Lisbon crew" autoComplete="off" required />
+          <Field label="Group name" id="group-name" error={noName && !name.trim() ? "Give the group a name." : ""}>
+            <Input id="group-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} aria-invalid={noName && !name.trim()} placeholder="Lisbon crew" autoComplete="off" required />
           </Field>
           <Field label="About" optional id="group-about" hint="What it's for, or where you're going.">
             <Textarea id="group-about" rows={2} maxLength={300} value={about} onChange={(e) => setAbout(e.target.value)} className="!min-h-[80px]" />

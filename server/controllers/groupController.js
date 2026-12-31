@@ -93,6 +93,7 @@ function detail(group, me) {
   const v = group.deleteVote;
   const out = {
     ...summary(group, me),
+    archived: Boolean(group.members.find((m) => sameId(idOf(m.user), me))?.archived),
     createdAt: group.createdAt,
     inviteCode: group.inviteCode,
     editMode: group.editMode || "anyone",
@@ -189,6 +190,12 @@ async function answer(res, groupId, me, extra = {}, status = 200) {
 
 // GET /api/groups/mine: the groups you're in, newest activity first, and the
 // invites waiting for your answer
+// Only messages after you cleared (or deleted) the chat count for you
+const clearedFilter = (g, me) => {
+  const at = g.members.find((m) => sameId(m.user?._id || m.user, me))?.clearedAt;
+  return at ? { createdAt: { $gt: at } } : {};
+};
+
 exports.myGroups = async (req, res) => {
   try {
     const me = req.user.id;
@@ -211,7 +218,7 @@ exports.myGroups = async (req, res) => {
     const [lasts, unread] = await Promise.all([
       Promise.all(
         groups.map((g) =>
-          GroupMessage.findOne({ group: g._id, hiddenFor: { $ne: me } })
+          GroupMessage.findOne({ group: g._id, hiddenFor: { $ne: me }, ...clearedFilter(g, me) })
             .sort({ _id: -1 })
             .select("user text photos share deleted createdAt")
             .populate({ path: "user", select: PERSON }),
@@ -228,12 +235,13 @@ exports.myGroups = async (req, res) => {
     const dmRequests = [];
     groups.forEach((g, i) => {
       const last = lastLine(lasts[i], me);
-      if (g.kind !== "direct") return list.push({ ...summary(g, me), last, unread: counts.get(String(g._id)) || 0 });
+      const archived = Boolean(g.members.find((m) => sameId(m.user?._id || m.user, me))?.archived);
+      if (g.kind !== "direct") return list.push({ ...summary(g, me), last, archived, unread: counts.get(String(g._id)) || 0 });
       const view = directView(g, me);
       if (!view.other || hidden.has(String(view.other.id))) return;
       const item = { id: g._id, kind: "direct", name: view.name, photo: view.photo, other: view.other, request: view.request, myRole: "member", memberCount: 2, lastActivityAt: g.lastActivityAt, last };
       if (view.request === "incoming") dmRequests.push(item);
-      else if (last) list.push({ ...item, unread: counts.get(String(g._id)) || 0 });
+      else if (last) list.push({ ...item, archived, unread: counts.get(String(g._id)) || 0 });
     });
     res.status(200).json({ success: true, groups: list, invites, requests: requestsFor(groups.filter((g) => g.kind !== "direct"), me), dmRequests: dmRequests.filter((d) => d.last) });
     // (a chat opened but never written in shows in neither list)

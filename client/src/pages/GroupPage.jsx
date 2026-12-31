@@ -1,6 +1,7 @@
 import AutoRetry from "../components/AutoRetry";
 import { useEffect, useState } from "react";
 import BackLink from "../components/BackLink";
+import ChatKeep from "../components/groups/ChatKeep";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Ban, Flag, UserRound, Wallet } from "lucide-react";
 import { Avatar, Button } from "../components/ui";
@@ -141,6 +142,9 @@ function DirectInfo({ chat }) {
             <Button variant="secondary" icon={Ban} onClick={() => setPopup("block")}>Block</Button>
           </div>
         )}
+      </div>
+      <div className="-mx-4 mt-6 border-t border-line-soft pt-2">
+        <ChatKeep chat={chat} />
       </div>
       {popup === "report" && (
         <ReportDialog target={{ kind: "user", id: p.id }} who={p.username ? `@${p.username}` : p.name} onSent={() => setSaid("Thanks for telling us. We'll look at it.")} onClose={() => setPopup(null)} />

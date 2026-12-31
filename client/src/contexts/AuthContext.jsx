@@ -88,7 +88,7 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       const errorMessage = errorText(err, 'Login failed');
       setError(errorMessage);
-      return { success: false, error: errorMessage };
+      return { success: false, error: errorMessage, status: err.response?.status };
     } finally {
       setIsLoading(false);
     }

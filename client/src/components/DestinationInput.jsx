@@ -17,6 +17,7 @@ export default function DestinationInput({
   id,
   iconLeft,
   ariaLabel = "Destination",
+  invalid = false, // left empty when the form was sent: a coral outline
 }) {
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
@@ -119,6 +120,7 @@ export default function DestinationInput({
             aria-autocomplete="list"
             aria-expanded={expanded}
             aria-controls={listId}
+            aria-invalid={invalid || undefined}
             aria-activedescendant={expanded && highlight >= 0 ? `${listId}-${highlight}` : undefined}
             className={inputClassName || className}
           />
@@ -139,6 +141,7 @@ export default function DestinationInput({
           aria-autocomplete="list"
           aria-expanded={expanded}
           aria-controls={listId}
+            aria-invalid={invalid || undefined}
           aria-activedescendant={expanded && highlight >= 0 ? `${listId}-${highlight}` : undefined}
           className={inputClassName || className}
         />

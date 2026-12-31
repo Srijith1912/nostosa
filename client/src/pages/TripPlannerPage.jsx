@@ -12,6 +12,7 @@ import { errorText, isOffline } from "../services/serverStatus";
 import { usePullBlock } from "../utils/pullBlock";
 import PlannerChat from "../components/PlannerChat";
 import DestinationInput from "../components/DestinationInput";
+import { focusFirst } from "../utils/formCheck";
 import PackingList from "../components/PackingList";
 import MapView from "../components/MapView";
 import WeatherStrip from "../components/WeatherStrip";
@@ -82,7 +83,8 @@ const PACKING_KEYS = ["packing", "packing-custom", "packing-removed"];
 
 const DESTINATION_INPUT =
   "w-full h-[52px] rounded-field bg-bg border border-line text-text text-base pl-11 pr-4 " +
-  "placeholder:text-text-muted transition focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30";
+  "placeholder:text-text-muted transition focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 " +
+  "aria-[invalid=true]:border-coral aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-coral/25";
 
 // "Did you mean" options are actions, styled like an unselected filter chip
 const SUGGESTION_CHIP =
@@ -161,6 +163,8 @@ export default function TripPlannerPage() {
     unload: hasUnsavedItinerary || loading,
   });
   const [discardModal, setDiscardModal] = useState(null);
+  // What was missing or wrong when Plan was pressed, per box (coral)
+  const [missing, setMissing] = useState({});
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   useEffect(() => {
@@ -300,10 +304,13 @@ export default function TripPlannerPage() {
   };
 
   const handleGenerate = async () => {
-    if (!formData.destination.trim()) {
-      setError("Please enter a destination");
-      return;
-    }
+    const days = Number(formData.duration);
+    const problems = {
+      "planner-destination": !formData.destination.trim() ? "Where to? Type a place." : "",
+      "planner-days": !Number.isInteger(days) || days < 1 || days > 30 ? "1 to 30 days." : "",
+    };
+    setMissing(problems);
+    if (focusFirst(problems)) return;
     setError("");
     setDestinationIssue(null);
     // Without a connection nothing can be checked or planned: say so, rather
@@ -625,7 +632,7 @@ export default function TripPlannerPage() {
         >
           {/* Row 1: destination, days, start date, travelling as, generate */}
           <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.55fr)_minmax(0,1fr)_minmax(0,1.7fr)_auto] gap-3 lg:items-end">
-            <Field label="Destination" id="planner-destination" className="col-span-2 lg:col-span-1">
+            <Field label="Destination" id="planner-destination" error={missing["planner-destination"]} className="col-span-2 lg:col-span-1">
               <div className="relative">
                 <MapPin
                   size={18}
@@ -638,20 +645,26 @@ export default function TripPlannerPage() {
                   onChange={(v) => {
                     setFormData((p) => ({ ...p, destination: v }));
                     if (destinationIssue) setDestinationIssue(null);
+                    if (missing["planner-destination"] && v.trim()) setMissing((m) => ({ ...m, "planner-destination": "" }));
                   }}
+                  invalid={Boolean(missing["planner-destination"])}
                   onSelect={(place) => setPickedPlace(place.name)}
                   placeholder="Tokyo, Paris, Bali…"
                   inputClassName={DESTINATION_INPUT}
                 />
               </div>
             </Field>
-            <Field label="Days" id="planner-days">
+            <Field label="Days" id="planner-days" error={missing["planner-days"]}>
               <Input
                 id="planner-days"
                 type="number"
                 name="duration"
                 value={formData.duration}
-                onChange={handleChange}
+                onChange={(e) => {
+                  handleChange(e);
+                  if (missing["planner-days"]) setMissing((m) => ({ ...m, "planner-days": "" }));
+                }}
+                aria-invalid={Boolean(missing["planner-days"])}
                 min={1}
                 max={30}
               />

@@ -5,6 +5,7 @@ import AuthLayout, { FormError, PasswordInput, PasswordRules } from "../componen
 import { Button, Field } from "../components/ui";
 import { useAuth } from "../contexts/useAuth";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
+import { focusFirst } from "../utils/formCheck";
 
 const tokenIn = (hash) => new URLSearchParams(hash.slice(1)).get("token") || "";
 
@@ -31,17 +32,18 @@ export default function ResetPasswordPage() {
   const results = useMemo(() => evaluatePassword(password), [password]);
   const valid = passwordIsValid(password);
   const matches = password.length > 0 && password === confirm;
+  // After a send: what's missing or wrong, per box (shown in coral)
+  const [tried, setTried] = useState(false);
+  const problems = {
+    "new-password": !password ? "Choose a new password." : !valid ? "Tick every rule below." : "",
+    "confirm-password": !confirm ? "Type it again." : !matches ? "The passwords don't match." : "",
+  };
+  const shown = (id) => (tried ? problems[id] : "");
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!valid) {
-      setError("The password doesn't meet the rules below it yet.");
-      return;
-    }
-    if (!matches) {
-      setError("The passwords don't match.");
-      return;
-    }
+    setTried(true);
+    if (focusFirst(problems)) return;
     setBusy(true);
     setError("");
     const result = await resetPassword(token, password);
@@ -81,17 +83,17 @@ export default function ResetPasswordPage() {
         </Button>
       )}
       <form onSubmit={submit} noValidate className="space-y-4">
-        <Field label="New password" id="new-password">
-          <PasswordInput id="new-password" autoComplete="new-password" aria-describedby="new-password-rules" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
+        <Field label="New password" id="new-password" error={shown("new-password")}>
+          <PasswordInput id="new-password" autoComplete="new-password" aria-describedby="new-password-rules" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={Boolean(shown("new-password"))} disabled={busy} />
           <PasswordRules id="new-password-rules" results={results} />
         </Field>
         <Field
           label="New password again"
           id="confirm-password"
-          error={confirm.length > 0 && !matches ? "The passwords don't match." : ""}
+          error={shown("confirm-password") || (confirm.length > 0 && !matches ? "The passwords don't match." : "")}
           ok={confirm.length > 0 && matches ? "They match" : ""}
         >
-          <PasswordInput id="confirm-password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={busy} />
+          <PasswordInput id="confirm-password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={Boolean(shown("confirm-password") || (confirm.length > 0 && !matches))} disabled={busy} />
         </Field>
         <Button type="submit" size="lg" disabled={busy} className="mt-2 w-full">
           {busy && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}

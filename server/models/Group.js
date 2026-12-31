@@ -14,6 +14,11 @@ const memberSchema = new mongoose.Schema(
     user: { type: ObjectId, ref: "User", required: true },
     role: { type: String, enum: ["leader", "coleader", "member"], default: "member" },
     joinedAt: { type: Date, default: Date.now },
+    // Your own view of the chat: archived (out of Chats until a new message
+    // brings it back) and cleared (messages up to then are gone for you; a
+    // direct chat with nothing newer leaves your list)
+    archived: { type: Boolean, default: false },
+    clearedAt: { type: Date, default: null },
   },
   { _id: false },
 );

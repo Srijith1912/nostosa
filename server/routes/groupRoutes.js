@@ -55,6 +55,8 @@ router.get("/:id/messages", protect, chat.listMessages);
 router.post("/:id/messages", protect, chat.sendMessage);
 router.delete("/:id/messages/:mid", protect, chat.deleteMessage);
 router.delete("/:id/messages/:mid/photos", protect, chat.removePhoto);
+router.post("/:id/archive", protect, chat.archiveChat);
+router.post("/:id/clear", protect, chat.clearChat);
 
 router.get("/:id/costs", protect, groupOnly, costs.listCosts);
 router.post("/:id/costs", protect, groupOnly, costs.addCost);

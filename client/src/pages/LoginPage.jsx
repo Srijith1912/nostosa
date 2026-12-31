@@ -6,6 +6,8 @@ import AuthLayout, { FormError, PasswordInput } from "../components/AuthLayout";
 import GoogleSignInButton from "../components/GoogleSignInButton";
 import SlowNotice from "../components/SlowNotice";
 import { Button, Field, Input } from "../components/ui";
+import { focusFirst } from "../utils/formCheck";
+import { looksLikeEmail } from "../utils/useEmailCheck";
 import { safeNext } from "../utils/nextPath";
 
 export default function LoginPage() {
@@ -18,15 +20,24 @@ export default function LoginPage() {
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get("next"));
 
+  // After a send: what's missing or wrong, per box (shown in coral)
+  const [tried, setTried] = useState(false);
+  const [refused, setRefused] = useState(false); // the server said no to this email and password
+  const problems = {
+    email: !email.trim() ? "Enter your email." : !looksLikeEmail(email) ? "That doesn't look like an email." : "",
+    password: !password ? "Enter your password." : "",
+  };
+  const shown = (id) => (tried ? problems[id] : "");
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password) {
-      setLocalError("Enter your email and password.");
-      return;
-    }
+    setTried(true);
+    setRefused(false);
+    if (focusFirst(problems)) return;
     setLocalError("");
     const result = await login(email, password);
     if (result.success) navigate(next);
+    else setRefused(result.status === 400 || result.status === 401);
   };
 
   return (
@@ -38,11 +49,33 @@ export default function LoginPage() {
     >
       <FormError>{localError || error}</FormError>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <Field label="Email" id="email">
-          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" disabled={isLoading} />
+        <Field label="Email" id="email" error={shown("email")}>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setRefused(false);
+            }}
+            aria-invalid={Boolean(shown("email")) || refused}
+            placeholder="you@example.com"
+            disabled={isLoading}
+          />
         </Field>
-        <Field label="Password" id="password">
-          <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} />
+        <Field label="Password" id="password" error={shown("password")}>
+          <PasswordInput
+            id="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setRefused(false);
+            }}
+            aria-invalid={Boolean(shown("password")) || refused}
+            disabled={isLoading}
+          />
           <div className="flex justify-end">
             <Link
               to={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}

@@ -129,6 +129,7 @@ exports.directView = (group, me) => {
     request: group.dmRequest ? (sameId(group.dmRequest, me) ? "incoming" : "outgoing") : null,
     myRole: "member",
     myStatus: "member",
+    archived: Boolean(group.members.find((m) => m.user && sameId(m.user._id || m.user, me))?.archived),
     memberCount: group.members.length,
     members: group.members.filter((m) => m.user && m.user._id).map((m) => ({ id: m.user._id, name: m.user.name, username: m.user.username || "", profilePicture: m.user.profilePicture || "", role: "member" })),
     trips: [],

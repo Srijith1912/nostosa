@@ -97,6 +97,9 @@ exports.listMessages = async (req, res) => {
     let messages;
     let more = false;
     const mine = { hiddenFor: { $ne: me } }; // not the ones you deleted for yourself
+    // nor anything from before you cleared (or deleted) the chat
+    const cleared = group.members.find((m) => sameId(m.user, me))?.clearedAt;
+    if (cleared) mine.createdAt = { $gt: cleared };
     if (after && validId(after)) {
       messages = await GroupMessage.find({ group: group._id, _id: { $gt: after }, ...mine }).sort({ _id: 1 }).limit(200).populate(POPULATE).lean();
     } else {
@@ -220,7 +223,11 @@ async function deliver(group, me, fields) {
   const message = await GroupMessage.create({ group: group._id, user: me, ...fields });
   // Answering a request accepts it
   const accepting = direct && sameId(group.dmRequest, me);
-  await Group.updateOne({ _id: group._id }, { $set: { lastActivityAt: new Date(), ...(accepting ? { dmRequest: null } : {}) } });
+  // A new message brings the chat back for anyone who archived it
+  await Group.updateOne(
+    { _id: group._id },
+    { $set: { lastActivityAt: new Date(), "members.$[].archived": false, ...(accepting ? { dmRequest: null } : {}) } },
+  );
   if (accepting) await Notification.updateMany({ user: me, type: "dm_request", group: group._id }, { $set: { read: true } });
 
   // A request rings the bell once ("X wants to message you"), not per message
@@ -253,6 +260,37 @@ async function deliver(group, me, fields) {
   return message;
 }
 exports.deliver = deliver;
+
+// POST /api/groups/:id/archive { archived } — your own view: an archived chat
+// leaves Chats for Archived until someone writes in it again
+exports.archiveChat = async (req, res) => {
+  try {
+    const group = await groupFor(req, res);
+    if (!group) return;
+    const archived = req.body?.archived !== false;
+    await Group.updateOne({ _id: group._id, "members.user": req.user.id }, { $set: { "members.$.archived": archived } });
+    res.status(200).json({ success: true, archived });
+  } catch (err) {
+    console.error("Archive chat error:", err);
+    res.status(500).json({ success: false, message: "Couldn't change that. Try again." });
+  }
+};
+
+// POST /api/groups/:id/clear — the messages so far go for you alone (the others
+// keep theirs). A direct chat then leaves your list until a new message comes
+// ("Delete chat"); a group stays, empty ("Clear chat").
+exports.clearChat = async (req, res) => {
+  try {
+    const group = await groupFor(req, res);
+    if (!group) return;
+    await Group.updateOne({ _id: group._id, "members.user": req.user.id }, { $set: { "members.$.clearedAt": new Date(), "members.$.archived": false } });
+    await seen(group._id, req.user.id);
+    res.status(200).json({ success: true });
+  } catch (err) {
+    console.error("Clear chat error:", err);
+    res.status(500).json({ success: false, message: "Couldn't clear the chat. Try again." });
+  }
+};
 
 // DELETE /api/groups/:id/messages/:mid?for=me|everyone
 //   for=me        hides it for you alone (any message, even a deleted one)

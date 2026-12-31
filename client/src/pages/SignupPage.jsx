@@ -9,6 +9,7 @@ import { Button, Field, Input } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
 import { safeNext } from "../utils/nextPath";
 import useEmailCheck from "../utils/useEmailCheck";
+import { focusFirst } from "../utils/formCheck";
 
 export default function SignupPage() {
   const [searchParams] = useSearchParams();
@@ -27,24 +28,20 @@ export default function SignupPage() {
   const allRulesPassed = passwordIsValid(password);
   const passwordsMatch = password.length > 0 && password === confirmPassword;
 
+  // After a send: what's missing or wrong, per box (shown in coral)
+  const [tried, setTried] = useState(false);
+  const problems = {
+    name: !name.trim() ? "Enter your name." : "",
+    email: !email.trim() ? "Enter your email." : !emailCheck.valid ? "That doesn't look like an email." : "",
+    password: !password ? "Choose a password." : !allRulesPassed ? "Tick every rule below." : "",
+    confirmPassword: !confirmPassword ? "Type the password again." : !passwordsMatch ? "The passwords don't match." : "",
+  };
+  const shown = (id) => (tried ? problems[id] : "");
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !email || !password || !confirmPassword) {
-      setValidationError("Fill in every field.");
-      return;
-    }
-    if (!emailCheck.valid) {
-      setValidationError("Check the email: it doesn't look right yet.");
-      return;
-    }
-    if (!allRulesPassed) {
-      setValidationError("The password doesn't meet the rules below it yet.");
-      return;
-    }
-    if (!passwordsMatch) {
-      setValidationError("The two passwords don't match.");
-      return;
-    }
+    setTried(true);
+    if (focusFirst(problems)) return;
     setValidationError("");
     const result = await register(name, email, password);
     if (result.success) navigate(next);
@@ -60,25 +57,32 @@ export default function SignupPage() {
     >
       <FormError>{validationError || error}</FormError>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <Field label="Name" id="name">
-          <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" disabled={isLoading} />
+        <Field label="Name" id="name" error={shown("name")}>
+          <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={Boolean(shown("name"))} placeholder="Jane Doe" disabled={isLoading} />
         </Field>
-        <Field label="Email" id="email" error={emailCheck.error} hint={emailCheck.hint} ok={emailCheck.ok}>
-          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} {...emailCheck.box} placeholder="you@example.com" disabled={isLoading} />
+        <Field label="Email" id="email" error={shown("email") || emailCheck.error} hint={emailCheck.hint} ok={emailCheck.ok}>
+          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} {...emailCheck.box} aria-invalid={Boolean(shown("email") || emailCheck.error)} placeholder="you@example.com" disabled={isLoading} />
         </Field>
-        <Field label="Password" id="password">
-          <PasswordInput id="password" autoComplete="new-password" aria-describedby="password-rules" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} />
+        <Field label="Password" id="password" error={shown("password")}>
+          <PasswordInput id="password" autoComplete="new-password" aria-describedby="password-rules" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={Boolean(shown("password"))} disabled={isLoading} />
           <PasswordRules id="password-rules" results={ruleResults} />
         </Field>
         <Field
           label="Confirm password"
           id="confirmPassword"
-          error={confirmPassword.length > 0 && !passwordsMatch ? "The passwords don't match." : ""}
+          error={shown("confirmPassword") || (confirmPassword.length > 0 && !passwordsMatch ? "The passwords don't match." : "")}
           ok={confirmPassword.length > 0 && passwordsMatch ? "They match" : ""}
         >
-          <PasswordInput id="confirmPassword" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={isLoading} />
+          <PasswordInput
+            id="confirmPassword"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            aria-invalid={Boolean(shown("confirmPassword") || (confirmPassword.length > 0 && !passwordsMatch))}
+            disabled={isLoading}
+          />
         </Field>
-        <Button type="submit" size="lg" disabled={isLoading || !allRulesPassed || !passwordsMatch} className="mt-2 w-full">
+        <Button type="submit" size="lg" disabled={isLoading} className="mt-2 w-full">
           {isLoading && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
           {isLoading ? "Creating your account…" : "Create account"}
         </Button>

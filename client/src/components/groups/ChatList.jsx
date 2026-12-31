@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, Clock, Crown, Inbox, Plus, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Archive, ChevronRight, Clock, Crown, Inbox, Plus, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { Avatar, Button } from "../ui";
 import { GroupTile } from "./groupParts";
 import { KINDS, peopleCount } from "./groupData";
@@ -155,6 +155,7 @@ function UnreadCount({ n }) {
 export default function ChatList({ activeId }) {
   const [state, setState] = useState(() => fromCache() || { loading: true, groups: [], invites: [], requests: [], dmRequests: [], error: "" });
   const [show, setShow] = useState("all");
+  const [openArchived, setOpenArchived] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -181,7 +182,11 @@ export default function ChatList({ activeId }) {
   }, []);
 
   const all = [...state.groups].sort((a, b) => whenOf(b) - whenOf(a));
-  const list = show === "all" ? all : all.filter((g) => (g.kind === "direct") === (show === "people"));
+  const pick = (g) => show === "all" || (g.kind === "direct") === (show === "people");
+  // Archived chats wait under their own line (a new message brings one back)
+  const list = all.filter((g) => !g.archived && pick(g));
+  const archived = all.filter((g) => g.archived && pick(g));
+  const archivedUnread = archived.reduce((n, g) => n + (g.unread || 0), 0);
   const messageAsks = state.dmRequests.length;
   const asks = state.requests.reduce((n, r) => n + r.count, 0);
   const waiting = state.invites.length + asks;
@@ -255,7 +260,11 @@ export default function ChatList({ activeId }) {
           </div>
           {!list.length && (
             <p className="px-4 py-5 text-sm text-text-muted">
-              {show === "people" ? "No chats with people yet. Open someone's profile and press Message." : "No group chats yet."}
+              {archived.length
+                ? "Nothing else here: the rest is archived."
+                : show === "people"
+                  ? "No chats with people yet. Open someone's profile and press Message."
+                  : "No group chats yet."}
             </p>
           )}
           <ul>
@@ -263,6 +272,28 @@ export default function ChatList({ activeId }) {
               <Row key={g.id} g={g} active={String(g.id) === String(activeId)} />
             ))}
           </ul>
+          {archived.length > 0 && (
+            <>
+              <button
+                type="button"
+                aria-expanded={openArchived}
+                onClick={() => setOpenArchived((v) => !v)}
+                className="flex min-h-[52px] w-full items-center gap-3 border-t border-line-soft px-4 text-left text-sm font-semibold text-text-2 hover:bg-raised hover:text-text"
+              >
+                <Archive size={18} aria-hidden="true" className="shrink-0" />
+                <span className="min-w-0 flex-1">Archived · {archived.length}</span>
+                {archivedUnread > 0 && <span className="rounded-full bg-raised px-2 py-0.5 text-xs text-text">{archivedUnread} new</span>}
+                <ChevronRight size={16} aria-hidden="true" className={`shrink-0 transition ${openArchived ? "rotate-90" : ""}`} />
+              </button>
+              {openArchived && (
+                <ul aria-label="Archived chats">
+                  {archived.map((g) => (
+                    <Row key={g.id} g={g} active={String(g.id) === String(activeId)} />
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
         </>
       ) : (
         !state.error && (

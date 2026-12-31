@@ -80,4 +80,7 @@ export const setTripCurrency = (id, tripId, currency) => data(API.put(`/${id}/tr
 // Share my location (server: controllers/locationController.js)
 export const shareLocation = (id, point) => data(API.put(`/${id}/location`, point));
 export const stopLocation = (id) => data(API.delete(`/${id}/location`));
+// Your own view of a chat: archive it, or clear its messages for you (Delete chat, for a direct one)
+export const archiveChat = (id, archived) => data(API.post(`/${id}/archive`, { archived }));
+export const clearChat = (id) => data(API.post(`/${id}/clear`));
 export const listLocations = (id) => data(API.get(`/${id}/locations`)).then((d) => d.locations);

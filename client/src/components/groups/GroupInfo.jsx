@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Flag, LogOut, Luggage, Settings, UserPlus, UsersRound, Wallet } from "lucide-react";
 import LocationShare from "./LocationShare";
+import ChatKeep from "./ChatKeep";
 import ReportDialog from "../safety/ReportDialog";
 import SmartImage from "../SmartImage";
 import { Avatar } from "../ui";
@@ -232,6 +233,7 @@ export default function GroupInfo({ group, me, onChange }) {
 
           <section aria-label="More" className="mt-3 border-t border-line-soft pt-2">
             <LocationShare group={group} />
+            <ChatKeep chat={group} />
             <Row
               onClick={() => setLeaving(true)}
               left={<Icon icon={LogOut} className="text-coral-soft light:text-coral-deep" />}

@@ -18,13 +18,16 @@ export default function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
+  const [bad, setBad] = useState(""); // what's wrong with the email box, after a send
 
   const submit = async (e) => {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("Enter the email you log in with.");
+      setBad(email.trim() ? "That doesn't look like an email." : "Enter the email you log in with.");
+      requestAnimationFrame(() => document.getElementById("email")?.focus());
       return;
     }
+    setBad("");
     setBusy(true);
     setError("");
     try {
@@ -67,8 +70,8 @@ export default function ForgotPasswordPage() {
     >
       <FormError>{error}</FormError>
       <form onSubmit={submit} noValidate className="space-y-4">
-        <Field label="Email" id="email">
-          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" disabled={busy} />
+        <Field label="Email" id="email" error={bad}>
+          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={Boolean(bad)} placeholder="you@example.com" disabled={busy} />
         </Field>
         <Button type="submit" size="lg" disabled={busy} className="mt-2 w-full">
           {busy && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
