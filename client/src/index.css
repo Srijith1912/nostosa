@@ -382,7 +382,19 @@ html.has-bottom-bar { --nav-bottom: calc(4rem + 1px + env(safe-area-inset-bottom
   .sw-flash-on { animation: sw-flash-on 0.55s ease-out both; }
   .sw-flash-off { animation: sw-flash-off 0.6s ease-out both; }
 
+  /* The highlight that glides to the chosen tab or option (ui/useGlide.js) */
+  .glide-mark {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+  }
+  .glide-mark[data-ready="true"] {
+    transition: transform 0.3s cubic-bezier(0.3, 1.25, 0.5, 1), width 0.3s ease, height 0.3s ease;
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .glide-mark[data-ready="true"] { transition: none; }
     .sw-knob { transition: none; }
     .sw:active .sw-knob { width: var(--k); }
     .sw:active .sw-knob[data-on="true"] { transform: translateX(var(--travel)); }
