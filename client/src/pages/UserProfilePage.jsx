@@ -1,3 +1,4 @@
+import AutoRetry from "../components/AutoRetry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bookmark, Eye, Lock, X } from "lucide-react";
@@ -42,12 +43,12 @@ function Empty({ title, body, action }) {
   );
 }
 
-function Retry({ onClick }) {
+function Retry({ name, onClick }) {
   return (
     <Empty
       title="Couldn't load this"
-      body="Check your connection and try again."
-      action={<Button variant="secondary" onClick={onClick}>Try again</Button>}
+      body="Check your connection."
+      action={<AutoRetry name={name} onRetry={onClick} />}
     />
   );
 }
@@ -163,6 +164,7 @@ function Profile({ userId }) {
     return (
       <div className={`${WIDE} py-16`}>
         <Retry
+          name={`profile:${userId}`}
           onClick={() => {
             setProfile(null);
             loadAll();
@@ -264,7 +266,7 @@ function Profile({ userId }) {
   }[tab];
 
   const tripTiles = () => {
-    if (trips === "error") return <Retry onClick={loadTrips} />;
+    if (trips === "error") return <Retry name={`profile-trips:${userId}`} onClick={loadTrips} />;
     if (tripList.length === 0) {
       return <Empty title="No trips yet" body="Plan one and it shows up here." action={<Button as={Link} to="/planner">Plan a trip</Button>} />;
     }
@@ -297,7 +299,7 @@ function Profile({ userId }) {
         </div>
       );
     }
-    if (list === "error") return <Retry onClick={() => load(tab)} />;
+    if (list === "error") return <Retry name={`profile-posts:${userId}:${tab}`} onClick={() => load(tab)} />;
     if (list.length === 0) return emptyTab;
     return (
       <div className={`${TILES} handoff`}>

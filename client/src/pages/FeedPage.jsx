@@ -1,3 +1,4 @@
+import AutoRetry from "../components/AutoRetry";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
@@ -247,17 +248,15 @@ export default function FeedPage() {
           ) : list === "error" ? (
             <Message
               title="Couldn't load posts"
-              body="Check your connection and try again."
+              body="Check your connection."
               action={
-                <Button
-                  variant="secondary"
-                  onClick={() => {
+                <AutoRetry
+                  name={`feed:${source}`}
+                  onRetry={() => {
                     setLists((l) => ({ ...l, [source]: null }));
                     load(source);
                   }}
-                >
-                  Try again
-                </Button>
+                />
               }
             />
           ) : visible.length === 0 ? (

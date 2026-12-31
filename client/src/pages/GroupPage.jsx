@@ -1,3 +1,4 @@
+import AutoRetry from "../components/AutoRetry";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Wallet } from "lucide-react";
@@ -96,6 +97,7 @@ export default function GroupPage() {
   };
   const { user } = useAuth();
   const [state, setState] = useState({ for: null, group: null, error: "", missing: "" });
+  const [attempt, setAttempt] = useState(0); // AutoRetry asks again
   const setGroup = (group) => setState((s) => ({ ...s, group }));
   const apply = useGroupAnswers(setGroup);
 
@@ -111,7 +113,7 @@ export default function GroupPage() {
     return () => {
       live = false;
     };
-  }, [id, code]);
+  }, [id, code, attempt]);
 
   let body;
   const g = state.group;
@@ -131,6 +133,14 @@ export default function GroupPage() {
     body = (
       <Pane title="Group">
         <p role="alert" className="text-coral-soft light:text-coral-deep">{state.error}</p>
+        <AutoRetry
+          name={`group:${id}`}
+          className="mt-4 !items-start"
+          onRetry={() => {
+            setState((s) => ({ ...s, for: null }));
+            setAttempt((n) => n + 1);
+          }}
+        />
       </Pane>
     );
   } else if (!g.myRole) {

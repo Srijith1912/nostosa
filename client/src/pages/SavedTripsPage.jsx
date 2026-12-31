@@ -1,3 +1,4 @@
+import AutoRetry from "../components/AutoRetry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
@@ -260,8 +261,8 @@ export default function SavedTripsPage() {
     body = (
       <div className="rounded-[22px] border border-dashed border-line px-6 py-12 text-center">
         <p className="font-display text-lg font-semibold">Couldn't load your trips</p>
-        <p className="mt-1 text-sm text-text-2">Check your connection and try again.</p>
-        <Button variant="secondary" className="mt-4" onClick={() => { setTrips(null); load(); }}>Try again</Button>
+        <p className="mt-1 text-sm text-text-2">Check your connection.</p>
+        <AutoRetry name="my-trips" className="mt-4" onRetry={() => { setTrips(null); load(); }} />
       </div>
     );
   } else if (all.length === 0) body = <EmptyTrips />;

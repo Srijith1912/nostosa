@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { CloudOff, RotateCw } from "lucide-react";
+import { CloudOff, RotateCw, Wifi } from "lucide-react";
 import useOnline from "../utils/useOnline";
 
 // A slim line under the navbar while the device has no connection, with a way
@@ -10,6 +11,29 @@ import useOnline from "../utils/useOnline";
 export function OfflineBanner({ floating = false }) {
   const online = useOnline();
   const { pathname } = useLocation();
+  // "Back online" for a few seconds once the connection returns
+  const [wasOff, setWasOff] = useState(!online);
+  const [back, setBack] = useState(false);
+  if (!online && !wasOff) setWasOff(true);
+  if (online && wasOff) {
+    setWasOff(false);
+    setBack(true);
+  }
+  useEffect(() => {
+    if (!back) return undefined;
+    const t = setTimeout(() => setBack(false), 3500);
+    return () => clearTimeout(t);
+  }, [back]);
+  if (online && back) {
+    return (
+      <div role="status" className={floating ? "above-nav fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-teal/[0.16] pb-[env(safe-area-inset-bottom)] backdrop-blur" : "border-b border-line-soft bg-teal/[0.16]"}>
+        <p className="mx-auto flex min-h-[44px] max-w-page items-center gap-x-2 px-5 py-0.5 text-[13px] font-semibold text-teal-soft light:text-teal-deep sm:px-8">
+          <Wifi size={16} aria-hidden="true" className="shrink-0" />
+          Back online.
+        </p>
+      </div>
+    );
+  }
   if (online) return null;
   const onTrips = pathname === "/trips" || pathname.startsWith("/trips/");
   return (
