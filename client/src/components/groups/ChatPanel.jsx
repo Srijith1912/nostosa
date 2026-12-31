@@ -229,7 +229,9 @@ function ShownMessage({ m, head, tail, selected, onMenu }) {
         {m.share && <div className="mt-1"><ShareCard share={m.share} /></div>}
         {!hasBubble && <span className="mt-0.5 px-1.5 text-[11px] text-text-muted">{time}</span>}
       </div>
-      <div className="flex shrink-0 items-start">
+      {/* The ⋯ (mouse only) is centred on the message and takes no height, so a
+          run of short messages stays 3px apart */}
+      <div className="relative w-9 shrink-0 self-stretch [@media(hover:none)]:w-0">
         <button
           type="button"
           onClick={(e) => {
@@ -239,7 +241,7 @@ function ShownMessage({ m, head, tail, selected, onMenu }) {
           aria-haspopup="menu"
           aria-expanded={selected}
           aria-label={`Options for ${m.mine ? "your" : `${first(m.user?.name)}'s`} message at ${timeOf(m.at)}`}
-          className="flex h-11 w-9 items-center justify-center rounded-full text-text-muted opacity-0 transition hover:bg-raised hover:text-text focus-visible:opacity-100 group-hover/msg:opacity-100 data-[on=true]:opacity-100 [@media(hover:none)]:sr-only"
+          className="absolute left-0 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-text-muted opacity-0 transition hover:bg-raised hover:text-text focus-visible:opacity-100 group-hover/msg:opacity-100 data-[on=true]:opacity-100 [@media(hover:none)]:sr-only"
           data-on={selected}
         >
           <MoreHorizontal size={18} aria-hidden="true" />

@@ -46,7 +46,7 @@ export default function LoginPage() {
           <div className="flex justify-end">
             <Link
               to={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-              className="inline-flex min-h-[44px] items-center text-sm font-semibold text-text-2 underline underline-offset-4 hover:text-accent"
+              className="-mr-3 inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-semibold text-amber-soft transition hover:bg-raised light:text-amber-deep"
             >
               Forgot password?
             </Link>
@@ -61,11 +61,11 @@ export default function LoginPage() {
 
       <GoogleSignInButton nextPath={next} />
 
-      <p className="mt-6 text-center text-sm text-text-2">
-        New to Nostosa?{" "}
-        <Link to={`/signup${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`} className="inline-flex min-h-[44px] items-center font-semibold text-text underline underline-offset-4 hover:text-accent">
+      <p className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-text-2">
+        New to Nostosa?
+        <Button as={Link} variant="secondary" to={`/signup${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`} className="!h-10 !px-4">
           Create an account
-        </Link>
+        </Button>
       </p>
     </AuthLayout>
   );

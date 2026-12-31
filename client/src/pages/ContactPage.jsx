@@ -129,13 +129,13 @@ export default function ContactPage() {
           {ADMIN_EMAIL && (
             <p>
               Rather email? Write to{" "}
-              <a href={`mailto:${ADMIN_EMAIL}`} className="inline-flex min-h-[44px] items-center font-semibold text-text underline underline-offset-4 hover:text-accent">
+              <a href={`mailto:${ADMIN_EMAIL}`} className="inline-flex min-h-[44px] items-center font-semibold text-amber-soft hover:underline underline-offset-4 light:text-amber-deep">
                 {ADMIN_EMAIL}
               </a>
             </p>
           )}
           <p>
-            How your data is handled: <Link to="/privacy" className="inline-flex min-h-[44px] items-center font-semibold text-text underline underline-offset-4 hover:text-accent">Privacy</Link>
+            How your data is handled: <Link to="/privacy" className="inline-flex min-h-[44px] items-center font-semibold text-amber-soft hover:underline underline-offset-4 light:text-amber-deep">Privacy</Link>
           </p>
         </div>
       </div>

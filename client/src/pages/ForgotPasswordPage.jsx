@@ -7,7 +7,8 @@ import { Button, Field, Input } from "../components/ui";
 import * as authService from "../services/authService";
 import { errorText } from "../services/serverStatus";
 
-const backLink = "inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-text underline underline-offset-4 hover:text-accent";
+// An outlined pill, not underlined words (the user's Dec 30 ask)
+const backLink = "inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 font-semibold text-text transition hover:bg-raised";
 
 // Asks for a password reset link by email (server: forgotPassword). The answer
 // doesn't say whether the email has an account.

@@ -57,6 +57,10 @@ function findPlace(key, place, destination, want, dest) {
 
 const ACCESS = { yes: "Step-free", limited: "Step-free: partly", no: "Not step-free" };
 const FEE = { yes: "Entry fee", no: "Free" };
+// Things you see from outside at any hour: with no listed hours and no entry
+// fee they read "Open any time", not "Hours not confirmed" (roads, squares,
+// parks and the like are already `outdoor`)
+const SEEN_FROM_OUTSIDE = new Set(["Monument", "Memorial", "Artwork", "City gate"]);
 
 const wikiUrl = (title) => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
 
@@ -78,7 +82,7 @@ function toClient(rec, dates) {
     // null when we have no hours we can read; `hoursExpected` says whether
     // that's worth mentioning (a museum, yes; a viewpoint or a park, no)
     hours: rec.openingHours ? hoursFor(rec.openingHours, rec, dates) : null,
-    hoursExpected: !rec.outdoor,
+    hoursExpected: !(rec.outdoor || (SEEN_FROM_OUTSIDE.has(rec.kind) && rec.fee !== "yes")),
     sources: {
       wikipedia: rec.wikiTitle ? wikiUrl(rec.wikiTitle) : null,
       openStreetMap: rec.osmType && rec.osmId ? `https://www.openstreetmap.org/${rec.osmType}/${rec.osmId}` : null,

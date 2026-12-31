@@ -12,7 +12,8 @@ const first = (name = "") => name.split(" ")[0] || "Someone";
 
 function SharedRow({ item, busy, onClaim, onUnclaim, onRemove }) {
   const who = item.claimedBy;
-  const link = "min-h-[44px] shrink-0 px-1.5 text-[13px] font-semibold text-text-2 underline hover:text-text disabled:opacity-50";
+  // Small outlined buttons (their tap area is still 44px)
+  const link = "relative inline-flex h-9 shrink-0 items-center rounded-full border border-line px-3 text-[13px] font-semibold text-text-2 transition hover:bg-raised hover:text-text disabled:opacity-50 after:absolute after:-inset-1 after:content-['']";
   return (
     <li className="flex min-h-[56px] items-center gap-2 border-t border-line-soft py-2">
       <div className="min-w-0 flex-1">

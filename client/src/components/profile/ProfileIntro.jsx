@@ -63,7 +63,7 @@ export default function ProfileIntro({ profile, viewer, trips, posts, spots, onS
       <div className="mt-4 space-y-3 empty:hidden">
         {profile.bio && <p className="max-w-[52ch] whitespace-pre-line break-words leading-relaxed text-text-2">{profile.bio}</p>}
         {own && !profile.bio && (
-          <button type="button" onClick={onEdit} className={`min-h-[44px] text-left font-semibold underline underline-offset-4 ${labelClasses("amber").text}`}>
+          <button type="button" onClick={onEdit} className={`inline-flex min-h-[44px] items-center rounded-full border border-amber/40 px-4 text-left text-sm font-semibold transition hover:bg-amber/10 ${labelClasses("amber").text}`}>
             {interests.length ? "Add a short bio" : "Add a short bio and what you travel for"}
           </button>
         )}
