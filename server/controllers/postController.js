@@ -3,7 +3,14 @@ const Post = require("../models/Post");
 const User = require("../models/User");
 const Trip = require("../models/Trip");
 const { POST_POPULATE, toPublicPost, cleanImages, cleanColor } = require("../utils/posts");
-const { hiddenPeople, visiblePosts, eitherBlocked } = require("../utils/safety");
+const { hiddenPeople, visiblePosts, eitherBlocked, postHidden, isClosedTo } = require("../utils/safety");
+
+// A post by a private account its viewer doesn't follow can't be opened,
+// liked or commented on (as if it weren't there)
+const closedPost = async (post, me) => {
+  const author = await User.findById(post.userId).select("isPrivate followers").lean();
+  return isClosedTo(author, me);
+};
 
 // The trip to attach, if it's yours. Attaching one turns its public link on,
 // since everyone who sees the post can open it. Returns undefined when the id
@@ -65,7 +72,9 @@ const createPost = async (req, res) => {
 const getPosts = async (req, res) => {
   try {
     const hidden = await hiddenPeople(req.user.id);
-    const posts = await Post.find(visiblePosts(req.user.id, hidden, { isArchived: { $ne: true } }))
+    // Private accounts you don't follow stay out of the feed and Explore
+    const closed = await postHidden(req.user.id, hidden);
+    const posts = await Post.find(visiblePosts(req.user.id, closed, { isArchived: { $ne: true } }))
       .populate(POST_POPULATE)
       .sort({ createdAt: -1 });
 
@@ -89,6 +98,10 @@ const getPostsByUser = async (req, res) => {
 
     const hidden = await hiddenPeople(req.user.id);
     if (hidden.includes(String(userId))) return res.status(200).json({ posts: [] });
+    // A private profile you don't follow: no posts (the page says so)
+    if (!isOwner && (await postHidden(req.user.id, hidden)).includes(String(userId))) {
+      return res.status(200).json({ posts: [], locked: true });
+    }
     const posts = await Post.find(visiblePosts(req.user.id, hidden, {
       userId,
       isArchived: wantArchived ? true : { $ne: true },
@@ -110,7 +123,7 @@ const likePost = async (req, res) => {
   try {
     const post = await Post.findById(req.params.id);
 
-    if (!post) {
+    if (!post || (await closedPost(post, req.user.id))) {
       return res.status(404).json({ message: "Post not found" });
     }
 
@@ -144,7 +157,7 @@ const addComment = async (req, res) => {
     }
 
     const post = await Post.findById(req.params.id);
-    if (!post || post.removedAt) {
+    if (!post || post.removedAt || (await closedPost(post, req.user.id))) {
       return res.status(404).json({ message: "Post not found" });
     }
     if (await eitherBlocked(req.user.id, post.userId)) {
@@ -170,7 +183,7 @@ const addComment = async (req, res) => {
 const getComments = async (req, res) => {
   try {
     const post = await Post.findById(req.params.id).populate(COMMENT_POPULATE);
-    if (!post || post.removedAt) {
+    if (!post || post.removedAt || (await closedPost(post, req.user.id))) {
       return res.status(404).json({ message: "Post not found" });
     }
     const hidden = new Set(await hiddenPeople(req.user.id));
@@ -247,9 +260,10 @@ const toggleSavePost = async (req, res) => {
 const getSavedPosts = async (req, res) => {
   try {
     const hidden = await hiddenPeople(req.user.id);
+    const closed = await postHidden(req.user.id, hidden);
     const user = await User.findById(req.user.id).populate({
       path: "savedPosts",
-      match: visiblePosts(req.user.id, hidden, { isArchived: { $ne: true } }),
+      match: visiblePosts(req.user.id, closed, { isArchived: { $ne: true } }),
       populate: POST_POPULATE,
       options: { sort: { createdAt: -1 } },
     });

@@ -17,8 +17,6 @@ export default function useEmailCheck(value, { current = "" } = {}) {
   if (v && !shaped) {
     if (left) error = "That doesn't look like an email.";
     else hint = "Keep going: an email looks like name@example.com.";
-  } else if (v && same) {
-    hint = "That's your email now.";
-  } else if (v) ok = "Looks good";
+  } else if (v && !same) ok = "Looks good";
   return { box: { onBlur: () => v && setLeft(true) }, error, hint, ok, valid: shaped && !same };
 }

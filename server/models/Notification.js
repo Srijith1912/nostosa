@@ -11,7 +11,8 @@ const { ObjectId } = mongoose.Schema.Types;
 //       (reports, a warning) post_removed · comment_removed · message_removed · group_removed ·
 //       (trips) link_request · link_accepted · link_declined · trip_linked ·
 //       trip_unlinked · trip_changed · trip_suggestion · suggestion_accepted ·
-//       suggestion_declined · trip_deleted (its maker deleted it) · chat
+//       suggestion_declined · trip_deleted (its maker deleted it) · chat ·
+//       (private profiles) follow_request · follow_accepted
 // data.trip / data.tripTitle name the trip; data.line is the first change line
 const notificationSchema = new mongoose.Schema(
   {

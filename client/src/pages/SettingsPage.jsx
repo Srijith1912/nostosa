@@ -8,6 +8,7 @@ import DeleteAccountDialog from "../components/settings/DeleteAccountDialog";
 import InstallApp from "../components/settings/InstallApp";
 import UsernameForm from "../components/settings/UsernameForm";
 import BlockedList from "../components/settings/BlockedList";
+import PrivacyForm from "../components/settings/PrivacyForm";
 import { PasswordInput } from "../components/AuthLayout";
 import { Avatar, Button, Card, Field, Input, Segmented, useTheme } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
@@ -285,6 +286,10 @@ export default function SettingsPage() {
               <Message msg={emailMsg} />
               <Button type="submit" disabled={emailLoading}>{emailLoading ? "Changing…" : "Change email"}</Button>
             </form>
+          </Section>
+
+          <Section title="Privacy" text="Who sees your trips, posts and passport.">
+            <PrivacyForm />
           </Section>
 
           <Section title="Blocked accounts" text="They can't see your posts, comments or chat messages, and you don't see theirs.">

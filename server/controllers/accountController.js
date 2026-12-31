@@ -133,8 +133,8 @@ exports.deleteAccount = async (req, res) => {
     await Post.updateMany({ "comments.likes": me }, { $pull: { "comments.$[].likes": me } });
     await Post.updateMany({ trip: { $in: tripIds } }, { $set: { trip: null } });
     await User.updateMany(
-      { $or: [{ followers: me }, { following: me }, { blocked: me }, { savedPosts: { $in: postIds } }] },
-      { $pull: { followers: me, following: me, blocked: me, savedPosts: { $in: postIds } } },
+      { $or: [{ followers: me }, { following: me }, { blocked: me }, { followRequests: me }, { savedPosts: { $in: postIds } }] },
+      { $pull: { followers: me, following: me, blocked: me, followRequests: me, savedPosts: { $in: postIds } } },
     );
     // The reports they made go; reports about them stay for the admin
     await Report.deleteMany({ reporter: me });

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Ban, Check, Flag, MapPin, Pencil, Settings, UserPlus } from "lucide-react";
+import { ArrowRight, Ban, Check, Clock, Flag, Lock, MapPin, Pencil, Settings, UserPlus } from "lucide-react";
 import MoreMenu from "../safety/MoreMenu";
 import SmartImage from "../SmartImage";
 import { Avatar, Button, Chip, ScrollRow, labelClasses } from "../ui";
@@ -49,6 +49,12 @@ export default function ProfileIntro({ profile, viewer, trips, posts, spots, onS
           </h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm text-text-2">
             {profile.username && <span className="font-semibold text-amber-soft light:text-amber-deep">@{profile.username}</span>}
+            {profile.isPrivate && (
+              <span className="inline-flex items-center gap-1.5">
+                <Lock size={14} aria-hidden="true" className="shrink-0" />
+                Private
+              </span>
+            )}
             {profile.homeCountry && (
               <span className="inline-flex items-center gap-1.5">
                 <MapPin size={16} aria-hidden="true" className="shrink-0 text-coral" />
@@ -98,8 +104,13 @@ export default function ProfileIntro({ profile, viewer, trips, posts, spots, onS
             {profile.blocked ? (
               <Button variant="secondary" icon={Ban} onClick={() => onSafety("unblock")}>Unblock</Button>
             ) : (
-              <Button variant={profile.isFollowing ? "secondary" : "primary"} icon={profile.isFollowing ? Check : UserPlus} onClick={onFollow} aria-pressed={profile.isFollowing}>
-                {profile.isFollowing ? "Following" : "Follow"}
+              <Button
+                variant={profile.isFollowing || profile.requested ? "secondary" : "primary"}
+                icon={profile.isFollowing ? Check : profile.requested ? Clock : UserPlus}
+                onClick={onFollow}
+                aria-pressed={profile.isFollowing || profile.requested}
+              >
+                {profile.isFollowing ? "Following" : profile.requested ? "Requested" : profile.isPrivate ? "Ask to follow" : "Follow"}
               </Button>
             )}
             <MoreMenu

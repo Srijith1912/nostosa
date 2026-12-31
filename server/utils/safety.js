@@ -42,6 +42,25 @@ async function eitherBlocked(a, b) {
   );
 }
 
+// Private accounts this person doesn't follow: their posts, trips and
+// passport are closed to them (the profile still shows its name and picture,
+// with Ask to follow). A list of id strings.
+async function closedAccounts(me) {
+  const docs = await User.find({ isPrivate: true, _id: { $ne: me }, followers: { $ne: me } }).select("_id").lean();
+  return docs.map(str);
+}
+
+// Whose posts this person can't see: the hidden people plus closed accounts.
+// Pass hiddenPeople's answer if it's already known.
+async function postHidden(me, hidden) {
+  const [h, closed] = await Promise.all([hidden ? Promise.resolve(hidden) : hiddenPeople(me), closedAccounts(me)]);
+  return [...new Set([...h, ...closed])];
+}
+
+// Whether a profile is closed to this person (private, not followed, not theirs)
+const isClosedTo = (user, me) =>
+  Boolean(user?.isPrivate) && str(user) !== String(me) && !(user.followers || []).some((f) => str(f) === String(me));
+
 // The posts a person may see: not removed, not by someone hidden from them,
 // and not hidden by reports unless they wrote it. Merge it into a query.
 function visiblePosts(me, hidden, extra = {}) {
@@ -53,4 +72,4 @@ function visiblePosts(me, hidden, extra = {}) {
   return query;
 }
 
-module.exports = { adminNames, isAdmin, hiddenPeople, eitherBlocked, visiblePosts };
+module.exports = { adminNames, isAdmin, hiddenPeople, eitherBlocked, visiblePosts, closedAccounts, postHidden, isClosedTo };

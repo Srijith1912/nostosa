@@ -42,6 +42,8 @@ const userResponse = (user) => ({
   savedPosts: (user.savedPosts || []).map((id) => id.toString()),
   followingCount: (user.following || []).length,
   followerCount: (user.followers || []).length,
+  isPrivate: Boolean(user.isPrivate),
+  followRequestCount: (user.followRequests || []).length,
   // The Reports page shows only for the admin (ADMIN_USERNAMES)
   isAdmin: Boolean(user.username && adminNames().includes(user.username.toLowerCase())),
 });

@@ -74,3 +74,20 @@ export const checkUsername = async (u) => {
   const { data } = await axios.get(`${BASE}/username-check`, { params: { u }, headers: getAuthHeader() });
   return data;
 };
+
+// A private profile: on or off. Off lets in everyone who was waiting.
+export const setPrivacy = async (isPrivate) => {
+  const { data } = await axios.put(`${BASE}/me/privacy`, { isPrivate }, { headers: getAuthHeader() });
+  return data;
+};
+
+// [{ id, name, username, profilePicture }] asking to follow you
+export const getFollowRequests = async () => {
+  const { data } = await axios.get(`${BASE}/me/requests`, { headers: getAuthHeader() });
+  return data.users;
+};
+
+export const answerFollowRequest = async (userId, accept) => {
+  const { data } = await axios.post(`${BASE}/me/requests/${userId}`, { accept }, { headers: getAuthHeader() });
+  return data;
+};

@@ -13,12 +13,18 @@ const {
   blockUser,
   unblockUser,
   getBlocked,
+  setPrivacy,
+  getFollowRequests,
+  answerFollowRequest,
 } = require("../controllers/userController");
 const protect = require("../middleware/authMiddleware");
 
 // Static path before "/:id" so "me" isn't treated as a user id.
 router.get("/me/feed", protect, getFollowingFeed);
 router.get("/me/blocked", protect, getBlocked);
+router.put("/me/privacy", protect, setPrivacy);
+router.get("/me/requests", protect, getFollowRequests);
+router.post("/me/requests/:id", protect, answerFollowRequest);
 router.get("/me/suggested", protect, getSuggestedUsers);
 router.get("/search", protect, searchUsers);
 router.get("/username-check", protect, checkUsername);

@@ -187,8 +187,12 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // A small change the server has already made (the privacy switch, say)
+  const patchUser = (fields) => setUser((u) => (u ? { ...u, ...fields } : u));
+
   const value = {
     user,
+    patchUser,
     token,
     isLoading,
     isLoadingAuth,

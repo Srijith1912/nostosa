@@ -70,6 +70,18 @@ const userSchema = new mongoose.Schema(
       default: [],
       index: true,
     },
+    // A private profile: posts, trips and the passport show only to followers,
+    // and following needs a yes (followRequests holds who's waiting). People
+    // already following stay when it's switched on.
+    isPrivate: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    followRequests: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      default: [],
+    },
     // Banned by the admin from the Reports page: can't log in, and their
     // posts no longer show
     bannedAt: {

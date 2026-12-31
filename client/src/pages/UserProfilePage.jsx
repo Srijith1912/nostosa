@@ -185,6 +185,10 @@ function Profile({ userId }) {
     setParams(id === "posts" ? {} : { tab: id }, { replace: true, preventScrollReset: true });
   };
   const openStat = (id) => {
+    if (profile.locked) {
+      setSaid("This profile is private. Follow to see its trips, posts and Voyagers.");
+      return;
+    }
     if (id === "followers" || id === "following") {
       setPopup(id);
       return;
@@ -208,14 +212,26 @@ function Profile({ userId }) {
     glide(sections.current);
   };
 
+  // A private profile you don't follow: the button asks (and takes the ask
+  // back); following shows its posts and trips, so the page loads them again
   const follow = async () => {
-    const flip = () =>
-      setProfile((p) => ({ ...p, isFollowing: !p.isFollowing, followerCount: p.followerCount + (p.isFollowing ? -1 : 1) }));
-    flip();
+    const before = profile;
+    const asking = profile.isPrivate && !profile.isFollowing;
+    setProfile((p) =>
+      asking
+        ? { ...p, requested: !p.requested }
+        : { ...p, isFollowing: !p.isFollowing, followerCount: p.followerCount + (p.isFollowing ? -1 : 1) },
+    );
     try {
-      await toggleFollow(userId);
+      const r = await toggleFollow(userId);
+      setProfile((p) => ({ ...p, isFollowing: r.following, requested: Boolean(r.requested), followerCount: r.followerCount }));
+      if (before.isPrivate && before.isFollowing && !r.following) {
+        setProfile((p) => ({ ...p, locked: true }));
+        setSaid("You've unfollowed. Its posts and trips are private again.");
+      }
+      if (asking) setSaid(r.requested ? `Asked to follow ${before.name}. You'll see their posts once they say yes.` : "Your ask to follow is taken back.");
     } catch {
-      flip();
+      setProfile(before);
     }
   };
   // Report, block, unblock (someone else's profile)
@@ -346,6 +362,16 @@ function Profile({ userId }) {
         <p role="status" className="mb-4 text-sm font-medium text-text-2 empty:hidden">
           {said}
         </p>
+        {profile.locked ? (
+          <div className="mx-auto max-w-md rounded-card border border-line bg-surface px-6 py-10 text-center">
+            <Lock size={30} aria-hidden="true" className="mx-auto text-text-muted" />
+            <h2 className="mt-3 font-display text-lg font-semibold">This profile is private</h2>
+            <p className="mt-1 text-sm text-text-2">
+              {profile.requested ? `You've asked to follow ${profile.name}. Their trips and posts show once they say yes.` : `Follow ${profile.name} to see their trips, posts and passport.`}
+            </p>
+          </div>
+        ) : (
+        <>
         <div className="mb-6 flex flex-wrap items-center gap-3">
           <Tabs variant="pill" label="Profile sections" tabs={tabs} value={tab} onChange={openTab} />
           {filter && tab === "posts" && (
@@ -356,6 +382,8 @@ function Profile({ userId }) {
           )}
         </div>
         {tab === "trips" ? tripTiles() : postTiles()}
+        </>
+        )}
       </div>
 
       {popup === "edit" && <EditProfileDialog user={user} onSave={saveProfile} onClose={() => setPopup(null)} />}

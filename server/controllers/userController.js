@@ -10,7 +10,9 @@ const { normalise, usernameProblem } = require("../utils/usernames");
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const { POST_POPULATE, toPublicPost } = require("../utils/posts");
 const { tripPhase } = require("../utils/trips");
-const { hiddenPeople, visiblePosts, eitherBlocked } = require("../utils/safety");
+const { hiddenPeople, visiblePosts, eitherBlocked, isClosedTo } = require("../utils/safety");
+const { notify } = require("../utils/groups");
+const Notification = require("../models/Notification");
 
 // @desc    Public profile for any user (+ follow counts and relationship to viewer)
 // @route   GET /api/users/:id
@@ -21,7 +23,7 @@ const getUserProfile = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
     const user = await User.findById(req.params.id).select(
-      PUBLIC_FIELDS + " followers following blocked bannedAt",
+      PUBLIC_FIELDS + " followers following blocked bannedAt isPrivate followRequests",
     );
     const viewerId = req.user.id;
     // Someone who blocked you, or a banned account, isn't there for you
@@ -32,6 +34,8 @@ const getUserProfile = async (req, res) => {
     const blocked = (viewer?.blocked || []).some((id) => id.toString() === user._id.toString());
 
     const isFollowing = user.followers.some((id) => id.toString() === viewerId);
+    // A private profile you don't follow: name, picture and counts only
+    const locked = isClosedTo(user, viewerId);
 
     res.status(200).json({
       profile: {
@@ -41,8 +45,11 @@ const getUserProfile = async (req, res) => {
         profilePicture: user.profilePicture || "",
         bio: user.bio || "",
         homeCountry: user.homeCountry || "",
-        travelInterests: user.travelInterests || [],
+        travelInterests: locked ? [] : user.travelInterests || [],
         createdAt: user.createdAt,
+        isPrivate: Boolean(user.isPrivate),
+        locked,
+        requested: (user.followRequests || []).some((id) => id.toString() === viewerId),
         followerCount: user.followers.length,
         followingCount: user.following.length,
         isFollowing,
@@ -69,6 +76,10 @@ const getUserTrips = async (req, res) => {
     }
     const who = req.params.id;
     const own = who === req.user.id;
+    if (!own) {
+      const owner = await User.findById(who).select("isPrivate followers").lean();
+      if (isClosedTo(owner, req.user.id)) return res.status(200).json({ trips: [], locked: true });
+    }
     const [made, shown] = await Promise.all([
       Trip.find({ userId: who, ...(own ? {} : { showOnProfile: true }) })
         .select("title destination duration startDate shareId showOnProfile createdAt")
@@ -122,6 +133,19 @@ const toggleFollow = async (req, res) => {
       (id) => id.toString() === viewerId,
     );
 
+    // A private account: asking to follow (again to take the ask back)
+    if (!alreadyFollowing && target.isPrivate) {
+      const asked = target.followRequests.some((id) => id.toString() === viewerId);
+      if (asked) {
+        await User.findByIdAndUpdate(targetId, { $pull: { followRequests: viewerId } });
+        await Notification.deleteMany({ user: targetId, actor: viewerId, type: "follow_request" });
+      } else {
+        await User.findByIdAndUpdate(targetId, { $addToSet: { followRequests: viewerId } });
+        await notify(targetId, "follow_request", { actor: viewerId });
+      }
+      return res.status(200).json({ following: false, requested: !asked, followerCount: target.followers.length });
+    }
+
     if (alreadyFollowing) {
       await User.findByIdAndUpdate(targetId, { $pull: { followers: viewerId } });
       await User.findByIdAndUpdate(viewerId, { $pull: { following: targetId } });
@@ -137,6 +161,7 @@ const toggleFollow = async (req, res) => {
     const updated = await User.findById(targetId).select("followers");
     res.status(200).json({
       following: !alreadyFollowing,
+      requested: false,
       followerCount: updated.followers.length,
     });
   } catch (error) {
@@ -157,6 +182,7 @@ const getFollowers = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
+    if (isClosedTo(user, req.user.id)) return res.status(403).json({ message: "This profile is private." });
     res.status(200).json({ users: user.followers });
   } catch (error) {
     console.error("Get followers error:", error);
@@ -176,6 +202,7 @@ const getFollowing = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
+    if (isClosedTo(user, req.user.id)) return res.status(403).json({ message: "This profile is private." });
     res.status(200).json({ users: user.following });
   } catch (error) {
     console.error("Get following error:", error);
@@ -317,8 +344,8 @@ const blockUser = async (req, res) => {
     }
     if (them === me) return res.status(400).json({ message: "You can't block yourself." });
     await Promise.all([
-      User.updateOne({ _id: me }, { $addToSet: { blocked: them }, $pull: { following: them, followers: them } }),
-      User.updateOne({ _id: them }, { $pull: { following: me, followers: me } }),
+      User.updateOne({ _id: me }, { $addToSet: { blocked: them }, $pull: { following: them, followers: them, followRequests: them } }),
+      User.updateOne({ _id: them }, { $pull: { following: me, followers: me, followRequests: me } }),
     ]);
     res.status(200).json({ blocked: true });
   } catch (error) {
@@ -359,7 +386,83 @@ const getBlocked = async (req, res) => {
   }
 };
 
+// Adds a follow both ways round (requester follows target)
+const addFollow = (target, requester) =>
+  Promise.all([
+    User.findByIdAndUpdate(target, { $addToSet: { followers: requester }, $pull: { followRequests: requester } }),
+    User.findByIdAndUpdate(requester, { $addToSet: { following: target } }),
+  ]);
+
+// @desc    Switch the private profile on or off. Turning it off lets in
+//          everyone who was waiting.
+// @route   PUT /api/users/me/privacy { isPrivate }
+// @access  Protected
+const setPrivacy = async (req, res) => {
+  try {
+    const isPrivate = req.body?.isPrivate === true;
+    const me = await User.findById(req.user.id).select("isPrivate followRequests");
+    if (!isPrivate && me.followRequests.length) {
+      const waiting = me.followRequests.map(String);
+      await Promise.all(waiting.map((r) => addFollow(req.user.id, r)));
+      await notify(waiting, "follow_accepted", { actor: req.user.id });
+      await Notification.deleteMany({ user: req.user.id, type: "follow_request" });
+    }
+    await User.findByIdAndUpdate(req.user.id, { isPrivate, ...(isPrivate ? {} : { followRequests: [] }) });
+    res.status(200).json({ isPrivate });
+  } catch (error) {
+    console.error("Set privacy error:", error);
+    res.status(500).json({ message: "Couldn't change that. Try again." });
+  }
+};
+
+// @desc    The people asking to follow you, newest first
+// @route   GET /api/users/me/requests
+// @access  Protected
+const getFollowRequests = async (req, res) => {
+  try {
+    const me = await User.findById(req.user.id).populate("followRequests", PUBLIC_FIELDS + " bannedAt").lean();
+    const hidden = new Set(await hiddenPeople(req.user.id));
+    const users = (me.followRequests || [])
+      .filter((u) => u && !u.bannedAt && !hidden.has(String(u._id)))
+      .reverse()
+      .map((u) => ({ id: u._id, name: u.name, username: u.username || "", profilePicture: u.profilePicture || "" }));
+    res.status(200).json({ users });
+  } catch (error) {
+    console.error("Get follow requests error:", error);
+    res.status(500).json({ message: "Couldn't load the requests." });
+  }
+};
+
+// @desc    Say yes or no to someone asking to follow you
+// @route   POST /api/users/me/requests/:id { accept }
+// @access  Protected
+const answerFollowRequest = async (req, res) => {
+  try {
+    const who = req.params.id;
+    if (!mongoose.isValidObjectId(who)) return res.status(404).json({ message: "Request not found" });
+    const me = await User.findById(req.user.id).select("followRequests");
+    if (!me.followRequests.some((id) => id.toString() === who)) {
+      return res.status(404).json({ message: "That request isn't waiting any more." });
+    }
+    if (req.body?.accept === true && !(await eitherBlocked(req.user.id, who))) {
+      await addFollow(req.user.id, who);
+      await notify(who, "follow_accepted", { actor: req.user.id });
+    } else {
+      await User.findByIdAndUpdate(req.user.id, { $pull: { followRequests: who } });
+    }
+    await Notification.updateMany({ user: req.user.id, actor: who, type: "follow_request" }, { read: true });
+    const updated = await User.findById(req.user.id).select("followRequests followers").lean();
+    res.status(200).json({ waiting: updated.followRequests.length, followerCount: updated.followers.length });
+  } catch (error) {
+    console.error("Answer follow request error:", error);
+    res.status(500).json({ message: "Couldn't answer that. Try again." });
+  }
+};
+
 module.exports = {
+  setPrivacy,
+  getFollowRequests,
+  answerFollowRequest,
   blockUser,
   unblockUser,
   getBlocked,

@@ -77,6 +77,11 @@ function describe(n) {
       return { icon: Vote, tone: "violet", text: <><b>{who}</b> started a vote to delete <b>{trip}</b> in <b>{group}</b></>, to };
     case "trip_deleted":
       return { icon: Trash2, tone: "coral", text: <><b>{who}</b> deleted their trip <b>{trip}</b> from <b>{group}</b></>, to };
+    // Private profiles
+    case "follow_request":
+      return { icon: UserPlus, tone: "violet", text: <><b>{who}</b> asked to follow you</>, to: "/settings#requests" };
+    case "follow_accepted":
+      return { icon: Check, tone: "teal", text: <><b>{who}</b> said yes: you follow them now</>, to: n.actor ? `/profile/${n.actor.id}` : null };
     // Warnings after the admin removed something that was reported
     case "post_removed":
       return { icon: ShieldAlert, tone: "coral", text: <>Your post{quoted(n)} was removed after reports. Please keep to the community rules.</>, to: null };
