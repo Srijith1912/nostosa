@@ -209,6 +209,15 @@ function ShownMessage({ m, head, tail, selected, onMenu, direct = false, sharing
         )}
         {hasBubble && (
           <div className={`relative rounded-[22px] px-3.5 pb-2 pt-[7px] text-[16px] leading-[1.35] transition-shadow ${bubble} ${ring} ${corners}`}>
+            {m.story && !m.deleted && (
+              <span className={`mb-1.5 flex items-center gap-2 border-l-2 pl-2 text-[13px] ${filled ? "border-accent-on/40 text-accent-on/75" : "border-accent text-text-muted"}`}>
+                <img src={m.story.photo} alt="" draggable={false} className="h-12 w-9 shrink-0 rounded-md object-cover" />
+                <span className="min-w-0">
+                  <span className={`block font-semibold ${filled ? "text-accent-on" : "text-text-2"}`}>{m.mine ? "Replied to their story" : "Replied to your story"}</span>
+                  {m.story.caption && <span className="line-clamp-1">{m.story.caption}</span>}
+                </span>
+              </span>
+            )}
             {m.replyTo && (
               <p className={`mb-1.5 border-l-2 pl-2 text-[13px] line-clamp-2 ${filled ? "border-accent-on/40 text-accent-on/75" : "border-accent text-text-muted"}`}>
                 {m.replyTo.deleted ? (

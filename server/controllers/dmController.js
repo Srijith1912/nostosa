@@ -17,38 +17,46 @@ const PERSON = "name username profilePicture isPrivate bannedAt";
 const validId = (id) => mongoose.isValidObjectId(id);
 const keyOf = (a, b) => [String(a), String(b)].sort().join(":");
 
+// The direct chat between two people, made if there isn't one:
+// { chat } (with name, kind, members and dmRequest) or { status, message }
+async function openChat(me, userId) {
+  if (!validId(userId)) return { status: 404, message: "We couldn't find that person." };
+  if (sameId(userId, me)) return { status: 400, message: "You can't message yourself." };
+  const other = await User.findById(userId).select("name following bannedAt").lean();
+  if (!other || other.bannedAt) return { status: 404, message: "We couldn't find that person." };
+  if (await eitherBlocked(me, userId)) return { status: 403, message: "You can't message this person." };
+
+  const dmKey = keyOf(me, userId);
+  const FIELDS = "name kind members dmRequest";
+  let chat = await Group.findOne({ dmKey }).select(FIELDS);
+  if (!chat) {
+    // People who follow you get it straight away; anyone else gets a request
+    const follows = (other.following || []).some((id) => sameId(id, me));
+    try {
+      chat = await Group.create({
+        name: "Direct chat",
+        kind: "direct",
+        dmKey,
+        dmRequest: follows ? null : userId,
+        members: [
+          { user: me, role: "member", joinedAt: new Date() },
+          { user: userId, role: "member", joinedAt: new Date() },
+        ],
+      });
+    } catch (err) {
+      if (err.code !== 11000) throw err;
+      chat = await Group.findOne({ dmKey }).select(FIELDS); // made at the same moment by the other side
+    }
+  }
+  return { chat };
+}
+exports.openChat = openChat;
+
 // POST /api/dms { userId }: the chat with that person, made if there isn't one
 exports.startChat = async (req, res) => {
   try {
-    const me = req.user.id;
-    const { userId } = req.body || {};
-    if (!validId(userId)) return res.status(404).json({ success: false, message: "We couldn't find that person." });
-    if (sameId(userId, me)) return res.status(400).json({ success: false, message: "You can't message yourself." });
-    const other = await User.findById(userId).select("name following bannedAt").lean();
-    if (!other || other.bannedAt) return res.status(404).json({ success: false, message: "We couldn't find that person." });
-    if (await eitherBlocked(me, userId)) return res.status(403).json({ success: false, message: "You can't message this person." });
-
-    const dmKey = keyOf(me, userId);
-    let chat = await Group.findOne({ dmKey }).select("_id");
-    if (!chat) {
-      // People who follow you get it straight away; anyone else gets a request
-      const follows = (other.following || []).some((id) => sameId(id, me));
-      try {
-        chat = await Group.create({
-          name: "Direct chat",
-          kind: "direct",
-          dmKey,
-          dmRequest: follows ? null : userId,
-          members: [
-            { user: me, role: "member", joinedAt: new Date() },
-            { user: userId, role: "member", joinedAt: new Date() },
-          ],
-        });
-      } catch (err) {
-        if (err.code !== 11000) throw err;
-        chat = await Group.findOne({ dmKey }).select("_id"); // made at the same moment by the other side
-      }
-    }
+    const { chat, status, message } = await openChat(req.user.id, (req.body || {}).userId);
+    if (!chat) return res.status(status).json({ success: false, message });
     res.status(200).json({ success: true, id: chat._id });
   } catch (err) {
     console.error("Start chat error:", err);

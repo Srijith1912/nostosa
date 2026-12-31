@@ -39,6 +39,7 @@ function shape(m, me, album) {
     text: m.deleted ? "" : m.text,
     photos: m.deleted ? [] : m.photos,
     share: m.deleted ? null : m.share,
+    story: m.deleted ? null : m.story || null,
     replyTo: r
       ? { id: r._id, user: person(r.user), text: snippet(r), deleted: r.deleted }
       : m.replyTo
@@ -203,41 +204,7 @@ exports.sendMessage = async (req, res) => {
       if (!r) return res.status(400).json({ success: false, message: "That message isn't there any more." });
       replyTo = r._id;
     }
-    const message = await GroupMessage.create({ group: group._id, user: me, text, photos, replyTo, share: card });
-    // Answering a request accepts it
-    const accepting = direct && sameId(group.dmRequest, me);
-    await Group.updateOne({ _id: group._id }, { $set: { lastActivityAt: new Date(), ...(accepting ? { dmRequest: null } : {}) } });
-    if (accepting) await Notification.updateMany({ user: me, type: "dm_request", group: group._id }, { $set: { read: true } });
-
-    // A request rings the bell once ("X wants to message you"), not per message
-    if (direct && group.dmRequest && !accepting) {
-      await Notification.updateOne(
-        { user: group.dmRequest, type: "dm_request", group: group._id, read: false },
-        { $set: { actor: me, groupName: "", "data.last": snippet(message), createdAt: new Date() } },
-        { upsert: true },
-      ).catch((err) => console.error("Request bell:", err.message));
-      const full = await GroupMessage.findById(message._id).populate(POPULATE).lean();
-      return res.status(201).json({ success: true, message: shape(full, me) });
-    }
-
-    // The bell: one unread line per group, counting the messages
-    const others = group.members.map((m) => m.user).filter((u) => !sameId(u, me));
-    if (others.length) {
-      await Notification.bulkWrite(
-        others.map((user) => ({
-          updateOne: {
-            filter: { user, type: "chat", group: group._id, read: false },
-            update: {
-              $set: { actor: me, groupName: direct ? "" : group.name, "data.last": snippet(message), "data.direct": direct, createdAt: new Date() },
-              $inc: { "data.count": 1 },
-            },
-            upsert: true,
-          },
-        })),
-        { ordered: false },
-      ).catch((err) => console.error("Chat bell:", err.message));
-    }
-
+    const message = await deliver(group, me, { text, photos, replyTo, share: card });
     const full = await GroupMessage.findById(message._id).populate(POPULATE).lean();
     res.status(201).json({ success: true, message: shape(full, me) });
   } catch (err) {
@@ -245,6 +212,47 @@ exports.sendMessage = async (req, res) => {
     res.status(500).json({ success: false, message: "Couldn't send that. Try again." });
   }
 };
+
+// Saves a message and rings the bell. group needs name, kind, members and
+// dmRequest. Also used for a reply to a story (controllers/storyController.js).
+async function deliver(group, me, fields) {
+  const direct = group.kind === "direct";
+  const message = await GroupMessage.create({ group: group._id, user: me, ...fields });
+  // Answering a request accepts it
+  const accepting = direct && sameId(group.dmRequest, me);
+  await Group.updateOne({ _id: group._id }, { $set: { lastActivityAt: new Date(), ...(accepting ? { dmRequest: null } : {}) } });
+  if (accepting) await Notification.updateMany({ user: me, type: "dm_request", group: group._id }, { $set: { read: true } });
+
+  // A request rings the bell once ("X wants to message you"), not per message
+  if (direct && group.dmRequest && !accepting) {
+    await Notification.updateOne(
+      { user: group.dmRequest, type: "dm_request", group: group._id, read: false },
+      { $set: { actor: me, groupName: "", "data.last": snippet(message), createdAt: new Date() } },
+      { upsert: true },
+    ).catch((err) => console.error("Request bell:", err.message));
+    return message;
+  }
+
+  // The bell: one unread line per group, counting the messages
+  const others = group.members.map((m) => m.user).filter((u) => !sameId(u, me));
+  if (others.length) {
+    await Notification.bulkWrite(
+      others.map((user) => ({
+        updateOne: {
+          filter: { user, type: "chat", group: group._id, read: false },
+          update: {
+            $set: { actor: me, groupName: direct ? "" : group.name, "data.last": snippet(message), "data.direct": direct, createdAt: new Date() },
+            $inc: { "data.count": 1 },
+          },
+          upsert: true,
+        },
+      })),
+      { ordered: false },
+    ).catch((err) => console.error("Chat bell:", err.message));
+  }
+  return message;
+}
+exports.deliver = deliver;
 
 // DELETE /api/groups/:id/messages/:mid?for=me|everyone
 //   for=me        hides it for you alone (any message, even a deleted one)

@@ -33,6 +33,12 @@ const groupMessageSchema = new mongoose.Schema(
     photos: { type: [String], default: [] },
     replyTo: { type: ObjectId, ref: "GroupMessage", default: null },
     share: { type: shareSchema, default: null },
+    // A reply to a story (direct chats): the story's photo and words, kept
+    // here because the story itself goes after 24 hours
+    story: {
+      type: new mongoose.Schema({ photo: String, caption: String, at: Date }, { _id: false }),
+      default: null,
+    },
     deleted: { type: Boolean, default: false },
     deletedBy: { type: String, enum: ["sender", "leader", ""], default: "" },
     hiddenFor: [{ type: ObjectId, ref: "User" }],

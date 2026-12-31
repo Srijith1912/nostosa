@@ -6,6 +6,7 @@ import { useAuth } from "../contexts/useAuth";
 import Layout from "../components/Layout";
 import PostCard from "../components/PostCard";
 import Composer from "../components/feed/Composer";
+import StoryRow from "../components/feed/StoryRow";
 import usePostActions from "../components/feed/usePostActions";
 import { MiniProfile, SuggestedVoyagers, TipCard, TrendingPlaces } from "../components/feed/FeedRails";
 import GroupsToJoin from "../components/groups/GroupsToJoin";
@@ -226,6 +227,8 @@ export default function FeedPage() {
             <h1 className="font-display text-[40px] font-bold leading-[1.1] tracking-[-0.02em] text-text">{copy.headline}</h1>
             <p className="mt-2 text-text-2">{copy.subtitle}</p>
           </div>
+
+          <StoryRow user={user} />
 
           <Composer
             key={composerStart ? startId || "album" : "new"}
