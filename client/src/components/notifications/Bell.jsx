@@ -113,6 +113,13 @@ export default function Bell({ className = "" }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [count, setCount] = useState(0);
+  // Something new came in: the bell rings and the number pops (key changes)
+  const [seen, setSeen] = useState(0);
+  const [bump, setBump] = useState(0);
+  if (count !== seen) {
+    if (count > seen) setBump((b) => b + 1);
+    setSeen(count);
+  }
   const [openOn, setOpenOn] = useState(null); // the page it was opened on
   const open = openOn === location.pathname;
   const [list, setList] = useState({ loading: false, items: [], error: "" });
@@ -200,9 +207,9 @@ export default function Bell({ className = "" }) {
         aria-controls={panelId}
         className={`relative w-11 h-11 inline-flex items-center justify-center rounded-full border transition ${className}`}
       >
-        <BellIcon size={18} aria-hidden="true" />
+        <BellIcon key={`ring${bump}`} size={18} aria-hidden="true" className={bump ? "bell-ring" : ""} />
         {count > 0 && (
-          <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-coral text-coral-ink text-[10px] font-bold flex items-center justify-center">
+          <span key={`pop${bump}`} aria-hidden="true" className="badge-pop absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-coral text-coral-ink text-[10px] font-bold flex items-center justify-center">
             {count > 9 ? "9+" : count}
           </span>
         )}

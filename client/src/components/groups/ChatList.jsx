@@ -112,15 +112,28 @@ function Row({ g, active }) {
           <span className="mt-1 flex items-center gap-2">
             <span className={`min-w-0 flex-1 truncate text-sm ${unread ? "text-text-2" : "text-text-muted"} ${g.last ? "" : "italic"}`}>{lastText(g)}</span>
             {unread && (
-              <span className="grid h-5 min-w-[20px] shrink-0 place-items-center rounded-full bg-accent px-1.5 text-xs font-bold text-accent-on">
-                <span className="sr-only">Unread: </span>
-                {g.unread > 99 ? "99+" : g.unread}
-              </span>
+              <UnreadCount n={g.unread} />
             )}
           </span>
         </span>
       </Link>
     </li>
+  );
+}
+
+// A group's unread count: it pops when it goes up, and stops at 9+
+function UnreadCount({ n }) {
+  const [seen, setSeen] = useState(n);
+  const [bump, setBump] = useState(0);
+  if (n !== seen) {
+    if (n > seen) setBump((b) => b + 1);
+    setSeen(n);
+  }
+  return (
+    <span key={bump} className={`grid h-5 min-w-[20px] shrink-0 place-items-center rounded-full bg-accent px-1.5 text-xs font-bold text-accent-on ${bump ? "badge-pop" : ""}`}>
+      <span className="sr-only">Unread: {n}</span>
+      <span aria-hidden="true">{n > 9 ? "9+" : n}</span>
+    </span>
   );
 }
 

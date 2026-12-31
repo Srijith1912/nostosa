@@ -458,6 +458,23 @@ html.keyboard-open .chat-composer { padding-bottom: 0.5rem; }
 }
 .menu-grow { animation: menu-grow 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 
+/* Something new: the bell swings and its number springs up (Bell.jsx, the
+   chat list's unread counts) */
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(16deg); }
+  40% { transform: rotate(-14deg); }
+  60% { transform: rotate(9deg); }
+  80% { transform: rotate(-5deg); }
+}
+.bell-ring { transform-origin: 50% 10%; animation: bell-ring 0.7s ease-in-out; }
+@keyframes badge-pop {
+  0% { transform: scale(0.4); }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.badge-pop { animation: badge-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
 /* The highlight that glides to the chosen tab or option (ui/useGlide.js) */
 .glide-mark {
   position: absolute;
@@ -499,7 +516,7 @@ img.photo-in {
 img.photo-in[data-loaded="true"] { opacity: 1; filter: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .menu-grow { animation: none; }
+  .menu-grow, .bell-ring, .badge-pop { animation: none; }
   .skeleton.bg-raised, .skeleton .bg-raised { animation: none; background-image: none; }
   .handoff { animation: none; }
   img.photo-in { filter: none; transition: none; }
