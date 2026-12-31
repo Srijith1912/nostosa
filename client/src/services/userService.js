@@ -34,6 +34,12 @@ export const toggleFollow = async (userId) => {
   return data;
 };
 
+// Take someone off your own followers: { removed, followerCount }
+export const removeFollower = async (userId) => {
+  const { data } = await axios.delete(`${BASE}/me/followers/${userId}`, { headers: getAuthHeader() });
+  return data;
+};
+
 export const getFollowers = async (userId) => {
   const { data } = await axios.get(`${BASE}/${userId}/followers`, {
     headers: getAuthHeader(),

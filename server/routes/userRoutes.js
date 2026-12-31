@@ -16,6 +16,7 @@ const {
   setPrivacy,
   getFollowRequests,
   answerFollowRequest,
+  removeFollower,
 } = require("../controllers/userController");
 const protect = require("../middleware/authMiddleware");
 
@@ -25,6 +26,7 @@ router.get("/me/blocked", protect, getBlocked);
 router.put("/me/privacy", protect, setPrivacy);
 router.get("/me/requests", protect, getFollowRequests);
 router.post("/me/requests/:id", protect, answerFollowRequest);
+router.delete("/me/followers/:id", protect, removeFollower);
 router.get("/me/suggested", protect, getSuggestedUsers);
 router.get("/search", protect, searchUsers);
 router.get("/username-check", protect, checkUsername);

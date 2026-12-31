@@ -25,7 +25,7 @@ export default function ProfileIntro({ profile, viewer, trips, posts, spots, onS
   const stats = [
     { id: "trips", n: trips.length, label: trips.length === 1 ? "trip" : "trips", color: "amber" },
     { id: "posts", n: posts.length, label: posts.length === 1 ? "post" : "posts", color: "sky" },
-    { id: "followers", n: profile.followerCount, label: profile.followerCount === 1 ? "Voyager" : "Voyagers", color: "blossom" },
+    { id: "followers", n: profile.followerCount, label: profile.followerCount === 1 ? "follower" : "followers", color: "blossom" },
     { id: "following", n: profile.followingCount, label: "following", color: "teal" },
   ].filter((s) => own || s.id !== "trips" || s.n > 0); // others can't tell "none" from "none shown"
 
@@ -61,7 +61,7 @@ export default function ProfileIntro({ profile, viewer, trips, posts, spots, onS
                 {profile.homeCountry}
               </span>
             )}
-            <span>Voyager since {since}</span>
+            <span>Joined {since}</span>
           </p>
         </div>
       </div>

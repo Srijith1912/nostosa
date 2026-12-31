@@ -22,7 +22,7 @@ export function MiniProfile({ user, tripCount }) {
       </Link>
       <div className="mt-4 border-t border-line-soft flex justify-between">
         {stat(tripCount ?? "–", "trip", "trips", "/trips")}
-        {stat(user?.followerCount ?? 0, "Voyager", "Voyagers", `/profile/${user?.id}`)}
+        {stat(user?.followerCount ?? 0, "Follower", "Followers", `/profile/${user?.id}`)}
       </div>
     </Card>
   );
@@ -85,11 +85,11 @@ const reason = (p) => {
 };
 
 // People to follow. `row` lays them out sideways, for between posts on phones.
-export function SuggestedVoyagers({ people, followed, onToggle, row = false }) {
+export function SuggestedPeople({ people, followed, onToggle, row = false }) {
   if (people.length === 0) return null;
   return (
     <Card as="section" className="p-5">
-      <h2 className="font-display text-lg font-semibold text-text">Voyagers like you</h2>
+      <h2 className="font-display text-lg font-semibold text-text">Travellers like you</h2>
       <ul
         className={
           row

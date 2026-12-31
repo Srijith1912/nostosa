@@ -13,7 +13,7 @@ import ProfileIntro from "../components/profile/ProfileIntro";
 import TripTile from "../components/profile/TripTile";
 import { stopsFor } from "../components/profile/profileData";
 import usePlaceSpots from "../components/profile/usePlaceSpots";
-import { Button, Chip, Tabs } from "../components/ui";
+import { Button, Chip, ConfirmDialog, Tabs } from "../components/ui";
 import { getPostsByUser, getSavedPosts } from "../services/postService";
 import { setTripOnProfile } from "../services/tripService";
 import { getUserProfile, getUserTrips, toggleFollow } from "../services/userService";
@@ -155,7 +155,7 @@ function Profile({ userId }) {
     return (
       <div className={`${WIDE} py-16`}>
         <Empty
-          title="This Voyager isn't here"
+          title="This account isn't here"
           body="The account may have been deleted."
           action={<Button as={Link} to="/feed" variant="secondary">Back to the Feed</Button>}
         />
@@ -188,7 +188,7 @@ function Profile({ userId }) {
   };
   const openStat = (id) => {
     if (profile.locked) {
-      setSaid("This profile is private. Follow to see its trips, posts and Voyagers.");
+      setSaid("This profile is private. Follow to see its trips, posts and followers.");
       return;
     }
     if (id === "followers" || id === "following") {
@@ -362,7 +362,7 @@ function Profile({ userId }) {
             onStat={openStat}
             onTrip={showTrip}
             onEdit={() => setPopup("edit")}
-            onFollow={follow}
+            onFollow={() => (profile.isFollowing ? setPopup("unfollow") : follow())}
             onSafety={onSafety}
             onMessage={onMessage}
           />
@@ -417,13 +417,28 @@ function Profile({ userId }) {
           onClose={() => setPopup(null)}
         />
       )}
+      {popup === "unfollow" && (
+        <ConfirmDialog
+          title={`Unfollow ${profile.name}?`}
+          body={
+            profile.isPrivate
+              ? "Their account is private: you'd have to ask again to see their posts and trips."
+              : "Their posts leave your Following feed. You can follow again any time."
+          }
+          confirmLabel="Unfollow"
+          cancelLabel="Keep following"
+          onConfirm={follow}
+          onClose={() => setPopup(null)}
+        />
+      )}
       {(popup === "followers" || popup === "following") && (
         <PeopleDialog
           userId={userId}
           viewer={user}
           kind={popup}
-          title={popup === "followers" ? "Voyagers" : own ? "Voyagers you follow" : `Voyagers ${profile.name} follows`}
+          title={popup === "followers" ? "Followers" : "Following"}
           onFollowed={(change) => own && setProfile((p) => ({ ...p, followingCount: p.followingCount + change }))}
+          onRemoved={() => setProfile((p) => ({ ...p, followerCount: Math.max(0, p.followerCount - 1) }))}
           onClose={() => setPopup(null)}
         />
       )}

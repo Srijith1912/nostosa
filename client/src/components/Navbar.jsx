@@ -10,6 +10,7 @@ import Wordmark from "./ui/Wordmark";
 import useTheme from "./ui/useTheme";
 import InstallApp from "./settings/InstallApp";
 import Bell from "./notifications/Bell";
+import LiveLocationBar from "./LiveLocationBar";
 import { askToInstall, installState, watchInstall } from "../utils/pwa";
 
 // Navbar (docs/DESIGN_SYSTEM.md §4).
@@ -296,6 +297,8 @@ export default function Navbar({ variant = "app" }) {
       {installing && (
         <InstallDialog onClose={() => setInstalling(false)} />
       )}
+      {/* Phones: while this device shares its location, a bar says so */}
+      {user && <LiveLocationBar />}
     </header>
   );
 }

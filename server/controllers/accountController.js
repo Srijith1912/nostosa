@@ -58,7 +58,7 @@ exports.exportMyData = async (req, res) => {
         signIn: [user.password && "email and password", user.googleId && "Google"].filter(Boolean),
         joined: user.createdAt,
       },
-      voyagers: {
+      follows: {
         youFollow: (user.following || []).map((u) => ({ id: u._id, name: u.name })),
         followYou: (user.followers || []).map((u) => ({ id: u._id, name: u.name })),
       },

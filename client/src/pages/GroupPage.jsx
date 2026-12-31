@@ -1,5 +1,6 @@
 import AutoRetry from "../components/AutoRetry";
 import { useEffect, useState } from "react";
+import BackLink from "../components/BackLink";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Ban, Flag, UserRound, Wallet } from "lucide-react";
 import { Avatar, Button } from "../components/ui";
@@ -46,9 +47,9 @@ function ChatHeader({ group, me }) {
   const who = others.length ? others.slice(0, 3).join(", ") + (others.length > 3 ? ` +${others.length - 3}` : "") : "Just you";
   return (
     <header className="flex h-[60px] shrink-0 items-center gap-1 border-b border-line-soft pl-0.5 pr-1.5 lg:pl-3">
-      <Link to="/groups" aria-label="Back to groups" title="Back to groups" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text lg:hidden">
+      <BackLink to="/groups" aria-label="Back" title="Back" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text lg:hidden">
         <ArrowLeft size={22} aria-hidden="true" />
-      </Link>
+      </BackLink>
       <Link to={`/groups/${group.id}?view=info`} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1 pr-2">
         <GroupTile group={group} size={40} />
         <span className="min-w-0 leading-tight">
@@ -68,9 +69,9 @@ function DirectHeader({ chat }) {
   const p = chat.other;
   return (
     <header className="flex h-[60px] shrink-0 items-center gap-1 border-b border-line-soft pl-0.5 pr-1.5 lg:pl-3">
-      <Link to="/groups" aria-label="Back to chats" title="Back to chats" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text lg:hidden">
+      <BackLink to="/groups" aria-label="Back" title="Back" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text lg:hidden">
         <ArrowLeft size={22} aria-hidden="true" />
-      </Link>
+      </BackLink>
       <Link to={`/groups/${chat.id}?view=info`} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1 pr-2">
         <Avatar name={chat.name} src={chat.photo} seed={p?.id} size={40} />
         <span className="min-w-0 leading-tight">

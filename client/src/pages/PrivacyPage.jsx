@@ -19,7 +19,7 @@ const sections = [
         </li>
         <li>
           <strong>Your profile:</strong> anything you add, such as a bio, home country, travel interests and
-          profile picture, plus the Voyagers you follow and who follows you.
+          profile picture, plus the people you follow and who follows you.
         </li>
         <li>
           <strong>Your trips:</strong> the destination, dates, budget, length, interests and travel style you

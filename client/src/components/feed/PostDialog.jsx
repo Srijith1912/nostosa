@@ -67,7 +67,7 @@ export default function PostDialog({ post, user, mine, startPhoto = 0, shape, co
 
   return (
     <Dialog
-      label={`Post by ${post.userId?.name || "a Voyager"}`}
+      label={`Post by ${post.userId?.name || "someone"}`}
       onClose={onClose}
       className={`!max-w-none ${box.stacked ? "" : "!w-auto !max-h-none !overflow-hidden flex"}`}
     >

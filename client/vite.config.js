@@ -48,6 +48,8 @@ export default defineConfig({
         // The API (Google's sign-in post included) always goes to the network
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
+        // A tap on the "sharing your location" notification opens the group (public/sw-notify.js)
+        importScripts: ["/sw-notify.js"],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/mapbox-gl-[^/]+\.js$/.test(url.pathname),

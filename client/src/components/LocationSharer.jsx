@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useAuth } from "../contexts/useAuth";
 import { shareLocation, stopLocation } from "../services/groupService";
-import { stopSharing, useShares } from "../utils/liveLocation";
+import { clearShareNotice, noteStopped, showShareNotice, stopSharing, useShares } from "../utils/liveLocation";
+import LiveLocationBar from "./LiveLocationBar";
 
 // Sends this device's location to each group it's sharing with, about every
 // 30 s, while the app is open and in view (no background sharing: a closed
@@ -54,8 +55,16 @@ export default function LocationSharer() {
           if (first || Date.now() - sentAt >= EVERY) send();
         },
         (err) => {
-          // Permission taken away: nothing can be sent, so the shares stop
-          if (err.code === err.PERMISSION_DENIED) Object.keys(sharesRef.current).forEach((id) => stopSharing(id));
+          // Permission taken away: nothing new can be sent, so the shares stop,
+          // here and on the server (the last point doesn't linger for 15 minutes)
+          if (err.code === err.PERMISSION_DENIED) {
+            const gone = Object.keys(sharesRef.current);
+            noteStopped(gone, "denied");
+            gone.forEach((id) => {
+              stopSharing(id);
+              stopLocation(id).catch(() => {});
+            });
+          }
         },
         { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 },
       );
@@ -78,5 +87,17 @@ export default function LocationSharer() {
     };
   }, [user, ids]);
 
-  return null;
+  // The notification that says a share is on (replaced quietly when shares
+  // change, closed when the last one ends)
+  const notice = Object.entries(shares)
+    .map(([id, s]) => `${id}:${s.until || ""}`)
+    .sort()
+    .join(",");
+  useEffect(() => {
+    if (user && notice) showShareNotice(sharesRef.current);
+    else clearShareNotice();
+  }, [user, notice]);
+
+  // Laptops: a pill in the corner while a share is on (phones show a bar at the top)
+  return user ? <LiveLocationBar floating /> : null;
 }

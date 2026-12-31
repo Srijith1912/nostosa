@@ -14,5 +14,5 @@ API.interceptors.request.use((config) => {
 });
 
 export const unreadCount = () => API.get("/count", { timeout: 20_000 }).then((r) => r.data.unread || 0);
-export const listNotifications = () => API.get("/").then((r) => r.data);
+export const listNotifications = (before) => API.get("/", { params: before ? { before } : {} }).then((r) => r.data);
 export const markRead = (ids) => API.post("/read", ids ? { ids } : {}).then((r) => r.data.unread || 0);

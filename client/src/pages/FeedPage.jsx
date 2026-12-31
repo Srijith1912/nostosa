@@ -8,9 +8,9 @@ import PostCard from "../components/PostCard";
 import Composer from "../components/feed/Composer";
 import StoryRow from "../components/feed/StoryRow";
 import usePostActions from "../components/feed/usePostActions";
-import { MiniProfile, SuggestedVoyagers, TipCard, TrendingPlaces } from "../components/feed/FeedRails";
+import { MiniProfile, SuggestedPeople, TipCard, TrendingPlaces } from "../components/feed/FeedRails";
 import GroupsToJoin from "../components/groups/GroupsToJoin";
-import { Button, Card, Tabs, labelClasses } from "../components/ui";
+import { Button, Card, ConfirmDialog, Tabs, labelClasses } from "../components/ui";
 import { createPost, getPosts, getSavedPosts } from "../services/postService";
 import { getFollowingFeed, getSuggestedUsers, toggleFollow } from "../services/userService";
 import { getDestinations, getTrending } from "../services/exploreService";
@@ -20,7 +20,7 @@ import { COMPOSER_PROMPTS, FEED_HEADLINES, FEED_SUBTITLES, fillName, pickOne, ti
 const TABS = [
   { id: "latest", label: "Latest", color: "amber" },
   { id: "trending", label: "Trending", color: "coral" },
-  { id: "following", label: "Voyagers", color: "blossom" },
+  { id: "following", label: "Following", color: "blossom" },
   { id: "saved", label: "Saved", color: "sky" },
 ];
 
@@ -35,7 +35,7 @@ const trendingScore = (p) => {
 const EMPTY = {
   latest: ["It's quiet here", "Be the first to share a travel moment."],
   trending: ["It's quiet here", "Be the first to share a travel moment."],
-  following: ["Nothing here yet", "Follow a few Voyagers and their posts show up here."],
+  following: ["Nothing here yet", "Follow a few people and their posts show up here."],
   saved: ["Nothing saved yet", "Tap the bookmark on a post to keep it here."],
 };
 
@@ -192,7 +192,12 @@ export default function FeedPage() {
     }
   };
 
-  const suggested = { people, followed, onToggle: handleFollow };
+  const [unfollowing, setUnfollowing] = useState(null);
+  const suggested = {
+    people,
+    followed,
+    onToggle: (id) => (followed.has(id) ? setUnfollowing(people.find((p) => p.id === id) || { id, name: "them" }) : handleFollow(id)),
+  };
   const [emptyTitle, emptyBody] = EMPTY[tab];
 
   return (
@@ -276,7 +281,7 @@ export default function FeedPage() {
                 }
               />
               <div className="xl:hidden">
-                <SuggestedVoyagers {...suggested} row />
+                <SuggestedPeople {...suggested} row />
               </div>
             </>
           ) : (
@@ -295,7 +300,7 @@ export default function FeedPage() {
                   {/* No room for the right column: suggestions go between posts */}
                   {i === Math.min(1, visible.length - 1) && (
                     <div className="xl:hidden px-5 sm:px-0 py-4">
-                      <SuggestedVoyagers {...suggested} row />
+                      <SuggestedPeople {...suggested} row />
                     </div>
                   )}
                 </Fragment>
@@ -309,12 +314,22 @@ export default function FeedPage() {
         </div>
 
         <aside className="hidden xl:block sticky top-[96px] space-y-5">
-          <SuggestedVoyagers {...suggested} />
+          <SuggestedPeople {...suggested} />
           <GroupsToJoin />
           <TrendingPlaces places={places} />
           <TipCard tip={tip} />
         </aside>
       </div>
+      {unfollowing && (
+        <ConfirmDialog
+          title={`Unfollow ${unfollowing.name}?`}
+          body="Their posts leave your Following feed. You can follow again any time."
+          confirmLabel="Unfollow"
+          cancelLabel="Keep following"
+          onConfirm={() => handleFollow(unfollowing.id)}
+          onClose={() => setUnfollowing(null)}
+        />
+      )}
     </Layout>
   );
 }

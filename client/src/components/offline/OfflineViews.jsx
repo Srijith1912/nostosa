@@ -1,4 +1,5 @@
 import { useState } from "react";
+import BackLink from "../BackLink";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ChevronRight, CloudOff, Loader2, RefreshCw } from "lucide-react";
 import DayCard from "../itinerary/DayCard";
@@ -116,13 +117,18 @@ export function OfflineTrip({ trip, places, savedAt }) {
 
   return (
     <div className="mx-auto w-full max-w-[760px] px-4 pb-24 pt-6 sm:px-8 sm:pt-8">
-      <Link
+      <BackLink
         to="/trips"
+        label="My trips"
         className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-text-2 hover:text-text"
       >
-        <ArrowLeft size={16} aria-hidden="true" />
-        My trips
-      </Link>
+        {(words) => (
+          <>
+            <ArrowLeft size={16} aria-hidden="true" />
+            {words}
+          </>
+        )}
+      </BackLink>
       <header className="mt-2">
         <h1 className="font-display text-[30px] font-bold leading-tight tracking-[-0.02em] sm:text-[38px]">
           {trip.title || trip.destination}

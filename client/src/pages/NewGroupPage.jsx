@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import Layout from "../components/Layout";
+import BackLink from "../components/BackLink";
 import { Button, Card, Field, Input, Textarea } from "../components/ui";
 import { GroupPhotoPicker, KindPicker } from "../components/groups/groupParts";
 import { createGroup } from "../services/groupService";
@@ -56,10 +57,14 @@ export default function NewGroupPage() {
   return (
     <Layout>
       <div className="mx-auto w-full max-w-[640px] px-5 pb-20 pt-6 sm:px-8 sm:pt-8">
-        <Link to="/groups" className="inline-flex items-center gap-1.5 h-11 -ml-1 px-1 text-sm font-semibold text-text-2 hover:text-text">
-          <ArrowLeft size={16} aria-hidden="true" />
-          Groups
-        </Link>
+        <BackLink to="/groups" label="Chats" className="inline-flex items-center gap-1.5 h-11 -ml-1 px-1 text-sm font-semibold text-text-2 hover:text-text">
+          {(words) => (
+            <>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {words}
+            </>
+          )}
+        </BackLink>
         <h1 className="mt-2 font-display text-[30px] font-bold leading-tight tracking-[-0.02em] sm:text-[36px]">New group</h1>
         {tripId && (
           <p className="mt-2 text-text-2">

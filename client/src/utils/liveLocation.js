@@ -54,6 +54,7 @@ export function forgetShares() {
     }).catch(() => {}),
   );
   write({});
+  clearShareNotice();
 }
 
 // The shares as React state (re-renders when one starts, stops or ends)
@@ -87,3 +88,78 @@ export const useShares = () => useSyncExternalStore(subscribe, snapshot);
 // "until 5:30 PM", "until you stop"
 export const untilText = (until) =>
   until ? `until ${new Date(until).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "until you stop";
+
+// Why a share stopped by itself (location access turned off), for Group info
+// to say so. Kept for this visit only.
+const STOPPED = "nostosa:sharing-stopped";
+export function noteStopped(ids, why) {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(STOPPED) || "{}");
+    ids.forEach((id) => (all[id] = why));
+    sessionStorage.setItem(STOPPED, JSON.stringify(all));
+  } catch {
+    /* storage off */
+  }
+}
+export function stoppedWhy(groupId) {
+  try {
+    return JSON.parse(sessionStorage.getItem(STOPPED) || "{}")[groupId] || "";
+  } catch {
+    return "";
+  }
+}
+export function forgetStopped(groupId) {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(STOPPED) || "{}");
+    delete all[groupId];
+    sessionStorage.setItem(STOPPED, JSON.stringify(all));
+  } catch {
+    /* storage off */
+  }
+}
+
+// A notification that stays in the phone's (or computer's) list while a share
+// is on, so it isn't forgotten: asked for when a share starts (it needs a tap),
+// shown through the service worker, replaced quietly when shares change and
+// closed when they end. Tapping it opens the group's location part.
+const NOTICE = "nostosa-location";
+export const askToNotify = () => {
+  try {
+    if ("Notification" in window && Notification.permission === "default") return Notification.requestPermission().catch(() => "default");
+  } catch {
+    /* old browsers */
+  }
+  return Promise.resolve(typeof Notification === "undefined" ? "denied" : Notification.permission);
+};
+const worker = () => (navigator.serviceWorker ? navigator.serviceWorker.getRegistration() : Promise.resolve(null));
+export async function showShareNotice(shares) {
+  const ids = Object.keys(shares);
+  try {
+    if (!ids.length || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    const reg = await worker();
+    if (!reg) return;
+    const one = ids.length === 1 ? shares[ids[0]] : null;
+    await reg.showNotification("Sharing your location", {
+      tag: NOTICE,
+      body: one
+        ? `With ${one.name || "your group"}, ${untilText(one.until)}. Tap to see it or stop.`
+        : `With ${ids.length} groups. Tap to see it or stop.`,
+      icon: "/pwa-192.png",
+      badge: "/pwa-192.png",
+      silent: true,
+      requireInteraction: true,
+      data: { url: `/groups/${ids[0]}?view=info#location` },
+    });
+  } catch {
+    /* notifications blocked or unsupported */
+  }
+}
+export async function clearShareNotice() {
+  try {
+    const reg = await worker();
+    const shown = reg ? await reg.getNotifications({ tag: NOTICE }) : [];
+    shown.forEach((n) => n.close());
+  } catch {
+    /* nothing to close */
+  }
+}

@@ -56,7 +56,7 @@ export default function SignupPage() {
       subtitle="Free, and no card needed."
       panelTitle="Plan the trip. Then go."
       panelText="Nostosa drafts a day-by-day plan in seconds, and you shape it from there."
-      points={["Day-by-day plans you can change", "A map, weather and a packing list for every trip", "A Dream passport and a community of Voyagers"]}
+      points={["Day-by-day plans you can change", "A map, weather and a packing list for every trip", "A Dream passport and a community of travellers"]}
     >
       <FormError>{validationError || error}</FormError>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">

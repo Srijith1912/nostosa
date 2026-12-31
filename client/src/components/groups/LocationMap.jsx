@@ -18,7 +18,8 @@ const boundsOf = (list) => {
   ];
 };
 
-export default function LocationMap({ locations }) {
+// tall: fills its box (the full-screen map) · onPick(location): a picture was tapped
+export default function LocationMap({ locations, tall = false, onPick }) {
   const map = useRef(null);
   const key = locations.map((l) => `${l.user.id}:${l.lat.toFixed(4)},${l.lng.toFixed(4)}`).join("|");
 
@@ -35,7 +36,7 @@ export default function LocationMap({ locations }) {
   if (!MAPBOX_TOKEN) return null;
   const one = locations.length === 1;
   return (
-    <div className="mt-3 h-[220px] overflow-hidden rounded-card border border-line" data-no-pull>
+    <div className={`mt-3 overflow-hidden rounded-card border border-line ${tall ? "h-full" : "h-[220px]"}`} data-no-pull>
       <Map
         ref={map}
         mapboxAccessToken={MAPBOX_TOKEN}
@@ -45,9 +46,15 @@ export default function LocationMap({ locations }) {
       >
         {locations.map((l) => (
           <Marker key={l.user.id} longitude={l.lng} latitude={l.lat} anchor="center">
-            <span className="flex rounded-full ring-[3px] ring-white shadow-float" title={l.mine ? "You" : l.user.name}>
+            <button
+              type="button"
+              onClick={() => onPick?.(l)}
+              aria-label={`Open ${l.mine ? "your" : `${l.user.name}'s`} spot in Google Maps`}
+              title={l.mine ? "You" : l.user.name}
+              className="flex rounded-full ring-[3px] ring-white shadow-float"
+            >
               <Avatar name={l.user.name} src={l.user.profilePicture} seed={l.user.id} size="xs" />
-            </span>
+            </button>
           </Marker>
         ))}
       </Map>

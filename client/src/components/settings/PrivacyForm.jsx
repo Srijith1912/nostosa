@@ -65,7 +65,7 @@ export default function PrivacyForm() {
         <span>
           <span className="block text-sm font-semibold text-text">Private profile</span>
           <span className="block text-[13px] text-text-muted">
-            {on ? "Only Voyagers you say yes to see your trips, posts and passport." : "Anyone can follow you and see what you share."}
+            {on ? "Only followers you say yes to see your trips, posts and passport." : "Anyone can follow you and see what you share."}
           </span>
         </span>
         <SwitchTrack on={on} />

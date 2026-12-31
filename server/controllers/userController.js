@@ -170,6 +170,24 @@ const toggleFollow = async (req, res) => {
   }
 };
 
+// @desc    Take someone off your followers (they aren't told; they can
+//          follow again, or ask again on a private account)
+// @route   DELETE /api/users/me/followers/:id
+// @access  Protected
+const removeFollower = async (req, res) => {
+  try {
+    const them = req.params.id;
+    if (!mongoose.isValidObjectId(them)) return res.status(404).json({ message: "User not found" });
+    await User.findByIdAndUpdate(req.user.id, { $pull: { followers: them } });
+    await User.findByIdAndUpdate(them, { $pull: { following: req.user.id } });
+    const me = await User.findById(req.user.id).select("followers");
+    res.status(200).json({ removed: true, followerCount: me ? me.followers.length : 0 });
+  } catch (error) {
+    console.error("Remove follower error:", error);
+    res.status(500).json({ message: "Couldn't remove them. Try again." });
+  }
+};
+
 // @desc    List a user's followers
 // @route   GET /api/users/:id/followers
 // @access  Protected
@@ -235,7 +253,7 @@ const getFollowingFeed = async (req, res) => {
 
 const SUGGESTION_LIMIT = 3;
 
-// Voyagers like you (roadmap 6): people to follow, each with a reason. They
+// Travellers like you (roadmap 6): people to follow, each with a reason. They
 // score for places you both went to (from their past trips with the public
 // link on: never a trip ahead or under way, so nobody learns who is going
 // where, or when), for shared travel interests, and for planning at the same
@@ -504,6 +522,7 @@ const answerFollowRequest = async (req, res) => {
 };
 
 module.exports = {
+  removeFollower,
   setPrivacy,
   getFollowRequests,
   answerFollowRequest,

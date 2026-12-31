@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
+import BackLink from "../BackLink";
 import { ArrowLeft, Plus } from "lucide-react";
 import Layout from "../Layout";
 import { Button } from "../ui";
 import ChatList from "./ChatList";
+import LiveLocationBar from "../LiveLocationBar";
 import { useScreenFit } from "../../utils/useScreenFit";
 
 // The Groups area. Laptops (lg up): two panes, the chat list on the left and
@@ -30,7 +32,11 @@ export default function GroupsShell({ list = false, activeId, note, children }) 
             {note && <p role="status" className="mx-4 mb-2 mt-1 rounded-field bg-raised px-4 py-3 text-sm text-text-2">{note}</p>}
             <ChatList activeId={activeId} />
           </aside>
-          <section className={`${list ? "hidden lg:flex" : "screen-fit flex bg-bg"} min-h-0 flex-col lg:h-auto`}>{children}</section>
+          <section className={`${list ? "hidden lg:flex" : "screen-fit flex bg-bg"} min-h-0 flex-col lg:h-auto`}>
+            {/* Phones: the bar that says this device is sharing its location */}
+            {!list && <LiveLocationBar />}
+            {children}
+          </section>
         </div>
       </div>
     </Layout>
@@ -44,9 +50,9 @@ export function ScreenHeader({ back, backLabel = "Back", title, backOnLaptop = f
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line-soft pl-0.5 pr-1.5 lg:pl-2">
       {back && (
-        <Link to={back} aria-label={backLabel} title={backLabel} className={`${backOnLaptop ? "grid" : "grid lg:hidden"} h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text`}>
+        <BackLink to={back} aria-label={backLabel} title={backLabel} className={`${backOnLaptop ? "grid" : "grid lg:hidden"} h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text`}>
           <ArrowLeft size={22} aria-hidden="true" />
-        </Link>
+        </BackLink>
       )}
       <h2 className={`min-w-0 flex-1 truncate font-display text-[17px] font-bold text-text ${back && !backOnLaptop ? "lg:pl-2" : ""} ${back ? "" : "pl-3"}`}>{title}</h2>
       {children}

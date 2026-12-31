@@ -1,9 +1,9 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { ExternalLink, Navigation } from "lucide-react";
+import { ExternalLink, Maximize2, Navigation } from "lucide-react";
 import { Avatar, Button, Dialog } from "../ui";
 import { listLocations, stopLocation } from "../../services/groupService";
 import { errorText } from "../../services/serverStatus";
-import { MAX_SHARE_MINUTES, startSharing, stopSharing, untilText, useShares } from "../../utils/liveLocation";
+import { MAX_SHARE_MINUTES, askToNotify, forgetStopped, startSharing, stopSharing, stoppedWhy, untilText, useShares } from "../../utils/liveLocation";
 
 // Group info's "Share my location": who in the group is sharing right now, on
 // a map (with a plain list under it), and your own share: start it for a time
@@ -45,8 +45,13 @@ function ShareDialog({ group, onClose, onStarted }) {
   const start = async (minutes) => {
     setBusy(true);
     setError("");
+    // Asked now, while the tap still counts (phones only allow it then): the
+    // notification that keeps the share in sight
+    const notice = askToNotify();
     try {
       await askForSpot();
+      await notice;
+      forgetStopped(group.id);
       startSharing(group.id, group.name, minutes);
       onStarted();
     } catch (err) {
@@ -102,6 +107,7 @@ export default function LocationShare({ group }) {
   const [state, setState] = useState({ list: null, error: "" });
   const [asking, setAsking] = useState(false);
   const [tick, setTick] = useState(0);
+  const [big, setBig] = useState(false);
 
   // From the chat's ＋ (…?view=info#location): straight to this part
   useEffect(() => {
@@ -132,6 +138,11 @@ export default function LocationShare({ group }) {
 
   const list = state.list || [];
   const others = list.filter((l) => !l.mine);
+  // Still on the map from earlier although this device isn't sharing (location
+  // access turned off, another device, the app closed before Stop): it can
+  // still be taken down
+  const leftOver = !mine && list.find((l) => l.mine);
+  const why = !mine && !leftOver ? stoppedWhy(group.id) : "";
 
   return (
     <div id="location" className="scroll-mt-4 px-4 py-3">
@@ -141,21 +152,42 @@ export default function LocationShare({ group }) {
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block text-[15px] font-semibold text-text">Share my location</span>
-          <span className="block text-[13px] text-text-muted">{mine ? `Sharing ${untilText(mine.until)}, while the app is open` : "Only with this group, off until you turn it on"}</span>
+          <span className="block text-[13px] text-text-muted">
+            {mine
+              ? `Sharing ${untilText(mine.until)}, while the app is open`
+              : leftOver
+                ? `Your last spot is still showing (${agoText(leftOver.at)})`
+                : "Only with this group, off until you turn it on"}
+          </span>
         </span>
-        {mine ? (
+        {mine || leftOver ? (
           <Button variant="secondary" className="!h-9 !px-4 shrink-0" onClick={stop}>Stop</Button>
         ) : (
           <Button className="!h-9 !px-4 shrink-0" onClick={() => setAsking(true)}>Share</Button>
         )}
       </div>
 
+      {why === "denied" && (
+        <p className="mt-2 text-[13px] text-text-2">Sharing stopped: location access is off for Nostosa on this device.</p>
+      )}
       {state.error && <p role="alert" className="mt-2 text-[13px] text-coral-soft light:text-coral-deep">{state.error}</p>}
       {list.length > 0 && (
         <>
-          <Suspense fallback={<div className="mt-3 h-[220px] rounded-card bg-raised" />}>
-            <LocationMap locations={list} />
-          </Suspense>
+          <div className="relative">
+            <Suspense fallback={<div className="mt-3 h-[220px] rounded-card bg-raised" />}>
+              <LocationMap locations={list} onPick={(l) => window.open(mapsLink(l), "_blank", "noopener")} />
+            </Suspense>
+            <button
+              type="button"
+              onClick={() => setBig(true)}
+              aria-label="Open the map full screen"
+              title="Full screen"
+              className="absolute right-2 top-5 grid h-10 w-10 place-items-center rounded-full border border-line bg-surface text-text shadow-float hover:bg-raised"
+            >
+              <Maximize2 size={17} aria-hidden="true" />
+            </button>
+          </div>
+          <p className="mt-1.5 text-xs text-text-muted">Tap a picture to open that spot in Google Maps.</p>
           <ul className="mt-2 divide-y divide-line-soft">
             {list.map((l) => (
               <li key={l.user.id} className="flex min-h-[52px] items-center gap-3 py-1.5">
@@ -179,6 +211,17 @@ export default function LocationShare({ group }) {
       {state.list && !list.length && !mine && <p className="mt-2 text-[13px] text-text-muted">Nobody is sharing right now.</p>}
       {mine && !others.length && state.list && <p className="mt-2 text-[13px] text-text-muted">Nobody else is sharing right now.</p>}
 
+      {big && (
+        <Dialog label="Map of who's sharing" onClose={() => setBig(false)} className="flex h-[86dvh] max-w-3xl flex-col p-3 sm:p-4">
+          <h2 className="px-1 pr-12 font-display text-lg font-semibold text-text">Who's sharing in {group.name}</h2>
+          <p className="px-1 text-xs text-text-muted">Tap a picture to open that spot in Google Maps.</p>
+          <div className="min-h-0 flex-1">
+            <Suspense fallback={<div className="mt-3 h-full rounded-card bg-raised" />}>
+              <LocationMap locations={list} tall onPick={(l) => window.open(mapsLink(l), "_blank", "noopener")} />
+            </Suspense>
+          </div>
+        </Dialog>
+      )}
       {asking && (
         <ShareDialog
           group={group}

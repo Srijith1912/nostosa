@@ -9,7 +9,7 @@ import TripPreview from "./TripPreview";
 import usePostDraft from "./usePostDraft";
 import { getTripSummaries } from "../../services/tripService";
 import { cloudinaryConfigured } from "../../utils/cloudinary";
-import { MAX_CAPTION, MAX_LASTS, MAX_PHOTOS, goneIn, lastsLabel } from "../../utils/posts";
+import { MAX_CAPTION, MAX_LASTS, MAX_PHOTOS, MIN_LASTS, goneIn, lastsLabel } from "../../utils/posts";
 
 const FIELD =
   "w-full h-11 rounded-field border border-line bg-bg px-4 text-[15px] text-text placeholder:text-text-muted " +
@@ -189,10 +189,17 @@ const SMALL_FIELD = "h-11 w-full rounded-xl border border-line bg-bg px-3 text-b
 // your own, up to 30 days. The time runs from posting (or from saving an edit).
 function LastsPicker({ value, onPick }) {
   const [days, setDays] = useState(() => (value ? String(Math.floor(value / 1440)) : ""));
-  const [hours, setHours] = useState(() => (value ? String(Math.round((value % 1440) / 60)) : ""));
-  const minutes = (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60;
-  const whole = /^\d*$/.test(days) && /^\d*$/.test(hours);
-  const problem = !whole ? "Whole days and hours only." : minutes > MAX_LASTS ? "30 days is the longest a post can last." : "";
+  const [hours, setHours] = useState(() => (value ? String(Math.floor((value % 1440) / 60)) : ""));
+  const [mins, setMins] = useState(() => (value ? String(value % 60) : ""));
+  const minutes = (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60 + (Number(mins) || 0);
+  const whole = /^\d*$/.test(days) && /^\d*$/.test(hours) && /^\d*$/.test(mins);
+  const problem = !whole
+    ? "Whole days, hours and minutes only."
+    : minutes > MAX_LASTS
+      ? "30 days is the longest a post can last."
+      : minutes > 0 && minutes < MIN_LASTS
+        ? `${MIN_LASTS} minutes is the shortest.`
+        : "";
   return (
     <div className="rounded-[18px] border border-line bg-bg/40 p-3">
       <p className="text-sm font-semibold text-text">Disappears after</p>
@@ -205,7 +212,8 @@ function LastsPicker({ value, onPick }) {
             aria-pressed={value === q.minutes}
             onClick={() => {
               setDays(String(Math.floor(q.minutes / 1440)));
-              setHours(String(Math.round((q.minutes % 1440) / 60)));
+              setHours(String(Math.floor((q.minutes % 1440) / 60)));
+              setMins(String(q.minutes % 60));
               onPick(q.minutes);
             }}
             className={`h-9 rounded-full border px-3.5 text-[13px] font-semibold transition ${
@@ -216,16 +224,20 @@ function LastsPicker({ value, onPick }) {
           </button>
         ))}
       </div>
-      <div className="mt-3 flex items-end gap-2">
-        <label className="w-20 text-xs font-semibold text-text-2">
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <label className="w-[4.5rem] text-xs font-semibold text-text-2">
           Days
           <input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.trim())} placeholder="0" className={`mt-1 ${SMALL_FIELD}`} />
         </label>
-        <label className="w-20 text-xs font-semibold text-text-2">
+        <label className="w-[4.5rem] text-xs font-semibold text-text-2">
           Hours
           <input inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value.trim())} placeholder="0" className={`mt-1 ${SMALL_FIELD}`} />
         </label>
-        <Button variant="secondary" disabled={Boolean(problem) || minutes < 60} onClick={() => onPick(minutes)} className="!h-11">
+        <label className="w-[4.5rem] text-xs font-semibold text-text-2">
+          Minutes
+          <input inputMode="numeric" value={mins} onChange={(e) => setMins(e.target.value.trim())} placeholder="0" className={`mt-1 ${SMALL_FIELD}`} />
+        </label>
+        <Button variant="secondary" disabled={Boolean(problem) || minutes < MIN_LASTS} onClick={() => onPick(minutes)} className="!h-11">
           Set
         </Button>
       </div>

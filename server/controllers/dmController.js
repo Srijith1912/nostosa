@@ -123,7 +123,7 @@ exports.directView = (group, me) => {
   return {
     id: group._id,
     kind: "direct",
-    name: who?.name || "A past Voyager",
+    name: who?.name || "A former member",
     photo: who?.profilePicture || "",
     other: who,
     request: group.dmRequest ? (sameId(group.dmRequest, me) ? "incoming" : "outgoing") : null,

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, Compass, Loader2, MapPin, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Compass, Loader2, MapPin, Sparkles } from "lucide-react";
 import { getSharedTrip } from "../services/tripService";
 import { useAuth } from "../contexts/useAuth";
 import Layout from "../components/Layout";
+import BackLink from "../components/BackLink";
 import MapView from "../components/MapView";
 import PackingList from "../components/PackingList";
 import WeatherStrip from "../components/WeatherStrip";
@@ -102,8 +103,20 @@ export default function SharedTripPage() {
   return (
     <Layout>
       <div className="max-w-page mx-auto w-full px-4 sm:px-8 pt-6 sm:pt-8 pb-20">
+        <BackLink
+          to={owner ? `/profile/${owner.id}` : "/"}
+          label={owner ? `${owner.name.split(" ")[0]}'s profile` : "Explore"}
+          className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-text-2 hover:text-text"
+        >
+          {(words) => (
+            <>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {words}
+            </>
+          )}
+        </BackLink>
         {owner && (
-          <p className="flex items-center gap-2.5 text-sm text-text-2">
+          <p className="mt-2 flex items-center gap-2.5 text-sm text-text-2">
             <Avatar name={owner.name} src={owner.profilePicture} seed={owner.id} size={30} />
             <span>
               Shared by <span className="font-semibold text-text">{owner.name}</span>

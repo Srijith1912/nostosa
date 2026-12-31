@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, Check, Eye, Link2, Loader2, MapPin, PencilLine, Send, Share2, Sparkles, Trash2, UsersRound } from "lucide-react";
 import { deleteTripById, getTripById, suggestChanges, updateTrip } from "../services/tripService";
 import Layout from "../components/Layout";
+import BackLink from "../components/BackLink";
 import MapView from "../components/MapView";
 import PackingList from "../components/PackingList";
 import PlannerChat from "../components/PlannerChat";
@@ -496,13 +497,18 @@ export default function TripDetailPage() {
   return (
     <Layout>
       <div className={`max-w-page mx-auto w-full px-4 sm:px-8 pt-6 sm:pt-8 ${editMode ? "pb-32" : "pb-28"}`}>
-        <Link
+        <BackLink
           to="/trips"
+          label="My trips"
           className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-text-2 hover:text-text"
         >
-          <ArrowLeft size={16} aria-hidden="true" />
-          My trips
-        </Link>
+          {(words) => (
+            <>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {words}
+            </>
+          )}
+        </BackLink>
 
         <div className="mt-2 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 lg:gap-8 items-start">
           <div className="min-w-0 space-y-6">

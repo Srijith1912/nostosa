@@ -5,6 +5,7 @@ import { Avatar, ConfirmDialog, Dialog } from "../ui";
 import { deleteStory, replyToStory, storyViewers, viewStory } from "../../services/storyService";
 import { errorText } from "../../services/serverStatus";
 import { shortPostTime } from "../../utils/posts";
+import { loadedRef, markLoaded } from "../../utils/photoIn";
 
 // Watching stories: full screen on phones. Each one shows for 5 seconds (it
 // waits while you hold it, type a reply or look at who viewed it); tap the
@@ -141,7 +142,7 @@ export default function StoryViewer({ row: start, start: startAt, onClose }) {
       className="max-w-md h-[100dvh] !max-h-none sm:h-[min(780px,94dvh)] !rounded-none sm:!rounded-[24px] !border-0 !overflow-hidden flex flex-col !bg-black"
     >
       <div className="relative min-h-0 flex-1 select-none" data-no-pull>
-        <img key={story.id} src={story.photo} alt={story.caption || `A photo from ${author.user.name}`} className="photo-in absolute inset-0 h-full w-full object-contain" draggable={false} onLoad={(e) => (e.currentTarget.dataset.loaded = "")} />
+        <img key={story.id} src={story.photo} alt={story.caption || `A photo from ${author.user.name}`} className="photo-in absolute inset-0 h-full w-full object-contain" draggable={false} ref={loadedRef} onLoad={markLoaded} />
 
         {/* Tap zones: the left third goes back, the rest goes on; holding pauses */}
         <div

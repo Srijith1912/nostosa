@@ -15,8 +15,8 @@ export const formatPostTime = (dateStr) => {
 };
 
 // How a person shows on a post: their username, or their name for an account
-// without one (and "A past Voyager" once it's deleted)
-export const handleOf = (author) => author?.username || author?.name || "A past Voyager";
+// without one (and "A former member" once it's deleted)
+export const handleOf = (author) => author?.username || author?.name || "A former member";
 
 // The feed's short form: "now", "5m", "2h", "3d", then the date
 export const shortPostTime = (dateStr) => {
@@ -33,12 +33,14 @@ export const shortPostTime = (dateStr) => {
 // Disappearing posts: how long one lasts is in minutes, 1 hour to 30 days
 // here (the server takes 5 minutes to 30 days)
 export const MAX_LASTS = 30 * 24 * 60;
+export const MIN_LASTS = 5; // the server's shortest
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-// "2 days 6 hours", "3 hours", "30 days"
+// "2 days 6 hours", "3 hours 30 minutes", "30 days"
 export const lastsLabel = (minutes) => {
   const days = Math.floor(minutes / 1440);
-  const hours = Math.round((minutes % 1440) / 60);
-  return [days && plural(days, "day"), hours && plural(hours, "hour")].filter(Boolean).join(" ") || "under an hour";
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = Math.round(minutes % 60);
+  return [days && plural(days, "day"), hours && plural(hours, "hour"), mins && plural(mins, "minute")].filter(Boolean).join(" ") || "under a minute";
 };
 // The time left on a post that disappears: "Gone in 3 days", "Gone in 5h",
 // "Gone in 20m"; null when it stays
