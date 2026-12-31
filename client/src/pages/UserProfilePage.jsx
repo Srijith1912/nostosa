@@ -55,7 +55,7 @@ function Retry({ onClick }) {
 function Loading() {
   const bar = "rounded-full bg-raised";
   return (
-    <div role="status" aria-label="Loading profile" className={`${WIDE} flex min-h-[calc(100svh-72px)] animate-pulse items-center gap-12 motion-reduce:animate-none`}>
+    <div role="status" aria-label="Loading profile" className={`${WIDE} flex min-h-[calc(100svh-72px)] skeleton items-center gap-12`}>
       <div className="w-full max-w-[490px] space-y-5">
         <div className="flex items-center gap-5">
           <div className={`h-[84px] w-[84px] sm:h-[108px] sm:w-[108px] ${bar}`} />
@@ -290,7 +290,7 @@ function Profile({ userId }) {
   const postTiles = () => {
     if (list === null) {
       return (
-        <div role="status" aria-label="Loading posts" className={`${TILES} animate-pulse motion-reduce:animate-none`}>
+        <div role="status" aria-label="Loading posts" className={`${TILES} skeleton`}>
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="aspect-square rounded-[22px] bg-raised" />
           ))}
@@ -300,7 +300,7 @@ function Profile({ userId }) {
     if (list === "error") return <Retry onClick={() => load(tab)} />;
     if (list.length === 0) return emptyTab;
     return (
-      <div className={TILES}>
+      <div className={`${TILES} handoff`}>
         {list.map((post) => (
           <PostTile
             key={post._id}
@@ -316,7 +316,7 @@ function Profile({ userId }) {
   };
 
   return (
-    <>
+    <div className="handoff">
       <div ref={top} className="scroll-mt-[72px]">
         <ProfileGlobe
           stops={stops}
@@ -386,7 +386,7 @@ function Profile({ userId }) {
           onClose={() => setPopup(null)}
         />
       )}
-    </>
+    </div>
   );
 }
 

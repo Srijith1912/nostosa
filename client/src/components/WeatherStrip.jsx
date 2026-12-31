@@ -141,10 +141,10 @@ export default function WeatherStrip({ city, startDate, days, shareId }) {
   if (loading) {
     return (
       <section className="rounded-card bg-surface border border-line-soft p-5" aria-busy="true">
-        <div className="h-5 w-24 bg-raised rounded animate-pulse mb-4" />
+        <div className="h-5 w-24 bg-raised rounded skeleton mb-4" />
         <div className="grid grid-cols-5 gap-2">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-[108px] bg-raised rounded-xl animate-pulse" />
+            <div key={i} className="h-[108px] bg-raised rounded-xl skeleton" />
           ))}
         </div>
       </section>

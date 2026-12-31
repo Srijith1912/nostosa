@@ -41,7 +41,7 @@ function Skeleton() {
   return (
     <div role="status" aria-label="Loading posts" className="-mx-5 sm:mx-0 divide-y divide-line-soft">
       {[0, 1].map((i) => (
-        <div key={i} className="animate-pulse flex gap-2.5 px-4 sm:px-0 py-3.5 motion-reduce:animate-none">
+        <div key={i} className="skeleton flex gap-2.5 px-4 sm:px-0 py-3.5">
           <div className="h-9 w-9 shrink-0 rounded-full bg-raised" />
           <div className="min-w-0 flex-1 space-y-2">
             <div className="h-3 w-28 rounded-full bg-raised" />
@@ -278,7 +278,7 @@ export default function FeedPage() {
               </div>
             </>
           ) : (
-            <div className="-mx-5 sm:mx-0 !-mt-1 lg:!mt-1 divide-y divide-line-soft border-b border-line-soft lg:border-t">
+            <div className="handoff -mx-5 sm:mx-0 !-mt-1 lg:!mt-1 divide-y divide-line-soft border-b border-line-soft lg:border-t">
               {visible.map((post, i) => (
                 <Fragment key={post._id}>
                   <div className="rise-in" style={{ animationDelay: `${Math.min(i, 6) * 70}ms` }}>

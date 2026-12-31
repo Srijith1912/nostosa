@@ -25,7 +25,7 @@ const VIEWS = [
 
 function Loading() {
   return (
-    <div role="status" aria-label="Loading your trips" className="animate-pulse motion-reduce:animate-none">
+    <div role="status" aria-label="Loading your trips" className="skeleton">
       <div className="h-[360px] rounded-[28px] bg-raised" />
       <div className="mt-10 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => <div key={i} className="aspect-[16/10] rounded-[22px] bg-raised" />)}
@@ -344,7 +344,8 @@ export default function SavedTripsPage() {
         {whose === "shared" && all.length > 0 && (
           <p className="-mt-3 mb-6 text-sm text-text-2">Trips your groups share with you. Their makers keep them; you can open them, keep your own notes, or make your own copy.</p>
         )}
-        {body}
+        {/* The loaded trips sharpen in where the outline was */}
+        {Array.isArray(trips) ? <div className="handoff">{body}</div> : body}
       </div>
 
       <Toast toast={toast} onClose={closeToast} />

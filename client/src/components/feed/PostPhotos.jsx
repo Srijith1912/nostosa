@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import PinchZoom from "../PinchZoom";
+import { loadedRef, markLoaded } from "../../utils/photoIn";
 
 // Each photo keeps its own shape, within these (width over height), so a very
 // tall or very wide one doesn't take over the feed
@@ -71,11 +72,13 @@ export default function PostPhotos({ photos, label, onOpen, bleed = false, galle
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => drop(src)}
+        ref={loadedRef}
         onLoad={(e) => {
+          markLoaded(e);
           const shape = shapeOf(e.currentTarget);
           if (shape) setShapes((all) => (all[src] === shape ? all : { ...all, [src]: shape }));
         }}
-        className="absolute inset-0 w-full h-full object-cover"
+        className="photo-in absolute inset-0 w-full h-full object-cover"
       />
     </button>
   );

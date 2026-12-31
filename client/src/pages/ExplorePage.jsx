@@ -78,7 +78,7 @@ const PostPhoto = ({ src }) => {
 // Loading placeholders shaped like DestinationCard tiles
 const tileSkeletons = (count) =>
   [...Array(count)].map((_, i) => (
-    <div key={i} className="aspect-[4/5] rounded-2xl bg-raised animate-pulse" />
+    <div key={i} className="aspect-[4/5] rounded-2xl bg-raised skeleton" />
   ));
 
 const PLANNER_POINTS = [
@@ -542,7 +542,7 @@ export default function ExplorePage() {
             {postsLoading ? (
               <div className="grid md:grid-cols-3 gap-5">
                 {[...Array(3)].map((_, i) => (
-                  <div key={i} className="aspect-[4/3] rounded-card bg-raised animate-pulse" />
+                  <div key={i} className="aspect-[4/3] rounded-card bg-raised skeleton" />
                 ))}
               </div>
             ) : posts.length === 0 ? (

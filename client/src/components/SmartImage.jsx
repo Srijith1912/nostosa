@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getWikiPhoto } from "../utils/wikiPhoto";
 import { getPexelsPhoto } from "../utils/photo";
+import { loadedRef, markLoaded } from "../utils/photoIn";
 
 // Curated fallback set — direct images.unsplash.com asset URLs (these still work,
 // unlike the deprecated source.unsplash.com search endpoint).
@@ -20,7 +21,9 @@ const fallbackFor = (seed) => {
 };
 
 // SmartImage: prefers a direct `src` if given (curated photos), otherwise resolves
-// `query` via Wikipedia. Falls back to a curated travel image if both fail.
+// `query` via Pexels, then Wikipedia. Falls back to a curated travel image if
+// both fail. Nothing shows until the photo is known (no flash of the fallback),
+// and it fades in once loaded (.photo-in), so the words around it come first.
 export default function SmartImage({
   src,
   query,
@@ -28,6 +31,7 @@ export default function SmartImage({
   className,
   size = 600,
   onError,
+  onLoad,
   ...rest
 }) {
   const fallback = fallbackFor(query || src || alt);
@@ -37,6 +41,7 @@ export default function SmartImage({
   const [found, setFound] = useState({ key: null, url: null });
   const [failedUrl, setFailedUrl] = useState(null);
 
+  const pending = Boolean(lookupKey) && found.key !== lookupKey;
   const wanted = src || (lookupKey && found.key === lookupKey && found.url) || fallback;
   const current = wanted === failedUrl ? fallback : wanted;
 
@@ -47,7 +52,7 @@ export default function SmartImage({
     // (great for landmarks) and finally the curated fallback above.
     (async () => {
       const url = (await getPexelsPhoto(query, size)) || (active && (await getWikiPhoto(query, size)));
-      if (active && url) setFound({ key: lookupKey, url });
+      if (active) setFound({ key: lookupKey, url: url || null });
     })();
     return () => {
       active = false;
@@ -56,10 +61,16 @@ export default function SmartImage({
 
   return (
     <img
-      src={current}
+      key={current}
+      ref={loadedRef}
+      src={pending ? undefined : current}
       alt={alt || query || ""}
-      className={className}
+      className={`photo-in ${className || ""}`}
       referrerPolicy="no-referrer"
+      onLoad={(e) => {
+        markLoaded(e);
+        if (onLoad) onLoad(e);
+      }}
       onError={(e) => {
         if (current !== fallback) setFailedUrl(current);
         if (onError) onError(e);

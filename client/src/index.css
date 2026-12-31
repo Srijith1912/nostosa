@@ -362,43 +362,7 @@ html.has-bottom-bar { --nav-bottom: calc(4rem + 1px + env(safe-area-inset-bottom
     .sheet-in { transform-origin: top right; animation-name: menu-in; animation-duration: 0.24s; }
   }
 
-  /* Switches (ui/SwitchTrack.jsx): the knob springs across and squashes while
-     the switch is pressed; a ring flashes teal turning on, coral turning off */
-  .sw-knob {
-    width: var(--k);
-    transition: transform 0.32s cubic-bezier(0.3, 1.5, 0.5, 1), width 0.18s ease;
-  }
-  .sw-knob[data-on="true"] { transform: translateX(var(--travel)); }
-  .sw:active .sw-knob { width: calc(var(--k) + var(--grow)); }
-  .sw:active .sw-knob[data-on="true"] { transform: translateX(calc(var(--travel) - var(--grow))); }
-  @keyframes sw-flash-on {
-    from { box-shadow: 0 0 0 0 rgb(92 202 184 / 0.6); }
-    to { box-shadow: 0 0 0 9px rgb(92 202 184 / 0); }
-  }
-  @keyframes sw-flash-off {
-    0%, 25% { background-color: #F28B7A; box-shadow: 0 0 0 0 rgb(242 139 122 / 0.6); }
-    to { background-color: rgb(242 139 122 / 0); box-shadow: 0 0 0 9px rgb(242 139 122 / 0); }
-  }
-  .sw-flash-on { animation: sw-flash-on 0.55s ease-out both; }
-  .sw-flash-off { animation: sw-flash-off 0.6s ease-out both; }
-
-  /* The highlight that glides to the chosen tab or option (ui/useGlide.js) */
-  .glide-mark {
-    position: absolute;
-    left: 0;
-    top: 0;
-    pointer-events: none;
-  }
-  .glide-mark[data-ready="true"] {
-    transition: transform 0.3s cubic-bezier(0.3, 1.25, 0.5, 1), width 0.3s ease, height 0.3s ease;
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .glide-mark[data-ready="true"] { transition: none; }
-    .sw-knob { transition: none; }
-    .sw:active .sw-knob { width: var(--k); }
-    .sw:active .sw-knob[data-on="true"] { transform: translateX(var(--travel)); }
-    .sw-flash-on, .sw-flash-off { animation: none; }
     .rise-in, .heart-burst, .toast-countdown,
     .page-in, .fade-in, .menu-in, .menu-in-up, .dialog-in, .sheet-in { animation: none; }
   }
@@ -462,4 +426,78 @@ html.keyboard-open .chat-composer { padding-bottom: 0.5rem; }
     height: var(--screen-h, 100dvh);
     z-index: 30;
   }
+}
+
+/* Outside the Tailwind layers on purpose: rules with two classes inside a
+   layer get hover/focus copies made by Tailwind, and one of those dropped a
+   class and put the shimmer on a whole placeholder. */
+/* Switches (ui/SwitchTrack.jsx): the knob springs across and squashes while
+   the switch is pressed; a ring flashes teal turning on, coral turning off */
+.sw-knob {
+  width: var(--k);
+  transition: transform 0.32s cubic-bezier(0.3, 1.5, 0.5, 1), width 0.18s ease;
+}
+.sw-knob[data-on="true"] { transform: translateX(var(--travel)); }
+.sw:active .sw-knob { width: calc(var(--k) + var(--grow)); }
+.sw:active .sw-knob[data-on="true"] { transform: translateX(calc(var(--travel) - var(--grow))); }
+@keyframes sw-flash-on {
+  from { box-shadow: 0 0 0 0 rgb(92 202 184 / 0.6); }
+  to { box-shadow: 0 0 0 9px rgb(92 202 184 / 0); }
+}
+@keyframes sw-flash-off {
+  0%, 25% { background-color: #F28B7A; box-shadow: 0 0 0 0 rgb(242 139 122 / 0.6); }
+  to { background-color: rgb(242 139 122 / 0); box-shadow: 0 0 0 9px rgb(242 139 122 / 0); }
+}
+.sw-flash-on { animation: sw-flash-on 0.55s ease-out both; }
+.sw-flash-off { animation: sw-flash-off 0.6s ease-out both; }
+
+/* The highlight that glides to the chosen tab or option (ui/useGlide.js) */
+.glide-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.glide-mark[data-ready="true"] {
+  transition: transform 0.3s cubic-bezier(0.3, 1.25, 0.5, 1), width 0.3s ease, height 0.3s ease;
+}
+
+/* Loading, in three steps: the card's outline shimmers (.skeleton on the
+   placeholder: every bg-raised block in it shimmers), the real content
+   sharpens in (.handoff on what replaces it: words first), and each photo
+   fades in from a blur once it has arrived (.photo-in, data-loaded set by
+   the img's onLoad). */
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.skeleton.bg-raised,
+.skeleton .bg-raised {
+  background-image: linear-gradient(100deg, transparent 30%, rgb(var(--line) / 0.55) 50%, transparent 70%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes handoff {
+  from { opacity: 0.35; filter: blur(8px); }
+}
+.handoff { animation: handoff 0.5s ease-out backwards; }
+/* img.photo-in outranks transition-transform on the same picture, so the
+   hover zoom keeps going (at one shared pace) and the fade isn't cut */
+img.photo-in {
+  opacity: 0;
+  filter: blur(14px);
+  transition: opacity 0.45s ease-out, filter 0.6s ease-out, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+img.photo-in[data-loaded="true"] { opacity: 1; filter: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton.bg-raised, .skeleton .bg-raised { animation: none; background-image: none; }
+    .handoff { animation: none; }
+    img.photo-in { filter: none; transition: none; }
+    .glide-mark[data-ready="true"] { transition: none; }
+    .sw-knob { transition: none; }
+    .sw:active .sw-knob { width: var(--k); }
+    .sw:active .sw-knob[data-on="true"] { transform: translateX(var(--travel)); }
+    .sw-flash-on, .sw-flash-off { animation: none; }
 }
