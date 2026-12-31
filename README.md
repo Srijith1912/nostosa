@@ -23,10 +23,10 @@ An AI-powered travel planning web app where users generate personalized itinerar
 - **Cards ↔ Timeline** — Toggle the day-by-day plan between a card stack and a vertical timeline.
 
 ### Social
-- **Community Feed** — Three columns with **Latest / Trending / Voyagers you follow / Saved** tabs and a post box that's always open, with Reset and Undo.
+- **Community Feed** — Three columns with **Latest / Trending / Following / Saved** tabs and a post box that's always open, with Reset and Undo.
 - **Your posts, your call** — Edit a post after publishing (caption, photo, destination tag — marked "· edited"), **archive** it to pull it out of the feed and everyone else's view while keeping it in a private **Archived** tab you can restore from, or delete it outright.
 - **Comments** — Open a post to read and add comments, each individually likeable (delete your own, or any on your own post).
-- **Voyagers (follow / unfollow)** — Own vocabulary instead of the usual "followers/following": your **Voyagers** follow you, and **Voyagers you follow** power a dedicated feed tab. Counts open list modals.
+- **Follow / unfollow** — Your followers and the people you follow ("Following") power a dedicated feed tab; unfollowing asks first, and you can remove a follower. Private profiles ask before someone can follow.
 - **Bookmarks** — Save any post and revisit it from the **Saved** tab on your profile.
 - **Recency-weighted Trending** — Ranks by likes + comments decayed by post age, so fresh popular posts surface.
 - **Photos and trips in posts** — Up to 10 photos per post, one at a time with swipe or arrows, and an optional saved trip shown as a preview that opens its read-only page.

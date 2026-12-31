@@ -235,7 +235,7 @@ Every page uses the App navbar (Explore uses the Public one), the 1280px contain
 
 Three columns (they stack on mobile; the side rails stay sticky on desktop):
 
-- **Left rail (≈230px):** a mini profile card (avatar 48, name, home city, trip and Voyager counts), then the feed nav as a vertical list with coloured dots: Latest (amber), Trending (coral), Voyagers you follow (blossom), Saved (sky). The ids `latest` / `trending` / `following` stay the same; only the icons change. Below it, a full-width amber "Plan a trip" button.
+- **Left rail (≈230px):** a mini profile card (avatar 48, name, home city, trip and follower counts), then the feed nav as a vertical list with coloured dots: Latest (amber), Trending (coral), Voyagers you follow (blossom), Saved (sky). The ids `latest` / `trending` / `following` stay the same; only the icons change. Below it, a full-width amber "Plan a trip" button.
 - **Centre:** h1 "Stories from the road" (keep the rotating feed headline), subline, then the **composer** (avatar + pill input with the personalised prompt; Photo as a sky tint chip and Place as a coral tint chip, which open the file picker and the destination tag; amber "Post" button), then `PostCard`s.
 - **Right rail (≈280px):** "Trending this week" (rank tiles 1–4 in tint colours plus name and country), a **Travel tip of the day** card (violet-tinted surface `#2E2A55` with border `#463F7A`, amber eyebrow), and "Voyagers to follow" (avatar, name, one-line interest, blossom-outline Follow button). That last block is new: suggest users with overlapping `travelInterests` whom you don't already follow.
 - Keep the share-link scroll-and-highlight, the "end of the trail" footer, archive/edit/delete and likeable comments.
@@ -247,7 +247,7 @@ Three columns (they stack on mobile; the side rails stay sticky on desktop):
 Parts are in `components/profile/`.
 
 - **Hero** (`ProfileGlobe` with `ProfileIntro` inside it): the person and a whole, slowly turning globe as one scene, filling the first screen from 1024px. Below that the globe sits on top. No cards or boxes; the map's sky is the page ground, so it has no edge.
-- **The person:** avatar (108px, 84px on phones), name, home and "Voyager since", bio, interest chips (a check marks the ones you share), four coloured numbers (they open a tab or a list), Edit profile and Settings or Follow, the next trip (own profile only), then the **Dream passport**.
+- **The person:** avatar (108px, 84px on phones), name, home and "Joined" (it said "Voyager since" until Dec 31), bio, interest chips (a check marks the ones you share), four coloured numbers (they open a tab or a list), Edit profile and Settings or Follow, the next trip (own profile only), then the **Dream passport**.
 - **Dream passport:** a row of small ink stamps, one for every saved trip. A dated trip shows its month ("Apr 2026"), one without dates says "Someday". No trip has to have happened.
 - **Globe:** photo pins for trips and posts, whole towns or regions only. Ring colours: past teal, coming up amber, someday violet, posts only sky. Controls: Spin (lands on one of the places in `spinPlaces.js`), Reset, Pause or Play, zoom. It waits while it's being used, then carries on. It starts still when the device asks for less motion, and Play overrides that.
 - **Sky:** stars at night; a morning sky with clouds, birds and coloured specks in Daybreak (`DaySky`).
