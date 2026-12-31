@@ -5,7 +5,8 @@ const Notification = require("../models/Notification");
 const GroupMessage = require("../models/GroupMessage");
 const Trip = require("../models/Trip");
 const TripSuggestion = require("../models/TripSuggestion");
-const { eitherBlocked } = require("../utils/safety");
+const { eitherBlocked, hiddenPeople } = require("../utils/safety");
+const { directView } = require("./dmController");
 
 // Once someone has dealt with a bell line, it stops looking new
 const settled = (filter) => Notification.updateMany({ ...filter, read: false }, { $set: { read: true } }).catch(() => {});
@@ -219,12 +220,23 @@ exports.myGroups = async (req, res) => {
       Notification.find({ user: me, type: "chat", read: false, group: { $in: groups.map((g) => g._id) } }).select("group data"),
     ]);
     const counts = new Map(unread.map((n) => [String(n.group), n.data?.count || 0]));
-    const list = groups.map((g, i) => ({
-      ...summary(g, me),
-      last: lastLine(lasts[i], me),
-      unread: counts.get(String(g._id)) || 0,
-    }));
-    res.status(200).json({ success: true, groups: list, invites, requests: requestsFor(groups, me) });
+    // Direct chats sit in the same list, named after the other person; ones
+    // you haven't said yes to yet are dmRequests, and chats with someone
+    // blocked (either way) or banned are left out
+    const hidden = new Set(await hiddenPeople(me));
+    const list = [];
+    const dmRequests = [];
+    groups.forEach((g, i) => {
+      const last = lastLine(lasts[i], me);
+      if (g.kind !== "direct") return list.push({ ...summary(g, me), last, unread: counts.get(String(g._id)) || 0 });
+      const view = directView(g, me);
+      if (!view.other || hidden.has(String(view.other.id))) return;
+      const item = { id: g._id, kind: "direct", name: view.name, photo: view.photo, other: view.other, request: view.request, myRole: "member", memberCount: 2, lastActivityAt: g.lastActivityAt, last };
+      if (view.request === "incoming") dmRequests.push(item);
+      else if (last) list.push({ ...item, unread: counts.get(String(g._id)) || 0 });
+    });
+    res.status(200).json({ success: true, groups: list, invites, requests: requestsFor(groups.filter((g) => g.kind !== "direct"), me), dmRequests: dmRequests.filter((d) => d.last) });
+    // (a chat opened but never written in shows in neither list)
   } catch (err) {
     fail(res, err, "My groups");
   }
@@ -303,6 +315,10 @@ exports.getGroup = async (req, res) => {
     const me = req.user.id;
     const group = await load(req.params.id);
     if (!group) return res.status(404).json({ success: false, message: "Group not found" });
+    if (group.kind === "direct") {
+      if (!memberOf(group, me)) return res.status(404).json({ success: false, message: "Chat not found" });
+      return res.status(200).json({ success: true, group: directView(group, me) });
+    }
     if (await settle(group)) {
       return res.status(404).json({ success: false, message: "This group was deleted." });
     }

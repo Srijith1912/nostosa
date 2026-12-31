@@ -50,7 +50,11 @@ function describe(n) {
       return {
         icon: MessageCircle,
         tone: "lime",
-        text: <><b>{who}</b> in <b>{group}</b>: {n.data?.last || "a message"}{count > 1 ? <> · {count} new messages</> : null}</>,
+        text: n.data?.direct ? (
+          <><b>{who}</b>: {n.data?.last || "a message"}{count > 1 ? <> · {count} new messages</> : null}</>
+        ) : (
+          <><b>{who}</b> in <b>{group}</b>: {n.data?.last || "a message"}{count > 1 ? <> · {count} new messages</> : null}</>
+        ),
         to,
       };
     }
@@ -77,6 +81,9 @@ function describe(n) {
       return { icon: Vote, tone: "violet", text: <><b>{who}</b> started a vote to delete <b>{trip}</b> in <b>{group}</b></>, to };
     case "trip_deleted":
       return { icon: Trash2, tone: "coral", text: <><b>{who}</b> deleted their trip <b>{trip}</b> from <b>{group}</b></>, to };
+    // Direct messages from someone you don't follow
+    case "dm_request":
+      return { icon: MessageCircle, tone: "sky", text: <><b>{who}</b> wants to message you: {n.data?.last || "a message"}</>, to: to || "/groups?tab=requests" };
     // Private profiles
     case "follow_request":
       return { icon: UserPlus, tone: "violet", text: <><b>{who}</b> asked to follow you</>, to: "/settings#requests" };

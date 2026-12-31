@@ -16,12 +16,12 @@ export default function GroupsShell({ list = false, activeId, note, children }) 
     <Layout phoneFull={!list} noFooter>
       <div className="mx-auto w-full max-w-page lg:h-[calc(100dvh-73px)] lg:px-8 lg:py-5">
         <div className="lg:grid lg:h-full lg:grid-cols-[340px_minmax(0,1fr)] lg:overflow-hidden lg:rounded-card lg:border lg:border-line">
-          <aside aria-label="Your groups" className={`${list ? "" : "hidden"} min-h-0 pb-4 lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:pb-0`}>
+          <aside aria-label="Your chats" className={`${list ? "" : "hidden"} min-h-0 pb-4 lg:block lg:overflow-y-auto lg:border-r lg:border-line lg:pb-0`}>
             {/* Phones: a proper top, with New group beside the title */}
             <div className="flex items-start gap-3 px-4 pb-3 pt-4 lg:pb-0">
               <div className="min-w-0 flex-1">
-                <h1 className="font-display text-[28px] font-bold leading-tight lg:text-2xl">Groups</h1>
-                <p className="mt-0.5 text-sm text-text-2 lg:hidden">Plan trips, chat and split costs with your people.</p>
+                <h1 className="font-display text-[28px] font-bold leading-tight lg:text-2xl">Chats</h1>
+                <p className="mt-0.5 text-sm text-text-2 lg:hidden">Your groups, and the people you message.</p>
               </div>
               <Button as={Link} to="/groups/new" icon={Plus} className="!h-10 !px-4 !text-sm lg:!hidden">
                 New group

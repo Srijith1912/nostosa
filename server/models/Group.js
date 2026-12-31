@@ -69,7 +69,14 @@ const groupSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true, maxlength: 60 },
     about: { type: String, trim: true, maxlength: 300, default: "" },
     photo: { type: String, default: "" },
-    kind: { type: String, enum: ["public", "approval", "private"], default: "private" },
+    // "direct" is a chat between two people (controllers/dmController.js): never
+    // listed, no leader, no trips or costs; only the chat
+    kind: { type: String, enum: ["public", "approval", "private", "direct"], default: "private" },
+    // A direct chat: the two ids in order, so each pair has one chat
+    dmKey: { type: String, unique: true, sparse: true },
+    // A direct chat someone hasn't said yes to yet (it's in their Requests):
+    // set when they don't follow the person who wrote first
+    dmRequest: { type: ObjectId, ref: "User", default: null },
     members: [memberSchema],
     requests: [requestSchema],
     invites: [inviteSchema],

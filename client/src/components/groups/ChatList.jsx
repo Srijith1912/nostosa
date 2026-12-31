@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, Crown, Plus, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
-import { Button } from "../ui";
+import { ChevronRight, Clock, Crown, Inbox, Plus, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Avatar, Button } from "../ui";
 import { GroupTile } from "./groupParts";
 import { KINDS, peopleCount } from "./groupData";
 import { findGroups, myGroups } from "../../services/groupService";
 import { errorText, isOffline } from "../../services/serverStatus";
 
-// The Groups tab: your groups as chats. Each row has the last message, when
+// The Chats tab: your groups and the people you message (direct chats, kind
+// "direct"), in one list, with All / Groups / People to narrow it. Each row has the last message, when
 // it was sent and how many you haven't read; groups with new messages come
 // first. Above it: Find groups to join, a new group (in the title row on
 // phones), one line for invites waiting for you and people waiting for your
@@ -75,9 +76,22 @@ const firstName = (p) => (p?.name || "").split(" ")[0] || "Someone";
 
 function lastText(g) {
   if (!g.last) return "No messages yet";
+  if (g.kind === "direct") return g.last.mine ? `You: ${g.last.text}` : g.last.text;
   const who = g.last.mine ? "You" : firstName(g.last.by);
   return `${who}: ${g.last.text}`;
 }
+
+// The picture beside a chat: the group's tile, or the person's picture
+export function ChatTile({ g, size = 48 }) {
+  if (g.kind !== "direct") return <GroupTile group={g} size={size} />;
+  return <Avatar name={g.other?.name || g.name} src={g.photo} seed={g.other?.id} size={size === 48 ? "md" : size} />;
+}
+
+const SHOW = [
+  { id: "all", label: "All" },
+  { id: "groups", label: "Groups" },
+  { id: "people", label: "People" },
+];
 
 // "2 invites and a join request"
 function waitingLine(invites, requests) {
@@ -97,13 +111,14 @@ function Row({ g, active }) {
         aria-current={active ? "page" : undefined}
         className={`flex min-h-[72px] items-center gap-3 px-4 py-2.5 transition ${active ? "bg-raised" : "hover:bg-surface"}`}
       >
-        <GroupTile group={g} size={48} />
+        <ChatTile g={g} />
         <span className="min-w-0 flex-1 leading-tight">
           <span className="flex items-baseline gap-2">
             <span className={`min-w-0 flex-1 truncate text-[15px] text-text ${unread ? "font-bold" : "font-semibold"}`}>
               {g.name}
               {g.myRole === "leader" && <Crown size={13} strokeWidth={2.25} className="ml-1 inline -mt-0.5 text-amber-soft light:text-amber-deep" role="img" aria-label="You lead it" />}
               {g.myRole === "coleader" && <ShieldCheck size={13} strokeWidth={2.25} className="ml-1 inline -mt-0.5 text-violet-soft light:text-violet-deep" role="img" aria-label="You're a co-leader" />}
+              {g.request === "outgoing" && <Clock size={13} strokeWidth={2.25} className="ml-1 inline -mt-0.5 text-text-muted" role="img" aria-label="Waiting for them to accept" />}
             </span>
             {(g.last || g.lastActivityAt) && (
               <span className={`shrink-0 text-xs ${unread ? "font-bold text-accent light:text-amber-deep" : "text-text-muted"}`}>{timeOf(g.last?.at || g.lastActivityAt)}</span>
@@ -138,7 +153,8 @@ function UnreadCount({ n }) {
 }
 
 export default function ChatList({ activeId }) {
-  const [state, setState] = useState(() => fromCache() || { loading: true, groups: [], invites: [], requests: [], error: "" });
+  const [state, setState] = useState(() => fromCache() || { loading: true, groups: [], invites: [], requests: [], dmRequests: [], error: "" });
+  const [show, setShow] = useState("all");
 
   useEffect(() => {
     let live = true;
@@ -146,11 +162,11 @@ export default function ChatList({ activeId }) {
       if (document.visibilityState === "hidden" || isOffline()) return;
       myGroups()
         .then((d) => {
-          const next = { loading: false, groups: d.groups || [], invites: d.invites || [], requests: d.requests || [], error: "" };
+          const next = { loading: false, groups: d.groups || [], invites: d.invites || [], requests: d.requests || [], dmRequests: d.dmRequests || [], error: "" };
           cached = { token: localStorage.getItem("token"), state: next };
           if (live) setState(next);
         })
-        .catch((err) => live && setState((s) => ({ ...s, loading: false, error: s.groups.length ? "" : errorText(err, "Couldn't load your groups.") })));
+        .catch((err) => live && setState((s) => ({ ...s, loading: false, error: s.groups.length ? "" : errorText(err, "Couldn't load your chats.") })));
     };
     load();
     const timer = setInterval(load, EVERY);
@@ -164,7 +180,9 @@ export default function ChatList({ activeId }) {
     };
   }, []);
 
-  const list = [...state.groups].sort((a, b) => whenOf(b) - whenOf(a));
+  const all = [...state.groups].sort((a, b) => whenOf(b) - whenOf(a));
+  const list = show === "all" ? all : all.filter((g) => (g.kind === "direct") === (show === "people"));
+  const messageAsks = state.dmRequests.length;
   const asks = state.requests.reduce((n, r) => n + r.count, 0);
   const waiting = state.invites.length + asks;
 
@@ -199,14 +217,47 @@ export default function ChatList({ activeId }) {
         </Link>
       )}
 
+      {messageAsks > 0 && (
+        <Link
+          to="/groups?tab=requests"
+          className="mx-4 mb-1.5 flex min-h-[48px] items-center gap-2.5 rounded-[14px] border border-sky/35 bg-sky/[0.12] px-3.5 text-sm font-semibold text-sky-soft light:text-sky-deep"
+        >
+          <Inbox size={18} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 flex-1">{messageAsks === 1 ? "A message request" : `${messageAsks} message requests`}</span>
+          <ChevronRight size={16} aria-hidden="true" className="shrink-0" />
+        </Link>
+      )}
+
       <GroupsToTry />
 
       {state.error && <p role="alert" className="px-4 py-2 text-sm text-coral-soft light:text-coral-deep">{state.error}</p>}
       {state.loading ? (
-        <p role="status" className="px-4 py-6 text-sm text-text-muted">Loading your groups…</p>
-      ) : list.length ? (
+        <p role="status" className="px-4 py-6 text-sm text-text-muted">Loading your chats…</p>
+      ) : all.length ? (
         <>
-          <h2 className="px-4 pb-1 pt-4 text-[12px] font-bold uppercase tracking-[0.06em] text-text-muted">Your chats</h2>
+          <div className="flex items-center gap-3 px-4 pb-1 pt-4">
+            <h2 className="flex-1 text-[12px] font-bold uppercase tracking-[0.06em] text-text-muted">Your chats</h2>
+            <div role="group" aria-label="Show" className="flex gap-1">
+              {SHOW.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={show === s.id}
+                  onClick={() => setShow(s.id)}
+                  className={`relative h-8 rounded-full px-3 text-[13px] font-semibold transition after:absolute after:-inset-y-1.5 after:inset-x-0 ${
+                    show === s.id ? "bg-text text-bg" : "text-text-2 hover:bg-raised hover:text-text"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {!list.length && (
+            <p className="px-4 py-5 text-sm text-text-muted">
+              {show === "people" ? "No chats with people yet. Open someone's profile and press Message." : "No group chats yet."}
+            </p>
+          )}
           <ul>
             {list.map((g) => (
               <Row key={g.id} g={g} active={String(g.id) === String(activeId)} />
@@ -217,8 +268,8 @@ export default function ChatList({ activeId }) {
         !state.error && (
           <div className="mx-4 mt-3 rounded-card border border-dashed border-line p-7 text-center">
             <Users size={28} aria-hidden="true" className="mx-auto text-text-muted" />
-            <p className="mt-3 font-semibold">No groups yet</p>
-            <p className="mt-1 text-sm text-text-2">Make one for the people you travel with, or find one to join.</p>
+            <p className="mt-3 font-semibold">No chats yet</p>
+            <p className="mt-1 text-sm text-text-2">Make a group for the people you travel with, find one to join, or message someone from their profile.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button as={Link} to="/groups/new" icon={Plus}>New group</Button>
               <Button as={Link} to="/groups?tab=find" variant="secondary" icon={Search}>Find groups</Button>

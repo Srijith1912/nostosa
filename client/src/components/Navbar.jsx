@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Compass, Download, Flag, GalleryVerticalEnd, LogIn, LogOut, Luggage, Mail, Menu, Moon, Settings, Share2, Shield, SquarePlus, Sun, User, UsersRound, X,
+  Compass, Download, Flag, GalleryVerticalEnd, LogIn, LogOut, Luggage, Mail, Menu, MessagesSquare, Moon, Settings, Share2, Shield, SquarePlus, Sun, User, X,
 } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 import Avatar from "./ui/Avatar";
@@ -28,7 +28,7 @@ const LINKS = [
   { to: "/", label: "Explore", end: true, icon: Compass },
   { to: "/planner", label: "Plan a trip", auth: true, icon: SquarePlus },
   { to: "/feed", label: "Feed", auth: true, icon: GalleryVerticalEnd },
-  { to: "/groups", label: "Groups", auth: true, icon: UsersRound },
+  { to: "/groups", label: "Chats", auth: true, icon: MessagesSquare },
   { to: "/trips", label: "My trips", auth: true, icon: Luggage },
 ];
 

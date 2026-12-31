@@ -13,6 +13,7 @@ const { ObjectId } = mongoose.Schema.Types;
 //       trip_unlinked · trip_changed · trip_suggestion · suggestion_accepted ·
 //       suggestion_declined · trip_deleted (its maker deleted it) · chat ·
 //       (private profiles) follow_request · follow_accepted
+//       (direct messages) dm_request: someone you don't follow wrote to you
 // data.trip / data.tripTitle name the trip; data.line is the first change line
 const notificationSchema = new mongoose.Schema(
   {

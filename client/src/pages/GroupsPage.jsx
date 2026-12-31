@@ -6,6 +6,8 @@ import GroupsShell, { ScreenHeader } from "../components/groups/GroupsShell";
 import { GroupRow, GroupTile } from "../components/groups/groupParts";
 import { peopleCount } from "../components/groups/groupData";
 import * as groups from "../services/groupService";
+import { acceptChat, declineChat } from "../services/dmService";
+import { ChatTile } from "../components/groups/ChatList";
 import { errorText } from "../services/serverStatus";
 
 // Groups (/groups): your groups as a chat list (components/groups/ChatList).
@@ -16,7 +18,7 @@ import { errorText } from "../services/serverStatus";
 
 export default function GroupsPage() {
   const [params] = useSearchParams();
-  const tab = ["find", "invites"].includes(params.get("tab")) ? params.get("tab") : null;
+  const tab = ["find", "invites", "requests"].includes(params.get("tab")) ? params.get("tab") : null;
   const note = useLocation().state?.note;
 
   return (
@@ -29,11 +31,15 @@ export default function GroupsPage() {
         <Screen title="Invites and requests">
           <Waiting />
         </Screen>
+      ) : tab === "requests" ? (
+        <Screen title="Message requests">
+          <MessageRequests />
+        </Screen>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
           <MessageCircle size={36} aria-hidden="true" className="text-text-muted" />
-          <p className="mt-3 font-semibold text-text">Pick a group to open its chat</p>
-          <p className="mt-1 max-w-xs text-sm text-text-2">Its trips, costs and people are behind the group's name at the top.</p>
+          <p className="mt-3 font-semibold text-text">Pick a chat to open it</p>
+          <p className="mt-1 max-w-xs text-sm text-text-2">A group's trips, costs and people are behind its name at the top.</p>
         </div>
       )}
     </GroupsShell>
@@ -136,6 +142,66 @@ function Waiting() {
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+// People you don't follow who wrote to you: open it to read, Accept moves it
+// into your chats (so does answering), Delete turns it down
+function MessageRequests() {
+  const [state, setState] = useState({ loading: true, list: [], error: "" });
+  const [busy, setBusy] = useState("");
+  const navigate = useNavigate();
+
+  const load = () =>
+    groups
+      .myGroups()
+      .then((d) => setState({ loading: false, list: d.dmRequests || [], error: "" }))
+      .catch((err) => setState((s) => ({ ...s, loading: false, error: errorText(err, "Couldn't load your requests.") })));
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const answer = async (c, accept) => {
+    setBusy(c.id);
+    try {
+      if (accept) await acceptChat(c.id);
+      else await declineChat(c.id);
+      window.dispatchEvent(new Event("nostosa:groups"));
+      if (accept) return navigate(`/groups/${c.id}`);
+      await load();
+    } catch (err) {
+      setState((s) => ({ ...s, error: errorText(err, "Couldn't answer it. Try again.") }));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  if (state.loading) return <p role="status" className="text-text-2">Loading…</p>;
+  return (
+    <div>
+      <p className="text-sm text-text-2">From people you don't follow. Accept or reply to move one into your chats.</p>
+      {state.error && <p role="alert" className="mt-3 text-sm text-coral-soft light:text-coral-deep">{state.error}</p>}
+      {!state.list.length && !state.error && <p className="mt-4 text-text-2">No requests right now.</p>}
+      <ul className="mt-4 space-y-2">
+        {state.list.map((c) => (
+          <li key={c.id} className="rounded-card border border-line bg-surface p-3">
+            <Link to={`/groups/${c.id}`} className="flex items-center gap-3">
+              <ChatTile g={c} size={40} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold text-text">{c.name}</span>
+                <span className="block truncate text-[13px] text-text-muted">{c.last?.text}</span>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-text-muted" />
+            </Link>
+            <span className="mt-3 flex gap-2">
+              <Button className="!h-9 !px-4" disabled={busy === c.id} onClick={() => answer(c, true)}>Accept</Button>
+              <Button variant="secondary" className="!h-9 !px-4" disabled={busy === c.id} onClick={() => answer(c, false)} aria-label={`Delete the request from ${c.name}`}>Delete</Button>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

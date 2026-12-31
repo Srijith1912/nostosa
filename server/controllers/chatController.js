@@ -5,7 +5,7 @@ const Notification = require("../models/Notification");
 const Trip = require("../models/Trip");
 const TripPhoto = require("../models/TripPhoto");
 const { memberOf, roleOf, leads, sameId } = require("../utils/groups");
-const { hiddenPeople } = require("../utils/safety");
+const { hiddenPeople, eitherBlocked } = require("../utils/safety");
 
 // A group's chat (roadmap 5, step 3). The free server can't push, so the page
 // asks for new messages every few seconds (?after=). Each message rings the
@@ -67,7 +67,7 @@ async function groupFor(req, res) {
     res.status(404).json({ success: false, message: "Group not found" });
     return null;
   }
-  const group = await Group.findById(req.params.id).select("name members");
+  const group = await Group.findById(req.params.id).select("name kind members dmRequest");
   if (!group) {
     res.status(404).json({ success: false, message: "Group not found" });
     return null;
@@ -81,7 +81,7 @@ async function groupFor(req, res) {
 
 // Seeing the chat puts its bell line to rest
 const seen = (groupId, me) =>
-  Notification.updateMany({ user: me, type: "chat", group: groupId, read: false }, { $set: { read: true } }).catch(() => {});
+  Notification.updateMany({ user: me, type: { $in: ["chat", "dm_request"] }, group: groupId, read: false }, { $set: { read: true } }).catch(() => {});
 
 // GET /api/groups/:id/messages            the latest 40, oldest first, and more: true if there are earlier ones
 // GET /api/groups/:id/messages?before=ID  the 40 before that message
@@ -185,6 +185,12 @@ exports.sendMessage = async (req, res) => {
     const me = req.user.id;
     const text = typeof req.body.text === "string" ? req.body.text.trim().slice(0, 2000) : "";
     const photos = cleanPhotos(req.body.photos);
+    const direct = group.kind === "direct";
+    const otherId = direct ? group.members.map((m) => m.user).find((u) => !sameId(u, me)) : null;
+    if (direct && (!otherId || (await eitherBlocked(me, otherId)))) {
+      return res.status(403).json({ success: false, message: "You can't message this person." });
+    }
+    if (direct && req.body.share) return res.status(400).json({ success: false, message: "Trips can only be shared in a group." });
     const { card, error } = await shareCard(req.body.share, group._id);
     if (error) return res.status(400).json({ success: false, message: error });
     if (!text && !photos.length && !card) return res.status(400).json({ success: false, message: "Write something first." });
@@ -195,7 +201,21 @@ exports.sendMessage = async (req, res) => {
       replyTo = r._id;
     }
     const message = await GroupMessage.create({ group: group._id, user: me, text, photos, replyTo, share: card });
-    await Group.updateOne({ _id: group._id }, { $set: { lastActivityAt: new Date() } });
+    // Answering a request accepts it
+    const accepting = direct && sameId(group.dmRequest, me);
+    await Group.updateOne({ _id: group._id }, { $set: { lastActivityAt: new Date(), ...(accepting ? { dmRequest: null } : {}) } });
+    if (accepting) await Notification.updateMany({ user: me, type: "dm_request", group: group._id }, { $set: { read: true } });
+
+    // A request rings the bell once ("X wants to message you"), not per message
+    if (direct && group.dmRequest && !accepting) {
+      await Notification.updateOne(
+        { user: group.dmRequest, type: "dm_request", group: group._id, read: false },
+        { $set: { actor: me, groupName: "", "data.last": snippet(message), createdAt: new Date() } },
+        { upsert: true },
+      ).catch((err) => console.error("Request bell:", err.message));
+      const full = await GroupMessage.findById(message._id).populate(POPULATE).lean();
+      return res.status(201).json({ success: true, message: shape(full, me) });
+    }
 
     // The bell: one unread line per group, counting the messages
     const others = group.members.map((m) => m.user).filter((u) => !sameId(u, me));
@@ -205,7 +225,7 @@ exports.sendMessage = async (req, res) => {
           updateOne: {
             filter: { user, type: "chat", group: group._id, read: false },
             update: {
-              $set: { actor: me, groupName: group.name, "data.last": snippet(message), createdAt: new Date() },
+              $set: { actor: me, groupName: direct ? "" : group.name, "data.last": snippet(message), "data.direct": direct, createdAt: new Date() },
               $inc: { "data.count": 1 },
             },
             upsert: true,

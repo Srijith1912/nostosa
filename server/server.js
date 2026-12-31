@@ -44,6 +44,7 @@ app.use("/api/weather", weatherRoutes);
 app.use("/api/photos", photoRoutes);
 app.use("/api/geo", geoRoutes);
 app.use("/api/groups", groupRoutes);
+app.use("/api/dms", require("./routes/dmRoutes"));
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/reports", require("./routes/reportRoutes"));
 

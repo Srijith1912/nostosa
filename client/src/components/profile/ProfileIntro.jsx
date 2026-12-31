@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Ban, Check, Clock, Flag, Lock, MapPin, Pencil, Settings, UserPlus } from "lucide-react";
+import { ArrowRight, Ban, Check, Clock, Flag, Lock, MapPin, MessageCircle, Pencil, Settings, UserPlus } from "lucide-react";
 import MoreMenu from "../safety/MoreMenu";
 import SmartImage from "../SmartImage";
 import { Avatar, Button, Chip, ScrollRow, labelClasses } from "../ui";
@@ -13,7 +13,7 @@ const interestColor = (name) => INTERESTS.find((i) => i.value === name)?.color;
 // Dream passport. onStat(id) opens a number's tab or list; onTrip(trip) finds a
 // trip on the globe.
 // someone else's: Follow, and a ⋯ with Report and Block (onSafety("report" | "block" | "unblock"))
-export default function ProfileIntro({ profile, viewer, trips, posts, spots, onStat, onTrip, onEdit, onFollow, onSafety }) {
+export default function ProfileIntro({ profile, viewer, trips, posts, spots, onStat, onTrip, onEdit, onFollow, onMessage, onSafety }) {
   const own = profile.isSelf;
   const interests = profile.travelInterests;
   const shared = own ? [] : interests.filter((i) => viewer.travelInterests?.includes(i));
@@ -111,6 +111,11 @@ export default function ProfileIntro({ profile, viewer, trips, posts, spots, onS
                 aria-pressed={profile.isFollowing || profile.requested}
               >
                 {profile.isFollowing ? "Following" : profile.requested ? "Requested" : profile.isPrivate ? "Ask to follow" : "Follow"}
+              </Button>
+            )}
+            {!profile.blocked && (
+              <Button variant="secondary" icon={MessageCircle} onClick={onMessage}>
+                Message
               </Button>
             )}
             <MoreMenu

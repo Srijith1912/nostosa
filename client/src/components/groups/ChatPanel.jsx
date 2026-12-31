@@ -130,7 +130,8 @@ function Message(props) {
   return <ShownMessage {...props} />;
 }
 
-function ShownMessage({ m, head, tail, selected, onMenu }) {
+// direct: a two-person chat, where names over the bubbles aren't needed
+function ShownMessage({ m, head, tail, selected, onMenu, direct = false }) {
   const press = useRef(null);
   const [pressing, setPressing] = useState(false);
   useEffect(() => () => clearTimeout(press.current?.timer), []);
@@ -187,7 +188,7 @@ function ShownMessage({ m, head, tail, selected, onMenu }) {
         {...hold}
         className={`flex min-w-0 max-w-[82%] sm:max-w-[min(75%,520px)] flex-col transition-transform duration-[400ms] ease-out [-webkit-touch-callout:none] [@media(pointer:coarse)]:select-none ${m.mine ? "items-end origin-right" : "items-start origin-left"} ${pressing ? "scale-[0.97]" : ""}`}
       >
-        {head && !m.mine && (
+        {head && !m.mine && !direct && (
           <p className={`mb-1 px-1.5 text-[13px] font-semibold ${m.user ? nameColor(m.user.id) : "text-text-2"}`}>
             {m.user ? <Link to={`/profile/${m.user.id}`} className="hover:underline">{m.user.name}</Link> : "Someone"}
           </p>
@@ -276,6 +277,7 @@ function AddItem({ icon, label, hint, disabled = false, onClick }) {
 }
 
 export default function ChatPanel({ group, me, onChange }) {
+  const direct = group.kind === "direct";
   const [state, setState] = useState({ for: null, messages: [], more: false, error: "" });
   const [loadingOlder, setLoadingOlder] = useState(false);
   // What's typed and not sent is kept per group on this device (a draft)
@@ -463,8 +465,11 @@ export default function ChatPanel({ group, me, onChange }) {
   const uploading = photos.some((p) => p.busy);
   const canSend = !sending && !uploading && Boolean(text.trim() || photos.length || share);
 
+  // A ref too, so two taps in the same moment (before the state catches up) send once
+  const sendingNow = useRef(false);
   const send = async () => {
-    if (!canSend) return;
+    if (!canSend || sendingNow.current) return;
+    sendingNow.current = true;
     setSending(true);
     setError("");
     try {
@@ -480,9 +485,12 @@ export default function ChatPanel({ group, me, onChange }) {
       if (input.current) input.current.style.height = "";
       toBottom();
       window.dispatchEvent(new Event("nostosa:groups"));
+      // Answering a message request accepts it
+      if (group.request === "incoming") onChange?.({ group: { ...group, request: null } });
     } catch (err) {
       setError(errorText(err, "Couldn't send that. Try again."));
     } finally {
+      sendingNow.current = false;
       setSending(false);
     }
   };
@@ -610,7 +618,7 @@ export default function ChatPanel({ group, me, onChange }) {
         {!loading && !state.error && messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center text-center">
             <p className="font-semibold">No messages yet</p>
-            <p className="mt-1 max-w-[260px] text-sm text-text-2">Say hello, or share one of the group's trips, a day or a stop.</p>
+            <p className="mt-1 max-w-[260px] text-sm text-text-2">{direct ? "Say hello." : "Say hello, or share one of the group's trips, a day or a stop."}</p>
           </div>
         )}
         <div ref={inner}>
@@ -637,6 +645,7 @@ export default function ChatPanel({ group, me, onChange }) {
                 m={m}
                 head={head}
                 tail={tail}
+                direct={direct}
                 selected={menu?.m.id === m.id}
                 onMenu={(at, photo, touch, keyboard) => openMenu(m, at, photo, touch, keyboard)}
               />
@@ -744,16 +753,20 @@ export default function ChatPanel({ group, me, onChange }) {
                     }}
                   />
                 )}
-                <AddItem
-                  icon={MapPinned}
-                  label="Share a trip, a day or a stop"
-                  hint="From the group's trips"
-                  onClick={() => {
-                    setAdding(false);
-                    setPicking(true);
-                  }}
-                />
-                <AddItem icon={Navigation} label="Share my location" hint="Coming later" disabled />
+                {!direct && (
+                  <>
+                    <AddItem
+                      icon={MapPinned}
+                      label="Share a trip, a day or a stop"
+                      hint="From the group's trips"
+                      onClick={() => {
+                        setAdding(false);
+                        setPicking(true);
+                      }}
+                    />
+                    <AddItem icon={Navigation} label="Share my location" hint="Coming later" disabled />
+                  </>
+                )}
               </div>
             )}
           </div>

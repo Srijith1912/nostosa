@@ -1,8 +1,11 @@
 import AutoRetry from "../components/AutoRetry";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Wallet } from "lucide-react";
-import { Button } from "../components/ui";
+import { ArrowLeft, Ban, Flag, UserRound, Wallet } from "lucide-react";
+import { Avatar, Button } from "../components/ui";
+import ReportDialog from "../components/safety/ReportDialog";
+import BlockDialog from "../components/safety/BlockDialog";
+import { acceptChat, declineChat } from "../services/dmService";
 import { useAuth } from "../contexts/useAuth";
 import GroupsShell, { ScreenHeader } from "../components/groups/GroupsShell";
 import JoinCard from "../components/groups/JoinCard";
@@ -57,6 +60,101 @@ function ChatHeader({ group, me }) {
         <Wallet size={21} aria-hidden="true" />
       </Link>
     </header>
+  );
+}
+
+// A direct chat's header: back (phones), the person (tap for their info)
+function DirectHeader({ chat }) {
+  const p = chat.other;
+  return (
+    <header className="flex h-[60px] shrink-0 items-center gap-1 border-b border-line-soft pl-0.5 pr-1.5 lg:pl-3">
+      <Link to="/groups" aria-label="Back to chats" title="Back to chats" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-text-2 transition hover:bg-raised hover:text-text lg:hidden">
+        <ArrowLeft size={22} aria-hidden="true" />
+      </Link>
+      <Link to={`/groups/${chat.id}?view=info`} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1 pr-2">
+        <Avatar name={chat.name} src={chat.photo} seed={p?.id} size={40} />
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-base font-bold text-text">{chat.name}</span>
+          {p?.username && <span className="block truncate text-xs text-text-muted">@{p.username}</span>}
+        </span>
+      </Link>
+    </header>
+  );
+}
+
+// Above a request's messages: Accept or Delete (for the one asked), or a
+// line saying it's waiting (for the one who wrote)
+function RequestBar({ chat, onAccepted }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  const first = chat.name.split(" ")[0];
+  if (chat.request === "outgoing") {
+    return <p className="shrink-0 border-b border-line-soft bg-raised/60 px-4 py-2 text-center text-[13px] text-text-2">{first} doesn't follow you, so this is in their requests until they answer.</p>;
+  }
+  if (chat.request !== "incoming") return null;
+  const answer = async (accept) => {
+    setBusy(true);
+    setError("");
+    try {
+      if (accept) await acceptChat(chat.id);
+      else await declineChat(chat.id);
+      window.dispatchEvent(new Event("nostosa:groups"));
+      if (accept) onAccepted();
+      else navigate("/groups?tab=requests", { replace: true });
+    } catch (err) {
+      setError(errorText(err, "Couldn't answer it. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="shrink-0 border-b border-line-soft bg-raised/60 px-4 py-3 text-center">
+      <p className="text-sm text-text-2">You don't follow {first}. Accept, or reply, to move this into your chats.</p>
+      {error && <p role="alert" className="mt-1 text-[13px] text-coral-soft light:text-coral-deep">{error}</p>}
+      <div className="mt-2 flex justify-center gap-2">
+        <Button className="!h-9 !px-4" disabled={busy} onClick={() => answer(true)}>Accept</Button>
+        <Button variant="secondary" className="!h-9 !px-4" disabled={busy} onClick={() => answer(false)}>Delete</Button>
+      </div>
+    </div>
+  );
+}
+
+// A direct chat's info: the person, their profile, Report and Block
+function DirectInfo({ chat }) {
+  const [popup, setPopup] = useState(null);
+  const [said, setSaid] = useState("");
+  const navigate = useNavigate();
+  const p = chat.other;
+  return (
+    <Pane title={chat.name} back={`/groups/${chat.id}`} backLabel="Back to the chat" backOnLaptop>
+      <div className="flex flex-col items-center text-center">
+        <Avatar name={chat.name} src={chat.photo} seed={p?.id} size="lg" />
+        <p className="mt-3 font-display text-xl font-bold text-text">{chat.name}</p>
+        {p?.username && <p className="text-sm text-text-muted">@{p.username}</p>}
+        {said && <p role="status" className="mt-3 rounded-field bg-raised px-4 py-2 text-sm text-text-2">{said}</p>}
+        {p && (
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Button as={Link} to={`/profile/${p.id}`} variant="secondary" icon={UserRound}>Profile</Button>
+            <Button variant="secondary" icon={Flag} onClick={() => setPopup("report")}>Report</Button>
+            <Button variant="secondary" icon={Ban} onClick={() => setPopup("block")}>Block</Button>
+          </div>
+        )}
+      </div>
+      {popup === "report" && (
+        <ReportDialog target={{ kind: "user", id: p.id }} who={p.username ? `@${p.username}` : p.name} onSent={() => setSaid("Thanks for telling us. We'll look at it.")} onClose={() => setPopup(null)} />
+      )}
+      {popup === "block" && (
+        <BlockDialog
+          person={{ id: p.id, name: p.name, username: p.username }}
+          onBlocked={() => {
+            window.dispatchEvent(new Event("nostosa:groups"));
+            navigate("/groups", { replace: true, state: { note: `You blocked ${p.name}. The chat is hidden, and neither of you can message the other.` } });
+          }}
+          onClose={() => setPopup(null)}
+        />
+      )}
+    </Pane>
   );
 }
 
@@ -143,6 +241,18 @@ export default function GroupPage() {
         />
       </Pane>
     );
+  } else if (g.kind === "direct") {
+    body =
+      screen === "info" ? (
+        <DirectInfo chat={g} />
+      ) : (
+        <>
+          <h1 className="sr-only">Chat with {g.name}</h1>
+          <DirectHeader chat={g} />
+          <RequestBar chat={g} onAccepted={() => setGroup({ ...g, request: null })} />
+          <ChatPanel group={g} me={user?.id} onChange={apply} />
+        </>
+      );
   } else if (!g.myRole) {
     body = (
       <Pane title={g.name}>

@@ -1,5 +1,6 @@
 // A person's own account: a copy of their data, and deleting the account.
 
+const { removeChats } = require("./dmController");
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const Trip = require("../models/Trip");
@@ -140,6 +141,8 @@ exports.deleteAccount = async (req, res) => {
     await Report.deleteMany({ reporter: me });
     // Out of every group, as if they'd left (a leader hands over), then off
     // every list they were waiting on, and out of the bell
+    // Their direct chats go for both, then they leave every group
+    await removeChats(await Group.find({ kind: "direct", "members.user": me }).distinct("_id"));
     const groupIds = await Group.find({ "members.user": me }).distinct("_id");
     for (const id of groupIds) {
       await changeGroup(id, (group) => {

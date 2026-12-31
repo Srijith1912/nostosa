@@ -18,6 +18,8 @@ import { getPostsByUser, getSavedPosts } from "../services/postService";
 import { setTripOnProfile } from "../services/tripService";
 import { getUserProfile, getUserTrips, toggleFollow } from "../services/userService";
 import { unblockUser } from "../services/safetyService";
+import { startChat } from "../services/dmService";
+import { errorText } from "../services/serverStatus";
 import ReportDialog from "../components/safety/ReportDialog";
 import BlockDialog from "../components/safety/BlockDialog";
 import { postPhotos } from "../utils/posts";
@@ -234,6 +236,14 @@ function Profile({ userId }) {
       setProfile(before);
     }
   };
+  // Message: opens your chat with them (made the first time)
+  const onMessage = async () => {
+    try {
+      navigate(`/groups/${await startChat(userId)}`);
+    } catch (err) {
+      setSaid(errorText(err, "Couldn't open the chat. Try again."));
+    }
+  };
   // Report, block, unblock (someone else's profile)
   const onSafety = async (what) => {
     if (what !== "unblock") return setPopup(what);
@@ -354,6 +364,7 @@ function Profile({ userId }) {
             onEdit={() => setPopup("edit")}
             onFollow={follow}
             onSafety={onSafety}
+            onMessage={onMessage}
           />
         </ProfileGlobe>
       </div>

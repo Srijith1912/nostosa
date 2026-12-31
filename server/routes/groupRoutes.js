@@ -4,6 +4,20 @@ const protect = require("../middleware/authMiddleware");
 const g = require("../controllers/groupController");
 const chat = require("../controllers/chatController");
 const costs = require("../controllers/costController");
+const Group = require("../models/Group");
+
+// Direct chats (kind "direct") are groups underneath, but only their page and
+// chat work through these routes: everything else answers as if there were no
+// such group
+const groupOnly = async (req, res, next) => {
+  try {
+    const g = require("mongoose").isValidObjectId(req.params.id) ? await Group.findById(req.params.id).select("kind").lean() : null;
+    if (g?.kind === "direct") return res.status(404).json({ success: false, message: "Group not found" });
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
 
 // Groups (controllers/groupController.js). Fixed paths before "/:id".
 router.get("/mine", protect, g.myGroups);
@@ -13,41 +27,41 @@ router.get("/currencies", protect, costs.currencies);
 router.post("/", protect, g.createGroup);
 
 router.get("/:id", protect, g.getGroup);
-router.patch("/:id", protect, g.updateGroup);
-router.post("/:id/join", protect, g.joinGroup);
-router.delete("/:id/join", protect, g.cancelRequest);
-router.post("/:id/leave", protect, g.leaveGroup);
-router.post("/:id/link", protect, g.newLink);
+router.patch("/:id", protect, groupOnly, g.updateGroup);
+router.post("/:id/join", protect, groupOnly, g.joinGroup);
+router.delete("/:id/join", protect, groupOnly, g.cancelRequest);
+router.post("/:id/leave", protect, groupOnly, g.leaveGroup);
+router.post("/:id/link", protect, groupOnly, g.newLink);
 
-router.post("/:id/invites", protect, g.invite);
-router.post("/:id/invites/respond", protect, g.respondToInvite);
-router.delete("/:id/invites/:userId", protect, g.cancelInvite);
-router.post("/:id/requests/:userId", protect, g.decideRequest);
+router.post("/:id/invites", protect, groupOnly, g.invite);
+router.post("/:id/invites/respond", protect, groupOnly, g.respondToInvite);
+router.delete("/:id/invites/:userId", protect, groupOnly, g.cancelInvite);
+router.post("/:id/requests/:userId", protect, groupOnly, g.decideRequest);
 
-router.patch("/:id/members/:userId", protect, g.setRole);
-router.delete("/:id/members/:userId", protect, g.removeFromGroup);
+router.patch("/:id/members/:userId", protect, groupOnly, g.setRole);
+router.delete("/:id/members/:userId", protect, groupOnly, g.removeFromGroup);
 
-router.post("/:id/delete-vote", protect, g.startDeleteVote);
-router.delete("/:id/delete-vote", protect, g.cancelDeleteVote);
-router.post("/:id/delete-vote/ballot", protect, g.castBallot);
-router.post("/:id/delete-vote/confirm", protect, g.confirmDelete);
+router.post("/:id/delete-vote", protect, groupOnly, g.startDeleteVote);
+router.delete("/:id/delete-vote", protect, groupOnly, g.cancelDeleteVote);
+router.post("/:id/delete-vote/ballot", protect, groupOnly, g.castBallot);
+router.post("/:id/delete-vote/confirm", protect, groupOnly, g.confirmDelete);
 
 router.get("/:id/messages", protect, chat.listMessages);
 router.post("/:id/messages", protect, chat.sendMessage);
 router.delete("/:id/messages/:mid", protect, chat.deleteMessage);
 router.delete("/:id/messages/:mid/photos", protect, chat.removePhoto);
 
-router.get("/:id/costs", protect, costs.listCosts);
-router.post("/:id/costs", protect, costs.addCost);
-router.put("/:id/costs/:cid", protect, costs.updateCost);
-router.delete("/:id/costs/:cid", protect, costs.deleteCost);
-router.post("/:id/payments", protect, costs.markPaid);
-router.delete("/:id/payments/:pid", protect, costs.undoPaid);
-router.put("/:id/trips/:tripId/currency", protect, costs.setHomeCurrency);
+router.get("/:id/costs", protect, groupOnly, costs.listCosts);
+router.post("/:id/costs", protect, groupOnly, costs.addCost);
+router.put("/:id/costs/:cid", protect, groupOnly, costs.updateCost);
+router.delete("/:id/costs/:cid", protect, groupOnly, costs.deleteCost);
+router.post("/:id/payments", protect, groupOnly, costs.markPaid);
+router.delete("/:id/payments/:pid", protect, groupOnly, costs.undoPaid);
+router.put("/:id/trips/:tripId/currency", protect, groupOnly, costs.setHomeCurrency);
 
-router.post("/:id/trips", protect, g.linkTripToGroup);
-router.post("/:id/trips/:tripId/decide", protect, g.decideLink);
-router.delete("/:id/trips/:tripId/request", protect, g.cancelLinkRequest);
-router.delete("/:id/trips/:tripId", protect, g.unlinkTrip);
+router.post("/:id/trips", protect, groupOnly, g.linkTripToGroup);
+router.post("/:id/trips/:tripId/decide", protect, groupOnly, g.decideLink);
+router.delete("/:id/trips/:tripId/request", protect, groupOnly, g.cancelLinkRequest);
+router.delete("/:id/trips/:tripId", protect, groupOnly, g.unlinkTrip);
 
 module.exports = router;

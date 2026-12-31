@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Compass, GalleryVerticalEnd, Luggage, SquarePlus, UsersRound } from "lucide-react";
+import { Compass, GalleryVerticalEnd, Luggage, MessagesSquare, SquarePlus } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
 
 // The bottom bar on phones and tablets (below lg), for signed-in people: the
@@ -15,7 +15,7 @@ const TABS = [
   { to: "/", label: "Explore", end: true, icon: Compass },
   { to: "/planner", label: "Plan", icon: SquarePlus },
   { to: "/feed", label: "Feed", icon: GalleryVerticalEnd },
-  { to: "/groups", label: "Groups", icon: UsersRound },
+  { to: "/groups", label: "Chats", icon: MessagesSquare },
   { to: "/trips", label: "Trips", icon: Luggage },
 ];
 
