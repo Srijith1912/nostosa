@@ -18,6 +18,7 @@ import WeatherStrip from "../components/WeatherStrip";
 import AIPill from "../components/itinerary/AIPill";
 import DayCard from "../components/itinerary/DayCard";
 import ItineraryHero from "../components/itinerary/ItineraryHero";
+import PlanProgress from "../components/itinerary/PlanProgress";
 import ItineraryTimeline from "../components/itinerary/ItineraryTimeline";
 import { BeforeYouGo, PlaceSheet, StillChecking } from "../components/itinerary/PlaceInfo";
 import usePlaceInfo from "../components/itinerary/usePlaceInfo";
@@ -825,13 +826,7 @@ export default function TripPlannerPage() {
         )}
 
         {/* Loading */}
-        {loading && (
-          <div role="status" className="mt-8 rounded-card bg-surface border border-line-soft px-6 py-14 text-center">
-            <Loader2 size={32} aria-hidden="true" className="mx-auto animate-spin text-amber-soft light:text-amber-deep" />
-            <p className="mt-4 font-display text-xl font-semibold text-text">Drafting your trip…</p>
-            <p className="mt-1 text-sm text-text-muted">This can take up to half a minute.</p>
-          </div>
-        )}
+        {loading && <PlanProgress />}
 
         {/* Result */}
         {itinerary && !loading && (

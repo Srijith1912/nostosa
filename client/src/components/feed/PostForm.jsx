@@ -4,7 +4,7 @@ import { Ban, Check, ImagePlus, Luggage, MapPin, Palette, Plus, X } from "lucide
 import { useAuth } from "../../contexts/useAuth";
 import { usePullBlock } from "../../utils/pullBlock";
 import DestinationInput from "../DestinationInput";
-import { Avatar, Button, ConfirmDialog, Dialog, LABEL_COLORS, labelClasses } from "../ui";
+import { Avatar, Button, ConfirmDialog, Dialog, LABEL_COLORS, ProgressBar, labelClasses } from "../ui";
 import TripPreview from "./TripPreview";
 import usePostDraft from "./usePostDraft";
 import { getTripSummaries } from "../../services/tripService";
@@ -25,8 +25,9 @@ function PhotoStrip({ draft }) {
           {p.url ? (
             <img src={p.url} alt={`Photo ${i + 1}`} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
           ) : (
-            <span role={p.error ? "alert" : undefined} className="absolute inset-0 flex items-end p-2 text-[13px] leading-tight text-text-2">
+            <span role={p.error ? "alert" : undefined} className="absolute inset-0 flex flex-col justify-end gap-1.5 p-2 text-[13px] leading-tight text-text-2">
               {p.error || (p.checking ? "Checking…" : `Uploading ${p.progress}%`)}
+              {!p.error && !p.checking && <ProgressBar thin value={p.progress} label={`Uploading photo ${i + 1}`} />}
             </span>
           )}
           <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => draft.removePhoto(p.id)} className="absolute right-0 top-0 flex h-11 w-11 items-start justify-end p-1">

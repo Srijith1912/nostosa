@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, Ban, Check, Copy, Flag, ImagePlus, Images, Loader2, MapPinned, MoreHorizontal, Navigation, Plus, Reply, SendHorizontal, Trash2, X } from "lucide-react";
 import SmartImage from "../SmartImage";
-import { Avatar, Button, ConfirmDialog, Dialog } from "../ui";
+import { Avatar, Button, ConfirmDialog, Dialog, ProgressBar } from "../ui";
 import ShareToChatDialog from "./ShareToChatDialog";
 import MessageMenu from "./MessageMenu";
 import PinchZoom from "../PinchZoom";
@@ -448,9 +448,10 @@ export default function ChatPanel({ group, me, onChange }) {
     if (files.length > room) setError(`Up to ${MAX_PHOTOS} photos in one message.`);
     for (const file of picked) {
       const key = `${file.name}-${Math.random()}`;
-      setPhotos((p) => [...p, { key, busy: true }]);
+      setPhotos((p) => [...p, { key, busy: true, progress: 0 }]);
       try {
-        const url = await uploadToCloudinary(await shrinkImage(file));
+        const onProgress = (n) => setPhotos((p) => p.map((x) => (x.key === key && x.busy ? { ...x, progress: n } : x)));
+        const url = await uploadToCloudinary(await shrinkImage(file), { onProgress });
         setPhotos((p) => p.map((x) => (x.key === key ? { key, url } : x)));
       } catch (err) {
         setPhotos((p) => p.filter((x) => x.key !== key));
@@ -681,8 +682,9 @@ export default function ChatPanel({ group, me, onChange }) {
             {photos.map((p) => (
               <li key={p.key} className="relative h-16 w-16 overflow-hidden rounded-xl bg-raised">
                 {p.busy ? (
-                  <span role="status" aria-label="Uploading a photo" className="flex h-full w-full items-center justify-center text-text-muted">
-                    <Loader2 size={18} aria-hidden="true" className="animate-spin" />
+                  <span className="flex h-full w-full flex-col justify-end gap-1 p-1.5 text-text-2">
+                    <span className="text-center text-[12px] font-semibold tabular-nums">{p.progress || 0}%</span>
+                    <ProgressBar thin value={p.progress || 0} label="Uploading a photo" />
                   </span>
                 ) : (
                   <>
