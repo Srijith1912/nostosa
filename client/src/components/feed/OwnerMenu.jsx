@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Archive, ArchiveRestore, Ban, Flag, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "../ui";
+import { opensUp, rightMenu } from "../ui/menuSide";
 import EditPostDialog from "./EditPostDialog";
 
 // A post's ⋮ menu, with the popups it opens. Shows only the actions that are
 // passed: on your own, onEdit(id, updates), onArchive(id), onDelete(id); on
 // someone else's, onReport() and onBlock() (blockLabel names them).
 export default function OwnerMenu({ post, onEdit, onArchive, onDelete, onReport, onBlock, blockLabel = "Block", className = "" }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); // false, or { up }
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const ref = useRef(null);
@@ -52,14 +53,14 @@ export default function OwnerMenu({ post, onEdit, onArchive, onDelete, onReport,
       <button
         type="button"
         aria-label="Post options"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        aria-expanded={Boolean(open)}
+        onClick={(e) => setOpen((v) => (v ? false : { up: opensUp(e.currentTarget, 230) }))}
         className="w-11 h-11 rounded-full inline-flex items-center justify-center text-text-muted hover:bg-raised hover:text-text transition"
       >
         <MoreVertical size={20} aria-hidden="true" />
       </button>
       {open && (
-        <div className="menu-in absolute right-0 top-12 z-30 w-60 max-w-[calc(100vw-2rem)] rounded-field border border-line bg-surface py-1.5 shadow-float">
+        <div className={`menu-grow absolute right-0 ${rightMenu(open.up)} z-30 w-60 max-w-[calc(100vw-2rem)] rounded-field border border-line bg-surface py-1.5 shadow-float`}>
           {item("Edit", Pencil, onEdit && (() => setEditing(true)))}
           {item(post.isArchived ? "Unarchive" : "Archive", post.isArchived ? ArchiveRestore : Archive, onArchive && (() => onArchive(post._id)))}
           {item("Delete", Trash2, onDelete && (() => setConfirming(true)), "text-coral-soft light:text-coral-deep")}

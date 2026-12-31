@@ -85,7 +85,7 @@ export default function TripMenu({ trip, onAction }) {
         <div
           role="menu"
           aria-label={trip.title}
-          className={`absolute z-30 w-56 rounded-field border border-line bg-surface py-1.5 shadow-float ${open.up ? "menu-in-up bottom-12" : "menu-in top-12"} ${open.left ? "left-0" : "right-0"}`}
+          className={`absolute z-30 w-56 rounded-field border border-line bg-surface py-1.5 shadow-float menu-grow ${open.up ? "bottom-12" : "top-12"} ${open.left ? "left-0" : "right-0"} ${open.up ? (open.left ? "origin-bottom-left" : "origin-bottom-right") : open.left ? "origin-top-left" : "origin-top-right"}`}
         >
           {items.map(([kind, label, icon, look = "text-text", hint]) => {
             const Icon = icon;

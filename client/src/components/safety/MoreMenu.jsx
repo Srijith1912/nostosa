@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
+import { opensUp, rightMenu } from "../ui/menuSide";
 
 // A small ⋯ button with a menu below it. items: [{ label, icon, onClick, danger }]
 export default function MoreMenu({ label, items, className = "" }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); // false, or { up }
   const ref = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -21,14 +22,14 @@ export default function MoreMenu({ label, items, className = "" }) {
       <button
         type="button"
         aria-label={label}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        aria-expanded={Boolean(open)}
+        onClick={(e) => setOpen((v) => (v ? false : { up: opensUp(e.currentTarget, items.length * 44 + 14) }))}
         className="grid h-11 w-11 place-items-center rounded-full border border-line text-text-2 transition hover:bg-raised hover:text-text"
       >
         <MoreHorizontal size={20} aria-hidden="true" />
       </button>
       {open && (
-        <div className="menu-in absolute right-0 top-12 z-30 w-60 max-w-[calc(100vw-2rem)] rounded-field border border-line bg-surface py-1.5 shadow-float">
+        <div className={`menu-grow absolute right-0 ${rightMenu(open.up)} z-30 w-60 max-w-[calc(100vw-2rem)] rounded-field border border-line bg-surface py-1.5 shadow-float`}>
           {items.map(({ label: text, icon, onClick, danger }) => {
             const Icon = icon;
             return (

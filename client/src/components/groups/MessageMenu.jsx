@@ -37,7 +37,9 @@ export default function MessageMenu({ at, label, items, note, touch = false, key
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     el.style.visibility = "";
-    el.classList.add(up ? "menu-in-up" : "menu-in");
+    // It grows out of the point that was held or clicked
+    el.style.transformOrigin = `${Math.round(at.x - left)}px ${up ? "100%" : "0"}`;
+    el.classList.add("menu-grow");
   }, [at.x, at.y]);
 
   useEffect(() => {

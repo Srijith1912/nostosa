@@ -451,6 +451,13 @@ html.keyboard-open .chat-composer { padding-bottom: 0.5rem; }
 .sw-flash-on { animation: sw-flash-on 0.55s ease-out both; }
 .sw-flash-off { animation: sw-flash-off 0.6s ease-out both; }
 
+/* ⋯ menus grow out of the corner nearest their button (an origin-* class,
+   or a transform-origin set on the element; ui/menuSide.js) */
+@keyframes menu-grow {
+  from { opacity: 0; transform: scale(0.85); }
+}
+.menu-grow { animation: menu-grow 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
 /* The highlight that glides to the chosen tab or option (ui/useGlide.js) */
 .glide-mark {
   position: absolute;
@@ -492,12 +499,13 @@ img.photo-in {
 img.photo-in[data-loaded="true"] { opacity: 1; filter: none; }
 
 @media (prefers-reduced-motion: reduce) {
-    .skeleton.bg-raised, .skeleton .bg-raised { animation: none; background-image: none; }
-    .handoff { animation: none; }
-    img.photo-in { filter: none; transition: none; }
-    .glide-mark[data-ready="true"] { transition: none; }
-    .sw-knob { transition: none; }
-    .sw:active .sw-knob { width: var(--k); }
-    .sw:active .sw-knob[data-on="true"] { transform: translateX(var(--travel)); }
-    .sw-flash-on, .sw-flash-off { animation: none; }
+  .menu-grow { animation: none; }
+  .skeleton.bg-raised, .skeleton .bg-raised { animation: none; background-image: none; }
+  .handoff { animation: none; }
+  img.photo-in { filter: none; transition: none; }
+  .glide-mark[data-ready="true"] { transition: none; }
+  .sw-knob { transition: none; }
+  .sw:active .sw-knob { width: var(--k); }
+  .sw:active .sw-knob[data-on="true"] { transform: translateX(var(--travel)); }
+  .sw-flash-on, .sw-flash-off { animation: none; }
 }
