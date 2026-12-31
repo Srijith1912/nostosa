@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import SmartImage from "../SmartImage";
-import { Chip } from "../ui";
+import { Chip, SwitchTrack } from "../ui";
 import { count, dayMonth, daysUntil, tripEnd, tripMonth } from "./profileData";
 
 function ShowSwitch({ trip, onToggle }) {
@@ -12,11 +12,9 @@ function ShowSwitch({ trip, onToggle }) {
       aria-checked={on}
       aria-label={`Show ${trip.title} on your profile`}
       onClick={() => onToggle(trip)}
-      className="group/sw mt-1 flex min-h-[44px] w-full items-center gap-3 text-left"
+      className="sw group/sw mt-1 flex min-h-[44px] w-full items-center gap-3 text-left"
     >
-      <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full transition ${on ? "bg-teal" : "bg-line"}`}>
-        <span className={`absolute left-1 top-1 h-4 w-4 rounded-full bg-[#FFFFFF] shadow transition-transform ${on ? "translate-x-4" : ""}`} />
-      </span>
+      <SwitchTrack on={on} size="sm" />
       <span className="text-[13px] font-semibold text-text-2 group-hover/sw:text-text">
         {!on ? "Not on your profile" : trip.phase === "ahead" ? `Shows after ${dayMonth(tripEnd(trip))}, once it's over` : "On your profile"}
       </span>

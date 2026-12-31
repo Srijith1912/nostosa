@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Copy, Mail, MessageCircle, Send } from "lucide-react";
-import { Button } from "../ui";
+import { Button, SwitchTrack } from "../ui";
 import { setTripSharing } from "../../services/tripService";
 import QrCode from "./QrCode";
 
@@ -74,7 +74,7 @@ export default function ShareCard({ tripId, shareId, title, onProfile, onChange 
         aria-checked={on}
         onClick={toggle}
         disabled={busy}
-        className="w-full min-h-[44px] flex items-center justify-between gap-3 text-left disabled:opacity-60"
+        className="sw w-full min-h-[44px] flex items-center justify-between gap-3 text-left disabled:opacity-60"
       >
         <span>
           <span className="block text-sm font-semibold text-text">Anyone with the link can view</span>
@@ -82,18 +82,7 @@ export default function ShareCard({ tripId, shareId, title, onProfile, onChange 
             Read-only. Your notes stay private.{on && onProfile && " It's on your profile too, and turning this off takes it down there."}
           </span>
         </span>
-        <span
-          aria-hidden="true"
-          className={`relative shrink-0 h-7 w-12 rounded-full border transition-colors ${
-            on ? "bg-teal border-teal" : "bg-raised border-line"
-          }`}
-        >
-          <span
-            className={`absolute top-1/2 -translate-y-1/2 h-5 w-5 rounded-full shadow transition-all ${
-              on ? "left-[22px] bg-white" : "left-[3px] bg-text-muted"
-            }`}
-          />
-        </span>
+        <SwitchTrack on={on} />
       </button>
 
       {on && (

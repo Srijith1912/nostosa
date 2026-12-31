@@ -10,6 +10,7 @@ export { default as Select } from "./Select";
 export { default as DatePicker } from "./DatePicker";
 export { default as ScrollRow } from "./ScrollRow";
 export { default as Segmented } from "./Segmented";
+export { default as SwitchTrack } from "./SwitchTrack";
 export { default as Tabs } from "./Tabs";
 export { default as Wordmark, CompassMark } from "./Wordmark";
 export { default as useTheme } from "./useTheme";

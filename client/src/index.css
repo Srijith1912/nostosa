@@ -362,7 +362,31 @@ html.has-bottom-bar { --nav-bottom: calc(4rem + 1px + env(safe-area-inset-bottom
     .sheet-in { transform-origin: top right; animation-name: menu-in; animation-duration: 0.24s; }
   }
 
+  /* Switches (ui/SwitchTrack.jsx): the knob springs across and squashes while
+     the switch is pressed; a ring flashes teal turning on, coral turning off */
+  .sw-knob {
+    width: var(--k);
+    transition: transform 0.32s cubic-bezier(0.3, 1.5, 0.5, 1), width 0.18s ease;
+  }
+  .sw-knob[data-on="true"] { transform: translateX(var(--travel)); }
+  .sw:active .sw-knob { width: calc(var(--k) + var(--grow)); }
+  .sw:active .sw-knob[data-on="true"] { transform: translateX(calc(var(--travel) - var(--grow))); }
+  @keyframes sw-flash-on {
+    from { box-shadow: 0 0 0 0 rgb(92 202 184 / 0.6); }
+    to { box-shadow: 0 0 0 9px rgb(92 202 184 / 0); }
+  }
+  @keyframes sw-flash-off {
+    0%, 25% { background-color: #F28B7A; box-shadow: 0 0 0 0 rgb(242 139 122 / 0.6); }
+    to { background-color: rgb(242 139 122 / 0); box-shadow: 0 0 0 9px rgb(242 139 122 / 0); }
+  }
+  .sw-flash-on { animation: sw-flash-on 0.55s ease-out both; }
+  .sw-flash-off { animation: sw-flash-off 0.6s ease-out both; }
+
   @media (prefers-reduced-motion: reduce) {
+    .sw-knob { transition: none; }
+    .sw:active .sw-knob { width: var(--k); }
+    .sw:active .sw-knob[data-on="true"] { transform: translateX(var(--travel)); }
+    .sw-flash-on, .sw-flash-off { animation: none; }
     .rise-in, .heart-burst, .toast-countdown,
     .page-in, .fade-in, .menu-in, .menu-in-up, .dialog-in, .sheet-in { animation: none; }
   }
