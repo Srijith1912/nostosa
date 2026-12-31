@@ -4,6 +4,7 @@ const protect = require("../middleware/authMiddleware");
 const g = require("../controllers/groupController");
 const chat = require("../controllers/chatController");
 const costs = require("../controllers/costController");
+const loc = require("../controllers/locationController");
 const Group = require("../models/Group");
 
 // Direct chats (kind "direct") are groups underneath, but only their page and
@@ -45,6 +46,10 @@ router.post("/:id/delete-vote", protect, groupOnly, g.startDeleteVote);
 router.delete("/:id/delete-vote", protect, groupOnly, g.cancelDeleteVote);
 router.post("/:id/delete-vote/ballot", protect, groupOnly, g.castBallot);
 router.post("/:id/delete-vote/confirm", protect, groupOnly, g.confirmDelete);
+
+router.put("/:id/location", protect, loc.share);
+router.delete("/:id/location", protect, loc.stop);
+router.get("/:id/locations", protect, loc.list);
 
 router.get("/:id/messages", protect, chat.listMessages);
 router.post("/:id/messages", protect, chat.sendMessage);

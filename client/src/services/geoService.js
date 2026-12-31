@@ -25,3 +25,10 @@ export const getSpots = async (places) => {
   const { data } = await axios.post(`${BASE}/spots`, { places }, { headers: getAuthHeader() });
   return data; // { spots: { [place]: { lat, lng, name, country } | null }, incomplete }
 };
+
+// The country a point is in ({ code, name }; code "" when unknown), for
+// Explore's "near you". Send it rounded: utils/nearby.js does.
+export const getCountry = async (lat, lng) => {
+  const res = await axios.get(`${BASE}/country`, { params: { lat, lng }, timeout: 15000 });
+  return res.data;
+};

@@ -9,6 +9,7 @@
 
 import { forgetDrafts } from "./drafts";
 import { forgetPlans } from "./recentPlans";
+import { forgetShares } from "./liveLocation";
 
 const ME = "nostosa:offline:me";
 const TRIPS = "nostosa:offline:trips";
@@ -111,6 +112,7 @@ export function savePlaces(tripId, places) {
 export function forgetCopies() {
   forgetDrafts(); // chat drafts go too
   forgetPlans(); // and the Planner's recent plans
+  forgetShares(); // and any location being shared
   try {
     localStorage.removeItem(ME);
     localStorage.removeItem(TRIPS);

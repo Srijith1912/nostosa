@@ -23,6 +23,7 @@ import DestinationCard from '../components/DestinationCard';
 import DestinationRail from '../components/DestinationRail';
 import { Avatar, Button, Chip, Field, Input, Select, labelClasses } from '../components/ui';
 import { CATEGORIES } from '../utils/categories';
+import { awayText, findNear, nearAnswer, nearFirst, sayNo } from '../utils/nearby';
 import { pickOne, HERO_HEADLINES, HERO_SUBTITLES, HERO_PHOTOS, HERO_FALLBACK, heroPhoto } from '../utils/copy';
 
 const formatPlace = (name, country) => {
@@ -98,6 +99,31 @@ export default function ExplorePage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [destinations, setDestinations] = useState([]);
+  // Near you first: asked once (utils/nearby.js)
+  const [near, setNear] = useState(() => nearAnswer());
+  const [nearBusy, setNearBusy] = useState(false);
+  const [nearError, setNearError] = useState('');
+  const shown = useMemo(() => nearFirst(destinations, near), [destinations, near]);
+  const sorted = near?.answer === 'yes';
+  const askNear = async () => {
+    setNearBusy(true);
+    setNearError('');
+    try {
+      setNear(await findNear());
+    } catch (err) {
+      setNearError(err?.code === 1 ? "Location is off for this site, so they stay in the usual order." : "Couldn't find where you are. Try again in a moment.");
+      if (err?.code === 1) {
+        sayNo();
+        setNear({ answer: 'no' });
+      }
+    } finally {
+      setNearBusy(false);
+    }
+  };
+  const turnOffNear = () => {
+    sayNo();
+    setNear({ answer: 'no' });
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -465,8 +491,35 @@ export default function ExplorePage() {
           ))}
         </div>
 
-        <div className="mt-4 mb-6 flex items-center gap-4 text-sm text-text-muted" aria-live="polite">
-          <span>{loading ? 'Loading…' : `${destinations.length} destination${destinations.length !== 1 ? 's' : ''}`}</span>
+        {!near && (
+          <div className="mt-4 flex flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:flex-row sm:items-center">
+            <MapPin size={22} aria-hidden="true" className="hidden shrink-0 text-sky-soft light:text-sky-deep sm:block" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-text">See places near you first?</p>
+              <p className="text-sm text-text-2">Your area is rounded to about 10 km and kept on this device.</p>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" disabled={nearBusy} onClick={askNear}>{nearBusy ? 'Finding you…' : 'Use my location'}</Button>
+              <Button size="sm" variant="secondary" onClick={turnOffNear}>Not now</Button>
+            </div>
+          </div>
+        )}
+        {nearError && <p role="alert" className="mt-3 text-sm text-coral-soft light:text-coral-deep">{nearError}</p>}
+
+        <div className="mt-4 mb-6 flex flex-wrap items-center gap-x-4 text-sm text-text-muted" aria-live="polite">
+          <span>
+            {loading ? 'Loading…' : `${destinations.length} destination${destinations.length !== 1 ? 's' : ''}`}
+            {sorted && !loading ? ', closest first' : ''}
+          </span>
+          {sorted ? (
+            <Button size="sm" variant="secondary" onClick={turnOffNear}>
+              Usual order
+            </Button>
+          ) : near?.answer === 'no' ? (
+            <Button size="sm" variant="secondary" icon={MapPin} disabled={nearBusy} onClick={askNear}>
+              {nearBusy ? 'Finding you…' : 'Closest first'}
+            </Button>
+          ) : null}
           {hasActiveFilters && (
             <button type="button" onClick={clearFilters} className="min-h-[44px] font-semibold text-amber-soft light:text-amber-deep hover:underline">
               Clear filters
@@ -491,8 +544,8 @@ export default function ExplorePage() {
             {loading ? (
               tileSkeletons(10)
             ) : (
-              destinations.map((dest) => (
-                <DestinationCard key={dest.id} destination={dest} onSelect={handleQuickPick} />
+              shown.map((dest) => (
+                <DestinationCard key={dest.id} destination={dest} onSelect={handleQuickPick} away={sorted ? awayText(dest.km) : ''} />
               ))
             )}
           </div>

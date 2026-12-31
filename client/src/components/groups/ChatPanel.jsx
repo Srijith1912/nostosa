@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowDown, Ban, Check, Copy, Flag, ImagePlus, Images, Loader2, MapPinned, MoreHorizontal, Navigation, Plus, Reply, SendHorizontal, Trash2, X } from "lucide-react";
 import SmartImage from "../SmartImage";
 import { Avatar, Button, ConfirmDialog, Dialog, ProgressBar } from "../ui";
@@ -131,7 +131,8 @@ function Message(props) {
 }
 
 // direct: a two-person chat, where names over the bubbles aren't needed
-function ShownMessage({ m, head, tail, selected, onMenu, direct = false }) {
+// sharing: they're sharing their location in the group right now
+function ShownMessage({ m, head, tail, selected, onMenu, direct = false, sharing = false }) {
   const press = useRef(null);
   const [pressing, setPressing] = useState(false);
   useEffect(() => () => clearTimeout(press.current?.timer), []);
@@ -183,7 +184,20 @@ function ShownMessage({ m, head, tail, selected, onMenu, direct = false }) {
   };
   return (
     <div className={`group/msg flex items-end gap-2 ${m.mine ? "flex-row-reverse" : ""} ${head ? "mt-3" : "mt-[3px]"}`}>
-      {!m.mine && (tail ? <Avatar name={m.user?.name} src={m.user?.profilePicture} seed={m.user?.id} size="xs" /> : <span className="w-8 shrink-0" aria-hidden="true" />)}
+      {!m.mine &&
+        (tail ? (
+          <span className="relative shrink-0">
+            <Avatar name={m.user?.name} src={m.user?.profilePicture} seed={m.user?.id} size="xs" />
+            {sharing && (
+              <span className="absolute -bottom-0.5 -right-1 grid h-4 w-4 place-items-center rounded-full bg-sky text-white ring-2 ring-bg" title="Sharing their location">
+                <Navigation size={9} strokeWidth={3} aria-hidden="true" />
+                <span className="sr-only">Sharing their location</span>
+              </span>
+            )}
+          </span>
+        ) : (
+          <span className="w-8 shrink-0" aria-hidden="true" />
+        ))}
       <div
         {...hold}
         className={`flex min-w-0 max-w-[82%] sm:max-w-[min(75%,520px)] flex-col transition-transform duration-[400ms] ease-out [-webkit-touch-callout:none] [@media(pointer:coarse)]:select-none ${m.mine ? "items-end origin-right" : "items-start origin-left"} ${pressing ? "scale-[0.97]" : ""}`}
@@ -278,6 +292,7 @@ function AddItem({ icon, label, hint, disabled = false, onClick }) {
 
 export default function ChatPanel({ group, me, onChange }) {
   const direct = group.kind === "direct";
+  const navigate = useNavigate();
   const [state, setState] = useState({ for: null, messages: [], more: false, error: "" });
   const [loadingOlder, setLoadingOlder] = useState(false);
   // What's typed and not sent is kept per group on this device (a draft)
@@ -304,6 +319,8 @@ export default function ChatPanel({ group, me, onChange }) {
   const [note, setNote] = useState(""); // a short "done" line above the composer
   const [safety, setSafety] = useState(null); // { kind: "report" | "block", m }
   const [canModerate, setCanModerate] = useState(false);
+  // Who's sharing their location in the group (a pin by their picture)
+  const [sharing, setSharing] = useState([]);
   const [newBelow, setNewBelow] = useState(0);
   const [adding, setAdding] = useState(false); // the ＋ menu
   const addMenu = useRef(null);
@@ -370,6 +387,7 @@ export default function ChatPanel({ group, me, onChange }) {
         if (!live) return;
         setState({ for: group.id, messages: d.messages, more: d.more, error: "" });
         setCanModerate(Boolean(d.canModerate));
+        setSharing(d.sharing || []);
         ready.current = true;
         stick.current = true;
         toBottom();
@@ -409,6 +427,7 @@ export default function ChatPanel({ group, me, onChange }) {
       if (!ready.current || document.visibilityState === "hidden" || isOffline()) return;
       listMessages(group.id, last.current ? { after: last.current } : {})
         .then((d) => {
+          if (live && d.sharing) setSharing((was) => (was.join() === d.sharing.join() ? was : d.sharing));
           if (!live || !d.messages.length) return;
           const stay = stick.current;
           setState((s) => ({ ...s, messages: merge(s.messages, d.messages) }));
@@ -646,6 +665,7 @@ export default function ChatPanel({ group, me, onChange }) {
                 head={head}
                 tail={tail}
                 direct={direct}
+                sharing={sharing.includes(String(m.user?.id))}
                 selected={menu?.m.id === m.id}
                 onMenu={(at, photo, touch, keyboard) => openMenu(m, at, photo, touch, keyboard)}
               />
@@ -764,7 +784,15 @@ export default function ChatPanel({ group, me, onChange }) {
                         setPicking(true);
                       }}
                     />
-                    <AddItem icon={Navigation} label="Share my location" hint="Coming later" disabled />
+                    <AddItem
+                      icon={Navigation}
+                      label="Share my location"
+                      hint="With this group, in Group info"
+                      onClick={() => {
+                        setAdding(false);
+                        navigate(`/groups/${group.id}?view=info#location`);
+                      }}
+                    />
                   </>
                 )}
               </div>

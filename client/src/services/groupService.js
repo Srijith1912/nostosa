@@ -76,3 +76,8 @@ export const markPaid = (id, payment) => data(API.post(`/${id}/payments`, paymen
 export const undoPaid = (id, pid) => data(API.delete(`/${id}/payments/${pid}`));
 // A trip's money, before its first cost (its maker or a leader)
 export const setTripCurrency = (id, tripId, currency) => data(API.put(`/${id}/trips/${tripId}/currency`, { currency }));
+
+// Share my location (server: controllers/locationController.js)
+export const shareLocation = (id, point) => data(API.put(`/${id}/location`, point));
+export const stopLocation = (id) => data(API.delete(`/${id}/location`));
+export const listLocations = (id) => data(API.get(`/${id}/locations`)).then((d) => d.locations);

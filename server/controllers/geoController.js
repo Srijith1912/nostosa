@@ -303,4 +303,31 @@ const suggestPlaces = async (req, res) => {
   }
 };
 
-module.exports = { getPins, getSpots, suggestPlaces, destinationCenter };
+// @desc    The country a point is in, for Explore's "near you" (destinations
+//          in your country come after those within 500 km). The point is
+//          rounded to 0.1° (about 10 km) before it's looked up or kept.
+// @route   GET /api/geo/country?lat=&lng=   → { code, name } (code "" if unknown)
+const getCountry = async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return res.status(400).json({ message: "A point is needed." });
+  }
+  const r = (x) => (Math.round(x * 10) / 10).toFixed(1);
+  const key = `country:${r(lat)},${r(lng)}`;
+  try {
+    const hit = (await readCache([key])).get(key);
+    if (hit) return res.json({ code: hit.found ? hit.country || "" : "", name: hit.name || "" });
+    // Anyone can ask (Explore is public), so a busy queue answers "unknown"
+    if (nominatimBusy() > 20) return res.json({ code: "", name: "" });
+    const found = await nominatim({ lat: r(lat), lon: r(lng), zoom: "3", addressdetails: "1" }, "reverse");
+    const code = (found?.address?.country_code || "").toLowerCase();
+    const name = found?.address?.country || "";
+    writeCache(key, code ? { found: true, country: code, name, source: "nominatim" } : { found: false });
+    res.json({ code, name });
+  } catch {
+    res.json({ code: "", name: "" }); // distance alone still sorts
+  }
+};
+
+module.exports = { getPins, getSpots, suggestPlaces, destinationCenter, getCountry };

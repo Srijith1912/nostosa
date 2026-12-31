@@ -3,6 +3,7 @@
 import React, { Suspense, lazy, useLayoutEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
+import LocationSharer from './components/LocationSharer';
 import { useAuth } from './contexts/useAuth';
 import LoginPage from './pages/LoginPage';
 import GoogleCallbackPage from './pages/GoogleCallbackPage';
@@ -78,6 +79,7 @@ function App() {
     <AuthProvider>
       <Router>
         <ScrollToTop />
+        <LocationSharer />
         <Routes>
           {/* Public landing — Explore */}
           <Route path="/" element={<ExplorePage />} />

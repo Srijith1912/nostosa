@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, Flag, LogOut, Luggage, Navigation, Settings, UserPlus, UsersRound, Wallet } from "lucide-react";
+import { ChevronRight, Flag, LogOut, Luggage, Settings, UserPlus, UsersRound, Wallet } from "lucide-react";
+import LocationShare from "./LocationShare";
 import ReportDialog from "../safety/ReportDialog";
 import SmartImage from "../SmartImage";
 import { Avatar } from "../ui";
@@ -17,7 +18,7 @@ import { formatTripDates } from "../../utils/tripOptions";
 
 // Group info (/groups/:id?view=info), behind the chat's name: the group, four
 // round buttons (Trips, Costs, People, Invite), then the trips, where the
-// money stands for you, who's in it, sharing your location (later) and
+// money stands for you, who's in it, sharing your location and
 // leaving. The leader and co-leaders get the settings gear.
 
 const leads = (role) => role === "leader" || role === "coleader";
@@ -230,14 +231,7 @@ export default function GroupInfo({ group, me, onChange }) {
           </section>
 
           <section aria-label="More" className="mt-3 border-t border-line-soft pt-2">
-            <Row
-              disabled
-              left={<Icon icon={Navigation} className="text-text-muted" />}
-              main="Share my location"
-              sub="Later: only with this group, off until you turn it on"
-              tone="text-text-muted"
-              right={<span className="shrink-0 text-xs font-semibold text-text-muted">Later</span>}
-            />
+            <LocationShare group={group} />
             <Row
               onClick={() => setLeaving(true)}
               left={<Icon icon={LogOut} className="text-coral-soft light:text-coral-deep" />}

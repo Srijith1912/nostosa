@@ -6,6 +6,7 @@ const Trip = require("../models/Trip");
 const TripPhoto = require("../models/TripPhoto");
 const { memberOf, roleOf, leads, sameId } = require("../utils/groups");
 const { hiddenPeople, eitherBlocked } = require("../utils/safety");
+const { sharingIn } = require("./locationController");
 
 // A group's chat (roadmap 5, step 3). The free server can't push, so the page
 // asks for new messages every few seconds (?after=). Each message rings the
@@ -112,7 +113,9 @@ exports.listMessages = async (req, res) => {
       const s = shape(m, me, album);
       return hidden.has(String(m.user?._id || m.user)) && !s.deleted ? { ...s, fromBlocked: true } : s;
     });
-    res.status(200).json({ success: true, messages: shaped, more, canModerate: leads(roleOf(group, me)) });
+    // Who's sharing their location right now (a pin by their picture)
+    const sharing = group.kind === "direct" ? [] : await sharingIn(group._id);
+    res.status(200).json({ success: true, messages: shaped, more, canModerate: leads(roleOf(group, me)), sharing });
   } catch (err) {
     console.error("List messages error:", err);
     res.status(500).json({ success: false, message: "Couldn't load the chat." });

@@ -5,7 +5,8 @@ import { primaryCategory } from "../utils/categories";
 // DestinationCard (docs/DESIGN_SYSTEM.md §4): a 4:5 photo tile with the
 // category label chip top-left and the name and country on a soft gradient.
 // The whole tile is one button; onSelect gets the destination.
-export default function DestinationCard({ destination: d, onSelect, className = "" }) {
+// away: "320 km away" when Explore sorts by distance
+export default function DestinationCard({ destination: d, onSelect, away = "", className = "" }) {
   const category = primaryCategory(d);
   const showCountry = d.country && d.name?.toLowerCase() !== d.country.toLowerCase();
   // Curated places have a written hook; AI trending picks get their top highlights
@@ -57,6 +58,7 @@ export default function DestinationCard({ destination: d, onSelect, className = 
         <div className="relative">
           <h3 className="font-display text-base font-semibold leading-tight !text-white truncate">{d.name}</h3>
           <p className="text-[13px] text-white/85 truncate">{showCountry ? d.country : d.continent}</p>
+          {away && <p className="text-[12px] font-semibold text-white/85 truncate">{away}</p>}
           {tagline && (
             <p className="grid grid-rows-[0fr] opacity-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100">
               <span className="overflow-hidden">
