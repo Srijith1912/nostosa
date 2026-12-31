@@ -240,11 +240,7 @@ export default function ExplorePage() {
 
         <div className="relative w-full px-4 sm:px-8 pt-[104px] pb-16">
           <div className="max-w-5xl mx-auto text-center text-white">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1A1F33]/55 backdrop-blur text-[13px] font-semibold tracking-[0.12em] uppercase">
-              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-amber" />
-              Your AI travel co-pilot
-            </span>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold mt-5 leading-[1.08] !text-white drop-shadow-sm">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] !text-white drop-shadow-sm">
               {hero.before}
               <span className="text-amber-soft">{hero.accent}</span>
               {hero.after}
