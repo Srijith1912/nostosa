@@ -23,7 +23,7 @@ export default function MoreMenu({ label, items, className = "" }) {
         type="button"
         aria-label={label}
         aria-expanded={Boolean(open)}
-        onClick={(e) => setOpen((v) => (v ? false : { up: opensUp(e.currentTarget, items.length * 44 + 14) }))}
+        onClick={(e) => setOpen(open ? false : { up: opensUp(e.currentTarget, items.length * 44 + 14) })}
         className="grid h-11 w-11 place-items-center rounded-full border border-line text-text-2 transition hover:bg-raised hover:text-text"
       >
         <MoreHorizontal size={20} aria-hidden="true" />

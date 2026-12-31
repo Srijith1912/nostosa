@@ -54,7 +54,7 @@ export default function OwnerMenu({ post, onEdit, onArchive, onDelete, onReport,
         type="button"
         aria-label="Post options"
         aria-expanded={Boolean(open)}
-        onClick={(e) => setOpen((v) => (v ? false : { up: opensUp(e.currentTarget, 230) }))}
+        onClick={(e) => setOpen(open ? false : { up: opensUp(e.currentTarget, 230) })}
         className="w-11 h-11 rounded-full inline-flex items-center justify-center text-text-muted hover:bg-raised hover:text-text transition"
       >
         <MoreVertical size={20} aria-hidden="true" />

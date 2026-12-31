@@ -26,6 +26,7 @@ import GroupPage, { GroupLinkPage } from './pages/GroupPage';
 import ReportsPage from './pages/ReportsPage';
 import { loginFor } from './utils/nextPath';
 import SlowNotice from './components/SlowNotice';
+import PageCrash from './components/PageCrash';
 
 // Dev-only style guide for the redesign (/ui). Vite drops it from production builds.
 const UiPreviewPage = import.meta.env.DEV ? lazy(() => import('./pages/UiPreviewPage')) : null;
@@ -80,6 +81,7 @@ function App() {
       <Router>
         <ScrollToTop />
         <LocationSharer />
+        <PageCrash>
         <Routes>
           {/* Public landing — Explore */}
           <Route path="/" element={<ExplorePage />} />
@@ -116,6 +118,7 @@ function App() {
           )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </PageCrash>
       </Router>
     </AuthProvider>
   );
