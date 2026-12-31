@@ -75,8 +75,11 @@ export function TipCard({ tip }) {
   );
 }
 
-const reason = (interests) => {
-  const [a, b] = (interests || []).map((i) => i.toLowerCase());
+// Why they're suggested: the server says (places you both went to, shared
+// interests, the same pace); older answers only had the interests
+const reason = (p) => {
+  if (p.reason) return p.reason;
+  const [a, b] = (p.sharedInterests || []).map((i) => i.toLowerCase());
   if (!a) return "Posted recently";
   return `Also into ${b ? `${a} and ${b}` : a}`;
 };
@@ -86,7 +89,7 @@ export function SuggestedVoyagers({ people, followed, onToggle, row = false }) {
   if (people.length === 0) return null;
   return (
     <Card as="section" className="p-5">
-      <h2 className="font-display text-lg font-semibold text-text">Voyagers to follow</h2>
+      <h2 className="font-display text-lg font-semibold text-text">Voyagers like you</h2>
       <ul
         className={
           row
@@ -115,7 +118,7 @@ export function SuggestedVoyagers({ people, followed, onToggle, row = false }) {
                 <Avatar name={p.name} src={p.profilePicture} seed={p.id} size={48} />
                 <span className="mt-2 max-w-full truncate text-sm font-semibold text-text">{p.name}</span>
               </Link>
-              <p className="mt-0.5 mb-3 min-h-[36px] text-[13px] leading-snug text-text-muted">{reason(p.sharedInterests)}</p>
+              <p className="mt-0.5 mb-3 min-h-[36px] text-[13px] leading-snug text-text-muted">{reason(p)}</p>
               {follow}
             </li>
           ) : (
@@ -124,7 +127,7 @@ export function SuggestedVoyagers({ people, followed, onToggle, row = false }) {
                 <Avatar name={p.name} src={p.profilePicture} seed={p.id} size={42} />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-text group-hover/person:underline underline-offset-4">{p.name}</span>
-                  <span className="block text-[13px] leading-snug text-text-muted">{reason(p.sharedInterests)}</span>
+                  <span className="block text-[13px] leading-snug text-text-muted">{reason(p)}</span>
                 </span>
               </Link>
               {follow}

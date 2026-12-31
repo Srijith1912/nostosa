@@ -235,9 +235,17 @@ const getFollowingFeed = async (req, res) => {
 
 const SUGGESTION_LIMIT = 3;
 
-// @desc    People to follow: not followed yet, most shared travel interests
-//          first. If there aren't enough, people who posted recently fill in.
-// @route   GET /api/users/me/suggested
+// Voyagers like you (roadmap 6): people to follow, each with a reason. They
+// score for places you both went to (from their past trips with the public
+// link on: never a trip ahead or under way, so nobody learns who is going
+// where, or when), for shared travel interests, and for planning at the same
+// pace. Private accounts aren't suggested (their interests and trips are
+// theirs to show). People who posted recently fill in.
+const placeKey = (d) => String(d || "").split(",")[0].trim().toLowerCase();
+const andList = (list) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0] || "");
+const usualPace = (paces) => Object.entries(paces).sort((x, y) => y[1] - x[1])[0]?.[0] || null;
+
+// @route   GET /api/users/me/suggested   → { users: [{ id, name, profilePicture, reason, sharedInterests }] }
 // @access  Protected
 const getSuggestedUsers = async (req, res) => {
   try {
@@ -246,39 +254,75 @@ const getSuggestedUsers = async (req, res) => {
 
     const skip = [me._id, ...me.following, ...(await hiddenPeople(req.user.id)).map((h) => new mongoose.Types.ObjectId(h))];
     const mine = new Set(me.travelInterests);
-    const fields = "name profilePicture travelInterests";
+    const myTrips = await Trip.find({ userId: me._id }).select("destination travelStyle").lean();
+    const myPlaces = new Map(myTrips.map((t) => [placeKey(t.destination), String(t.destination).split(",")[0].trim()]).filter(([k]) => k));
+    const myPaces = {};
+    myTrips.forEach((t) => t.travelStyle && (myPaces[t.travelStyle] = (myPaces[t.travelStyle] || 0) + 1));
+    const myPace = usualPace(myPaces);
 
-    const similar = mine.size
-      ? await User.find({ _id: { $nin: skip }, travelInterests: { $in: [...mine] } })
-          .select(fields)
-          .sort({ createdAt: -1 })
-          .limit(100)
+    // Others' public, past trips: places in common, and their usual pace
+    const theirTrips = myTrips.length
+      ? await Trip.find({ userId: { $nin: skip }, shareId: { $ne: null } })
+          .select("userId destination travelStyle startDate duration")
+          .sort({ updatedAt: -1 })
+          .limit(1000)
           .lean()
       : [];
-    const users = similar
-      .map((u) => ({ ...u, shared: u.travelInterests.filter((i) => mine.has(i)) }))
-      .sort((a, b) => b.shared.length - a.shared.length)
+    const byPerson = new Map(); // id → { places: Map, paces: {} }
+    for (const t of theirTrips) {
+      if (tripPhase(t) !== "past") continue;
+      const id = String(t.userId);
+      if (!byPerson.has(id)) byPerson.set(id, { places: new Map(), paces: {} });
+      const p = byPerson.get(id);
+      const k = placeKey(t.destination);
+      if (myPlaces.has(k)) p.places.set(k, myPlaces.get(k));
+      if (t.travelStyle) p.paces[t.travelStyle] = (p.paces[t.travelStyle] || 0) + 1;
+    }
+    const tripIds = [...byPerson.entries()].filter(([, p]) => p.places.size || (myPace && usualPace(p.paces) === myPace)).map(([id]) => id);
+
+    const fields = "name profilePicture travelInterests";
+    const ors = [...(mine.size ? [{ travelInterests: { $in: [...mine] } }] : []), ...(tripIds.length ? [{ _id: { $in: tripIds } }] : [])];
+    const candidates = ors.length
+      ? await User.find({ _id: { $nin: skip }, isPrivate: { $ne: true }, bannedAt: null, $or: ors }).select(fields).limit(200).lean()
+      : [];
+
+    const scored = candidates
+      .map((u) => {
+        const trips = byPerson.get(String(u._id));
+        const sharedInterests = (u.travelInterests || []).filter((i) => mine.has(i));
+        const places = trips ? [...trips.places.values()] : [];
+        const samePace = Boolean(myPace && trips && usualPace(trips.paces) === myPace);
+        const score = places.length * 3 + sharedInterests.length * 2 + (samePace ? 1 : 0);
+        let reason = "";
+        if (places.length) reason = `Also went to ${andList(places.slice(0, 2))}`;
+        else if (sharedInterests.length) reason = `Also into ${andList(sharedInterests.slice(0, 2).map((i) => i.toLowerCase()))}`;
+        else if (samePace) reason = `Plans ${myPace} trips too`;
+        return { ...u, sharedInterests, reason, score };
+      })
+      .filter((u) => u.score > 0)
+      .sort((x, y) => y.score - x.score)
       .slice(0, SUGGESTION_LIMIT);
 
-    if (users.length < SUGGESTION_LIMIT) {
+    if (scored.length < SUGGESTION_LIMIT) {
       const recent = await Post.aggregate([
-        { $match: { isArchived: { $ne: true }, userId: { $nin: [...skip, ...users.map((u) => u._id)] } } },
+        { $match: { isArchived: { $ne: true }, removedAt: null, userId: { $nin: [...skip, ...scored.map((u) => u._id)] } } },
         { $group: { _id: "$userId", last: { $max: "$createdAt" } } },
         { $sort: { last: -1 } },
         { $limit: 10 },
       ]);
       const ids = recent.map((r) => r._id.toString());
-      const authors = await User.find({ _id: { $in: ids } }).select(fields).lean();
-      authors.sort((a, b) => ids.indexOf(a._id.toString()) - ids.indexOf(b._id.toString()));
-      users.push(...authors.slice(0, SUGGESTION_LIMIT - users.length).map((u) => ({ ...u, shared: [] })));
+      const authors = await User.find({ _id: { $in: ids }, isPrivate: { $ne: true }, bannedAt: null }).select(fields).lean();
+      authors.sort((x, y) => ids.indexOf(x._id.toString()) - ids.indexOf(y._id.toString()));
+      scored.push(...authors.slice(0, SUGGESTION_LIMIT - scored.length).map((u) => ({ ...u, sharedInterests: [], reason: "Posted recently" })));
     }
 
     res.status(200).json({
-      users: users.map((u) => ({
+      users: scored.map((u) => ({
         id: u._id,
         name: u.name,
         profilePicture: u.profilePicture || "",
-        sharedInterests: u.shared,
+        reason: u.reason,
+        sharedInterests: u.sharedInterests,
       })),
     });
   } catch (error) {
