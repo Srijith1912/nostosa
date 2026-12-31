@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useAuth } from "../contexts/useAuth";
-import AuthLayout, { FormError, PasswordInput } from "../components/AuthLayout";
+import AuthLayout, { FormError, PasswordInput, PasswordRules } from "../components/AuthLayout";
 import GoogleSignInButton from "../components/GoogleSignInButton";
 import SlowNotice from "../components/SlowNotice";
 import { Button, Field, Input } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
 import { safeNext } from "../utils/nextPath";
+import useEmailCheck from "../utils/useEmailCheck";
 
 export default function SignupPage() {
   const [searchParams] = useSearchParams();
@@ -17,7 +18,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [validationError, setValidationError] = useState("");
-  const [touched, setTouched] = useState(false);
+  const emailCheck = useEmailCheck(email);
 
   const { register, error, isLoading } = useAuth();
   const navigate = useNavigate();
@@ -28,9 +29,12 @@ export default function SignupPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setTouched(true);
     if (!name || !email || !password || !confirmPassword) {
       setValidationError("Fill in every field.");
+      return;
+    }
+    if (!emailCheck.valid) {
+      setValidationError("Check the email: it doesn't look right yet.");
       return;
     }
     if (!allRulesPassed) {
@@ -59,30 +63,18 @@ export default function SignupPage() {
         <Field label="Name" id="name">
           <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" disabled={isLoading} />
         </Field>
-        <Field label="Email" id="email">
-          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" disabled={isLoading} />
+        <Field label="Email" id="email" error={emailCheck.error} hint={emailCheck.hint} ok={emailCheck.ok}>
+          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} {...emailCheck.box} placeholder="you@example.com" disabled={isLoading} />
         </Field>
         <Field label="Password" id="password">
           <PasswordInput id="password" autoComplete="new-password" aria-describedby="password-rules" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} />
-          {(touched || password.length > 0) && (
-            <ul id="password-rules" aria-label="Password rules" className="mt-3 grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2">
-              {ruleResults.map((rule) => (
-                <li key={rule.id} className={`flex items-center gap-2 text-[13px] ${rule.passed ? "text-teal-soft light:text-teal-deep" : "text-text-muted"}`}>
-                  <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full ${rule.passed ? "bg-teal text-teal-ink" : "border border-line"}`}>
-                    {rule.passed && <Check size={12} strokeWidth={3} aria-hidden="true" />}
-                  </span>
-                  {rule.label}
-                  <span className="sr-only">{rule.passed ? ", done" : ", not yet"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <PasswordRules id="password-rules" results={ruleResults} />
         </Field>
         <Field
           label="Confirm password"
           id="confirmPassword"
           error={confirmPassword.length > 0 && !passwordsMatch ? "The passwords don't match." : ""}
-          hint={confirmPassword.length > 0 && passwordsMatch ? "They match." : ""}
+          ok={confirmPassword.length > 0 && passwordsMatch ? "They match" : ""}
         >
           <PasswordInput id="confirmPassword" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={isLoading} />
         </Field>

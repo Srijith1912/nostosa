@@ -11,6 +11,7 @@ import BlockedList from "../components/settings/BlockedList";
 import { PasswordInput } from "../components/AuthLayout";
 import { Avatar, Button, Card, Field, Input, Segmented, useTheme } from "../components/ui";
 import { evaluatePassword, passwordIsValid } from "../utils/passwordRules";
+import useEmailCheck from "../utils/useEmailCheck";
 
 // Settings (docs/DESIGN_SYSTEM.md §6.6): one 720px column of cards.
 
@@ -132,6 +133,7 @@ export default function SettingsPage() {
   const [newEmail, setNewEmail] = useState(user?.email || "");
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailMsg, setEmailMsg] = useState({ type: "", text: "" });
+  const emailCheck = useEmailCheck(newEmail, { current: user?.email });
 
   const [dataBusy, setDataBusy] = useState(false);
   const [dataMsg, setDataMsg] = useState({ type: "", text: "" });
@@ -257,13 +259,13 @@ export default function SettingsPage() {
               </Field>
               <Field label="New password" id="new-password">
                 <PasswordInput id="new-password" autoComplete="new-password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} />
-                {newPwd.length > 0 && <Rules results={ruleResults} />}
+                <Rules results={ruleResults} />
               </Field>
               <Field
                 label="New password again"
                 id="confirm-password"
                 error={confirmPwd.length > 0 && !passwordsMatch ? "The passwords don't match." : ""}
-                hint={confirmPwd.length > 0 && passwordsMatch ? "They match." : ""}
+                ok={confirmPwd.length > 0 && passwordsMatch ? "They match" : ""}
               >
                 <PasswordInput id="confirm-password" autoComplete="new-password" value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} />
               </Field>
@@ -274,8 +276,8 @@ export default function SettingsPage() {
 
           <Section title="Change email" text="Used to log in. Confirm it with your password.">
             <form onSubmit={handleEmailChange} noValidate className="space-y-4">
-              <Field label="New email" id="new-email">
-                <Input id="new-email" type="email" autoComplete="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+              <Field label="New email" id="new-email" error={emailCheck.error} hint={emailCheck.hint} ok={emailCheck.ok}>
+                <Input id="new-email" type="email" autoComplete="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} {...emailCheck.box} />
               </Field>
               <Field label="Your password" id="email-password">
                 <PasswordInput id="email-password" autoComplete="current-password" value={emailPwd} onChange={(e) => setEmailPwd(e.target.value)} />

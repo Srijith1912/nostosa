@@ -83,13 +83,13 @@ export default function ResetPasswordPage() {
       <form onSubmit={submit} noValidate className="space-y-4">
         <Field label="New password" id="new-password">
           <PasswordInput id="new-password" autoComplete="new-password" aria-describedby="new-password-rules" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
-          {password.length > 0 && <PasswordRules id="new-password-rules" results={results} />}
+          <PasswordRules id="new-password-rules" results={results} />
         </Field>
         <Field
           label="New password again"
           id="confirm-password"
           error={confirm.length > 0 && !matches ? "The passwords don't match." : ""}
-          hint={confirm.length > 0 && matches ? "They match." : ""}
+          ok={confirm.length > 0 && matches ? "They match" : ""}
         >
           <PasswordInput id="confirm-password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={busy} />
         </Field>

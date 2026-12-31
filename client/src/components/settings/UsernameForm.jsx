@@ -38,8 +38,8 @@ export default function UsernameForm() {
   let error = shapeError;
   if (!error && changed && wanted.length > 0 && wanted.length < 3) error = "Use at least 3 characters.";
   if (!error && changed && known.available === false) error = known.message;
-  const hint =
-    changed && known.available ? "Available" : "People find and invite you by this. 3–15 letters, numbers, dots or underscores.";
+  const ok = !error && changed && known.available ? `@${wanted} is free` : "";
+  const hint = changed && !error && wanted.length >= 3 && check.for !== wanted ? "Checking…" : "People find and invite you by this. 3–15 letters, numbers, dots or underscores.";
 
   const save = async (e) => {
     e.preventDefault();
@@ -58,7 +58,7 @@ export default function UsernameForm() {
 
   return (
     <form onSubmit={save} noValidate className="space-y-4">
-      <Field label="Username" id="username" error={error} hint={hint}>
+      <Field label="Username" id="username" error={error} hint={hint} ok={ok}>
         <Input
           id="username"
           icon={AtSign}

@@ -1,10 +1,14 @@
+import { Check } from "lucide-react";
 import { CONTROL } from "./controlStyles";
 
 // Field / Input (docs/DESIGN_SYSTEM.md §4). Select lives in Select.jsx.
 // <Field label="Days" id="days"><Input id="days" type="number" /></Field>
 // The Field's id must match the control's id so the label is connected.
 
-export function Field({ label, id, hint, error, className = "", children }) {
+// error: a coral line (wins over the rest); ok: a teal line with a tick, for
+// a box that checks itself as you type ("Looks good", "They match"); hint: a
+// muted line. The line under the box is read out as it changes.
+export function Field({ label, id, hint, error, ok, className = "", children }) {
   return (
     <div className={className}>
       {label && (
@@ -17,8 +21,13 @@ export function Field({ label, id, hint, error, className = "", children }) {
         <p role="alert" className="mt-1.5 text-[13px] text-coral-soft light:text-coral-deep">
           {error}
         </p>
+      ) : ok ? (
+        <p aria-live="polite" className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-teal-soft light:text-teal-deep">
+          <Check size={14} strokeWidth={3} aria-hidden="true" className="shrink-0" />
+          {ok}
+        </p>
       ) : (
-        hint && <p className="mt-1.5 text-[13px] text-text-muted">{hint}</p>
+        hint && <p aria-live="polite" className="mt-1.5 text-[13px] text-text-muted">{hint}</p>
       )}
     </div>
   );
