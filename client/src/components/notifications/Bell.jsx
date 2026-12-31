@@ -113,13 +113,11 @@ export default function Bell({ className = "" }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [count, setCount] = useState(0);
-  // Something new came in: the bell rings and the number pops (key changes)
-  const [seen, setSeen] = useState(0);
+  // Something new came in: the bell rings and the number pops (key changes).
+  // Not for the first count after a page opens (the bell is made again on
+  // every page), only when a later check finds more.
   const [bump, setBump] = useState(0);
-  if (count !== seen) {
-    if (count > seen) setBump((b) => b + 1);
-    setSeen(count);
-  }
+  const lastCount = useRef(null);
   const [openOn, setOpenOn] = useState(null); // the page it was opened on
   const open = openOn === location.pathname;
   const [list, setList] = useState({ loading: false, items: [], error: "" });
@@ -129,7 +127,13 @@ export default function Bell({ className = "" }) {
 
   const check = useCallback(() => {
     if (document.visibilityState === "hidden" || isOffline()) return;
-    unreadCount().then(setCount).catch(() => {});
+    unreadCount()
+      .then((n) => {
+        if (lastCount.current !== null && n > lastCount.current) setBump((b) => b + 1);
+        lastCount.current = n;
+        setCount(n);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -165,8 +169,12 @@ export default function Bell({ className = "" }) {
     try {
       const d = await listNotifications();
       setList({ loading: false, items: d.items, error: "" });
-      if (d.unread) markRead().then(setCount).catch(() => {});
-      else setCount(0);
+      const rest = (n) => {
+        lastCount.current = n;
+        setCount(n);
+      };
+      if (d.unread) markRead().then(rest).catch(() => {});
+      else rest(0);
     } catch (err) {
       setList((l) => ({ ...l, loading: false, error: errorText(err, "Couldn't load your notifications.") }));
     }
