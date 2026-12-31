@@ -129,7 +129,8 @@ export default function DeleteVoteCard({ group, me, onChange, pinned = false }) 
         <ConfirmDialog
           title={`Delete ${group.name}?`}
           body="The chat, the costs and the member list go for good. Linked trips go back to whoever made them."
-          confirmLabel="Delete the group"
+          confirmLabel="Hold to delete"
+          hold
           onConfirm={() => run(() => groups.confirmDelete(group.id), "Couldn't delete the group.")}
           onClose={() => setAsking(false)}
         />

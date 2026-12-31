@@ -218,7 +218,8 @@ export function LeaveDialog({ group, me, onClose, onLeave }) {
             ? "You're the only one here, so the group will be deleted."
             : "You can come back by an invite or the link."
       }
-      confirmLabel="Leave"
+      confirmLabel={role === "leader" && !heir ? "Hold to leave" : "Leave"}
+      hold={role === "leader" && !heir}
       cancelLabel="Stay"
       onClose={onClose}
       onConfirm={onLeave}

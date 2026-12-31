@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { Check } from "lucide-react";
 import * as authService from "../../services/authService";
 import { PasswordInput } from "../AuthLayout";
-import { Button, Dialog, Field, Input } from "../ui";
+import { Button, Dialog, Field, HoldButton, Input } from "../ui";
 
 // Clears what this browser kept for the account (packing ticks, walking
 // routes and the like). The theme stays: it belongs to the browser.
@@ -29,12 +29,16 @@ export default function DeleteAccountDialog({ user, onClose, onDone }) {
   const [deleted, setDeleted] = useState(false);
   const byPassword = user.hasPassword !== false;
 
+  // The hold can start only once the password (or email) is typed
+  const ready = () => {
+    if (value.trim()) return true;
+    setError(byPassword ? "Enter your password." : "Type your email.");
+    return false;
+  };
+
   const submit = async (e) => {
-    e.preventDefault();
-    if (!value.trim()) {
-      setError(byPassword ? "Enter your password." : "Type your email.");
-      return;
-    }
+    e?.preventDefault();
+    if (!ready()) return;
     setBusy(true);
     setError("");
     try {
@@ -74,7 +78,7 @@ export default function DeleteAccountDialog({ user, onClose, onDone }) {
         <li>who you follow and who follows you</li>
       </ul>
       <p className="mt-3 text-sm text-text-2">Want a copy first? Use &ldquo;Download my data&rdquo; before you go.</p>
-      <form onSubmit={submit} noValidate className="mt-5 space-y-4">
+      <form onSubmit={(e) => e.preventDefault()} noValidate className="mt-5 space-y-4">
         {byPassword ? (
           <Field label="Your password" id="delete-confirm">
             <PasswordInput id="delete-confirm" autoComplete="current-password" value={value} onChange={(e) => setValue(e.target.value)} data-autofocus />
@@ -93,9 +97,9 @@ export default function DeleteAccountDialog({ user, onClose, onDone }) {
           <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
             Keep my account
           </Button>
-          <Button type="submit" icon={Trash2} disabled={busy} className="!bg-coral !text-coral-ink">
-            {busy ? "Deleting…" : "Delete everything"}
-          </Button>
+          <HoldButton onStart={ready} onConfirm={() => submit()} disabled={busy}>
+            {busy ? "Deleting…" : "Hold to delete everything"}
+          </HoldButton>
         </div>
       </form>
     </Dialog>

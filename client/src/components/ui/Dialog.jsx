@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import Button from "./Button";
+import HoldButton from "./HoldButton";
 
 // Dialog (docs/DESIGN_SYSTEM.md §4): a themed popup over the page. Centred on
 // larger screens, a sheet from the bottom on phones. Escape, the backdrop and
@@ -103,7 +104,9 @@ export default function Dialog({
 
 // A yes/no question before something that can't be undone (tone "plain": a
 // question before something that can, e.g. adding a photo to an album)
-export function ConfirmDialog({ title, body, confirmLabel, cancelLabel = "Keep it", tone = "danger", onConfirm, onClose }) {
+// hold: the confirm button has to be held for 2 seconds (HoldButton), for
+// things that can't be undone, such as deleting a group.
+export function ConfirmDialog({ title, body, confirmLabel, cancelLabel = "Keep it", tone = "danger", hold = false, onConfirm, onClose }) {
   const titleId = useId();
   return (
     <Dialog role="alertdialog" labelledBy={titleId} onClose={onClose} showClose={false} className="max-w-sm p-6">
@@ -115,15 +118,26 @@ export function ConfirmDialog({ title, body, confirmLabel, cancelLabel = "Keep i
         <Button variant="secondary" onClick={onClose} data-autofocus>
           {cancelLabel}
         </Button>
-        <Button
-          className={tone === "danger" ? "!bg-coral !text-coral-ink" : ""}
-          onClick={() => {
-            onClose();
-            onConfirm();
-          }}
-        >
-          {confirmLabel}
-        </Button>
+        {hold ? (
+          <HoldButton
+            onConfirm={() => {
+              onClose();
+              onConfirm();
+            }}
+          >
+            {confirmLabel}
+          </HoldButton>
+        ) : (
+          <Button
+            className={tone === "danger" ? "!bg-coral !text-coral-ink" : ""}
+            onClick={() => {
+              onClose();
+              onConfirm();
+            }}
+          >
+            {confirmLabel}
+          </Button>
+        )}
       </div>
     </Dialog>
   );
