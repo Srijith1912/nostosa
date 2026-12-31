@@ -30,6 +30,26 @@ export const shortPostTime = (dateStr) => {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(thisYear ? {} : { year: "numeric" }) });
 };
 
+// Disappearing posts: how long one lasts is in minutes, 1 hour to 30 days
+// here (the server takes 5 minutes to 30 days)
+export const MAX_LASTS = 30 * 24 * 60;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// "2 days 6 hours", "3 hours", "30 days"
+export const lastsLabel = (minutes) => {
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.round((minutes % 1440) / 60);
+  return [days && plural(days, "day"), hours && plural(hours, "hour")].filter(Boolean).join(" ") || "under an hour";
+};
+// The time left on a post that disappears: "Gone in 3 days", "Gone in 5h",
+// "Gone in 20m"; null when it stays
+export const goneIn = (expiresAt) => {
+  if (!expiresAt) return null;
+  const left = Math.max(0, new Date(expiresAt).getTime() - Date.now()) / 60000;
+  if (left < 60) return `Gone in ${Math.max(1, Math.ceil(left))}m`;
+  if (left < 48 * 60) return `Gone in ${Math.ceil(left / 60)}h`;
+  return `Gone in ${plural(Math.ceil(left / 1440), "day")}`;
+};
+
 export const formatCount = (n) => {
   if (n < 1000) return String(n);
   if (n < 10000) return `${(n / 1000).toFixed(1)}k`;

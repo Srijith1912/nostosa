@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Ban, Check, ImagePlus, Luggage, MapPin, Palette, Plus, X } from "lucide-react";
+import { Ban, Check, ImagePlus, Luggage, MapPin, Palette, Plus, Timer, X } from "lucide-react";
 import { useAuth } from "../../contexts/useAuth";
 import { usePullBlock } from "../../utils/pullBlock";
 import DestinationInput from "../DestinationInput";
@@ -9,7 +9,7 @@ import TripPreview from "./TripPreview";
 import usePostDraft from "./usePostDraft";
 import { getTripSummaries } from "../../services/tripService";
 import { cloudinaryConfigured } from "../../utils/cloudinary";
-import { MAX_CAPTION, MAX_PHOTOS } from "../../utils/posts";
+import { MAX_CAPTION, MAX_LASTS, MAX_PHOTOS, goneIn, lastsLabel } from "../../utils/posts";
 
 const FIELD =
   "w-full h-11 rounded-field border border-line bg-bg px-4 text-[15px] text-text placeholder:text-text-muted " +
@@ -177,6 +177,67 @@ function ColorPicker({ value, onPick }) {
   );
 }
 
+const QUICK_LASTS = [
+  { minutes: 60, label: "1 hour" },
+  { minutes: 24 * 60, label: "24 hours" },
+  { minutes: 7 * 24 * 60, label: "7 days" },
+  { minutes: MAX_LASTS, label: "30 days" },
+];
+const SMALL_FIELD = "h-11 w-full rounded-xl border border-line bg-bg px-3 text-base text-text focus:border-accent focus:outline-none";
+
+// How long a post that disappears lasts: a quick pick, or days and hours of
+// your own, up to 30 days. The time runs from posting (or from saving an edit).
+function LastsPicker({ value, onPick }) {
+  const [days, setDays] = useState(() => (value ? String(Math.floor(value / 1440)) : ""));
+  const [hours, setHours] = useState(() => (value ? String(Math.round((value % 1440) / 60)) : ""));
+  const minutes = (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60;
+  const whole = /^\d*$/.test(days) && /^\d*$/.test(hours);
+  const problem = !whole ? "Whole days and hours only." : minutes > MAX_LASTS ? "30 days is the longest a post can last." : "";
+  return (
+    <div className="rounded-[18px] border border-line bg-bg/40 p-3">
+      <p className="text-sm font-semibold text-text">Disappears after</p>
+      <p className="text-[13px] text-text-muted">The post and its comments go for everyone, archived or not.</p>
+      <div role="group" aria-label="Quick picks" className="mt-2.5 flex flex-wrap gap-2">
+        {QUICK_LASTS.map((q) => (
+          <button
+            key={q.minutes}
+            type="button"
+            aria-pressed={value === q.minutes}
+            onClick={() => {
+              setDays(String(Math.floor(q.minutes / 1440)));
+              setHours(String(Math.round((q.minutes % 1440) / 60)));
+              onPick(q.minutes);
+            }}
+            className={`h-9 rounded-full border px-3.5 text-[13px] font-semibold transition ${
+              value === q.minutes ? "border-accent bg-accent/[0.14] text-text" : "border-line text-text-2 hover:text-text"
+            }`}
+          >
+            {q.label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex items-end gap-2">
+        <label className="w-20 text-xs font-semibold text-text-2">
+          Days
+          <input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.trim())} placeholder="0" className={`mt-1 ${SMALL_FIELD}`} />
+        </label>
+        <label className="w-20 text-xs font-semibold text-text-2">
+          Hours
+          <input inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value.trim())} placeholder="0" className={`mt-1 ${SMALL_FIELD}`} />
+        </label>
+        <Button variant="secondary" disabled={Boolean(problem) || minutes < 60} onClick={() => onPick(minutes)} className="!h-11">
+          Set
+        </Button>
+      </div>
+      {problem && (
+        <p role="alert" className="mt-1.5 text-[13px] text-coral-soft light:text-coral-deep">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // Something attached to the post: tap it to change it, ✕ to take it off
 function Attached({ icon, label, onEdit, onRemove, children }) {
   const Icon = icon;
@@ -198,6 +259,7 @@ const ADD = [
   { id: "place", icon: MapPin, label: "Place", hint: "Where it was" },
   { id: "trip", icon: Luggage, label: "Trip", hint: "Attach one of your trips" },
   { id: "color", icon: Palette, label: "Colour", hint: "Tints a post with no photo" },
+  { id: "lasts", icon: Timer, label: "Disappear", hint: "Gone after a time you pick, up to 30 days" },
 ];
 
 // Writing a post, full screen on phones and a popup on larger screens: Cancel
@@ -209,7 +271,7 @@ const ADD = [
 export default function PostForm({ post, start, files, startPanel = null, title, submitLabel, busyLabel, errorText, placeholder, confirmDiscard = false, onSubmit, onClose }) {
   const { user } = useAuth();
   const draft = usePostDraft(post, start);
-  const [panel, setPanel] = useState(startPanel); // "photo" | "place" | "trip" | "color"
+  const [panel, setPanel] = useState(startPanel); // "photo" | "place" | "trip" | "color" | "lasts"
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -269,6 +331,9 @@ export default function PostForm({ post, start, files, startPanel = null, title,
   };
   const takesDrop = cloudinaryConfigured && draft.room > 0;
   const placeOpen = panel === "place";
+  // The chip for a post that disappears: the time picked, or (editing) what's left
+  const timeLeft =
+    typeof draft.lasts === "number" ? `Lasts ${lastsLabel(draft.lasts)}` : draft.lasts === undefined ? goneIn(draft.expiresAt) : null;
 
   return (
     <Dialog
@@ -327,7 +392,7 @@ export default function PostForm({ post, start, files, startPanel = null, title,
           {draft.photos.length > 0 && <PhotoStrip draft={draft} />}
           {panel === "photo" && draft.room > 0 && <PhotoLink draft={draft} />}
 
-          {(draft.trip || draft.color || (draft.place && !placeOpen)) && (
+          {(draft.trip || draft.color || timeLeft || (draft.place && !placeOpen)) && (
             <div className="flex flex-wrap gap-2">
               {draft.place && !placeOpen && (
                 <Attached icon={MapPin} label="place" onEdit={() => setPanel("place")} onRemove={() => draft.set({ place: "" })}>
@@ -343,6 +408,11 @@ export default function PostForm({ post, start, files, startPanel = null, title,
                 <Attached icon={Palette} label="colour" onEdit={() => setPanel("color")} onRemove={() => draft.set({ color: "" })}>
                   <span className={`mr-1 inline-block h-2.5 w-2.5 rounded-full ${labelClasses(draft.color).dot}`} aria-hidden="true" />
                   {COLOR_NAMES[draft.color]}
+                </Attached>
+              )}
+              {timeLeft && (
+                <Attached icon={Timer} label="the timer (the post stays)" onEdit={() => setPanel("lasts")} onRemove={() => draft.set({ lasts: null })}>
+                  {timeLeft}
                 </Attached>
               )}
             </div>
@@ -375,6 +445,15 @@ export default function PostForm({ post, start, files, startPanel = null, title,
             />
           )}
           {panel === "color" && <ColorPicker value={draft.color} onPick={(color) => draft.set({ color })} />}
+          {panel === "lasts" && (
+            <LastsPicker
+              value={typeof draft.lasts === "number" ? draft.lasts : null}
+              onPick={(lasts) => {
+                draft.set({ lasts });
+                setPanel(null);
+              }}
+            />
+          )}
 
           {draft.trip && (
             <div>

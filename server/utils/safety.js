@@ -65,8 +65,10 @@ const isClosedTo = (user, me) =>
 // and not hidden by reports unless they wrote it. Merge it into a query.
 function visiblePosts(me, hidden, extra = {}) {
   const query = { ...extra, removedAt: null, $or: [{ hiddenAt: null }, { userId: me }] };
+  // Disappearing posts whose time is up (the TTL sweep runs about once a minute)
+  query.$and = [{ $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }] }];
   if (hidden.length) {
-    query.$and = [{ userId: { $nin: hidden } }, ...(extra.userId ? [{ userId: extra.userId }] : [])];
+    query.$and.push({ userId: { $nin: hidden } }, ...(extra.userId ? [{ userId: extra.userId }] : []));
     delete query.userId;
   }
   return query;

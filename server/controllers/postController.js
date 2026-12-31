@@ -2,12 +2,13 @@ const mongoose = require("mongoose");
 const Post = require("../models/Post");
 const User = require("../models/User");
 const Trip = require("../models/Trip");
-const { POST_POPULATE, toPublicPost, cleanImages, cleanColor } = require("../utils/posts");
+const { POST_POPULATE, toPublicPost, cleanImages, cleanColor, expiryFrom, isExpired } = require("../utils/posts");
 const { hiddenPeople, visiblePosts, eitherBlocked, postHidden, isClosedTo } = require("../utils/safety");
 
 // A post by a private account its viewer doesn't follow can't be opened,
 // liked or commented on (as if it weren't there)
 const closedPost = async (post, me) => {
+  if (isExpired(post)) return true;
   const author = await User.findById(post.userId).select("isPrivate followers").lean();
   return isClosedTo(author, me);
 };
@@ -29,14 +30,19 @@ const attachableTrip = async (tripId, userId) => {
 const COMMENT_POPULATE = { path: "comments.userId", select: "name username profilePicture" };
 
 // @desc    Create a new post
-// @route   POST /api/posts   body { caption, destinationTag?, images?, tripId?, color? }
+// @route   POST /api/posts   body { caption, destinationTag?, images?, tripId?, color?, lasts? }
+//          lasts: minutes until it disappears (5 to 30 days), or null
 // @access  Protected
 const createPost = async (req, res) => {
   try {
-    const { caption, destinationTag, imageUrl, images, tripId, color } = req.body;
+    const { caption, destinationTag, imageUrl, images, tripId, color, lasts } = req.body;
 
     if (typeof caption !== "string" || caption.trim() === "") {
       return res.status(400).json({ message: "Caption is required" });
+    }
+    const expiresAt = lasts === undefined ? null : expiryFrom(lasts);
+    if (expiresAt === undefined) {
+      return res.status(400).json({ message: "A post can last from 5 minutes to 30 days." });
     }
 
     const photos = cleanImages(images || [imageUrl]);
@@ -53,6 +59,7 @@ const createPost = async (req, res) => {
       images: photos,
       color: cleanColor(color),
       trip,
+      expiresAt,
       likes: [],
       comments: [],
     });
@@ -285,14 +292,22 @@ const getSavedPosts = async (req, res) => {
 const editPost = async (req, res) => {
   try {
     const post = await Post.findById(req.params.id);
-    if (!post) {
+    if (!post || isExpired(post)) {
       return res.status(404).json({ message: "Post not found" });
     }
     if (post.userId.toString() !== req.user.id) {
       return res.status(403).json({ message: "Not allowed to edit this post" });
     }
 
-    const { caption, imageUrl, images, destinationTag, tripId, color } = req.body;
+    const { caption, imageUrl, images, destinationTag, tripId, color, lasts } = req.body;
+    // lasts: a new time from now, or null to keep it for good; left out keeps it
+    if (lasts !== undefined) {
+      const expiresAt = expiryFrom(lasts);
+      if (expiresAt === undefined) {
+        return res.status(400).json({ message: "A post can last from 5 minutes to 30 days." });
+      }
+      post.expiresAt = expiresAt;
+    }
 
     if (caption !== undefined) {
       if (typeof caption !== "string" || caption.trim() === "") {

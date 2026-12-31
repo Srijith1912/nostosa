@@ -88,8 +88,18 @@ const postSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // A post that disappears: the author picks how long (at most 30 days).
+    // Mongo's TTL index deletes it about a minute after this; the feed
+    // queries leave it out from this moment. The timer keeps running while
+    // it's archived. Its photo files stay on Cloudinary, as with deleted posts.
+    expiresAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );
+
+postSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 module.exports = mongoose.model("Post", postSchema);

@@ -8,6 +8,19 @@ const MAX_IMAGES = 10;
 const POST_COLORS = ["sky", "teal", "violet", "coral", "amber", "lime", "blossom"];
 const cleanColor = (color) => (POST_COLORS.includes(color) ? color : "");
 
+// How long a disappearing post lasts, in minutes: 5 minutes to 30 days.
+const MAX_LASTS = 30 * 24 * 60;
+// The moment it goes: null for "never" (null, 0 or ""), undefined when the
+// value can't be used
+const expiryFrom = (lasts) => {
+  if (lasts === null || lasts === 0 || lasts === "") return null;
+  const n = Number(lasts);
+  if (!Number.isInteger(n) || n < 5 || n > MAX_LASTS) return undefined;
+  return new Date(Date.now() + n * 60 * 1000);
+};
+// A post whose time is up, before Mongo's TTL sweep has deleted it
+const isExpired = (post) => Boolean(post?.expiresAt && new Date(post.expiresAt) <= new Date());
+
 // No email here: posts are visible to every signed-in user.
 const POST_POPULATE = [
   { path: "userId", select: "name username profilePicture" },
@@ -40,4 +53,4 @@ const cleanImages = (list) =>
     ),
   ].slice(0, MAX_IMAGES);
 
-module.exports = { POST_POPULATE, toPublicPost, cleanImages, cleanColor };
+module.exports = { POST_POPULATE, toPublicPost, cleanImages, cleanColor, expiryFrom, isExpired, MAX_LASTS };

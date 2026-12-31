@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, Check, Heart, Link2, MapPin, MessageCircle } from "lucide-react";
+import { Bookmark, Check, Heart, Link2, MapPin, MessageCircle, Timer } from "lucide-react";
 import { Avatar, colorForSeed, labelClasses } from "../ui";
-import { formatCount, formatPostTime, handleOf, hasId, shortPostTime } from "../../utils/posts";
+import { formatCount, formatPostTime, goneIn, handleOf, hasId, shortPostTime } from "../../utils/posts";
 
 // Pieces shared by the feed post (PostCard) and the open post (PostDialog).
 
@@ -27,6 +27,18 @@ export function PostAvatar({ post, size = 36 }) {
   );
 }
 
+// " · ⏱ Gone in 3h" on a post that disappears
+function GoneIn({ post }) {
+  const left = goneIn(post.expiresAt);
+  if (!left) return null;
+  return (
+    <span className="text-text-muted" title="This post disappears by itself">
+      {" · "}
+      <Timer size={12} aria-hidden="true" className="inline -mt-0.5" /> {left}
+    </span>
+  );
+}
+
 // The feed's author line: the username and how long ago, with the place in
 // small type under it (it opens Explore with the place filled in)
 export function PostHead({ post }) {
@@ -42,6 +54,7 @@ export function PostHead({ post }) {
           {shortPostTime(post.createdAt)}
           {post.editedAt ? ", edited" : ""}
         </time>
+        <GoneIn post={post} />
       </p>
       {place && (
         <Link
@@ -70,6 +83,7 @@ export function PostAuthor({ post, mine }) {
         <span className="block text-[13px] text-text-muted">
           {formatPostTime(post.createdAt)}
           {post.editedAt ? ", edited" : ""}
+          <GoneIn post={post} />
         </span>
       </span>
     </ToProfile>
