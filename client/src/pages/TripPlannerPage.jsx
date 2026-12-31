@@ -38,6 +38,7 @@ import {
   travellersLabel,
 } from "../utils/tripOptions";
 import { isRealDestination } from "../utils/geocode";
+import { recentPlans, rememberPlan } from "../utils/recentPlans";
 
 const PLAN_OFFLINE = "You're offline. Planning a trip needs a connection. Your saved trips still open from My trips.";
 
@@ -115,6 +116,23 @@ export default function TripPlannerPage() {
   // The full name of a place picked from the destination dropdown ("Hyderabad,
   // Telangana, India"). It's known to be real, so Generate skips the checks.
   const [pickedPlace, setPickedPlace] = useState("");
+  // The last trips planned or opened on this device: one tap fills the form
+  const [recents, setRecents] = useState(recentPlans);
+  const fillFromRecent = (p) => {
+    setFormData((prev) => ({
+      ...prev,
+      destination: p.destination,
+      duration: p.duration,
+      budget: p.budget,
+      travelStyle: p.travelStyle,
+      travellers: p.travellers,
+      interests: p.interests.filter((i) => INTERESTS.some((o) => o.value === i)),
+    }));
+    // It was planned before, so it's a real place: Generate skips the checks
+    setPickedPlace(p.destination);
+    setDestinationIssue(null);
+    setError("");
+  };
 
   // Notes: a draft in localStorage until the trip is saved, then saved to the
   // trip itself (changes after saving are saved automatically).
@@ -242,6 +260,8 @@ export default function TripPlannerPage() {
       const data = await generateTrip(params);
       setItinerary(data.itinerary);
       setPlanParams(params);
+      rememberPlan(params);
+      setRecents(recentPlans());
       setView("itinerary");
       setHasUnsavedItinerary(true);
     } catch (err) {
@@ -675,6 +695,36 @@ export default function TripPlannerPage() {
             <p role="alert" className="mt-3 text-sm font-semibold text-coral-soft light:text-coral-deep">
               {error}
             </p>
+          )}
+
+          {/* Recent trips: tap one to fill the form with what was picked */}
+          {recents.length > 0 && (
+            <div className="mt-4">
+              <p id="planner-recent-label" className={GROUP_LABEL}>Trips you've planned before</p>
+              <div role="group" aria-labelledby="planner-recent-label" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {recents.map((p) => {
+                  const on =
+                    formData.destination === p.destination &&
+                    Number(formData.duration) === p.duration &&
+                    formData.budget === p.budget &&
+                    formData.travelStyle === p.travelStyle;
+                  return (
+                    <button
+                      key={p.destination}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => fillFromRecent(p)}
+                      className={`min-h-[44px] shrink-0 rounded-field border px-3.5 py-2 text-left transition hover:border-accent ${on ? "border-accent bg-accent/[0.08]" : "border-line bg-bg"}`}
+                    >
+                      <span className="block max-w-[220px] truncate text-sm font-semibold text-text">{p.destination}</span>
+                      <span className="block text-[12px] text-text-muted">
+                        {p.duration} {p.duration === 1 ? "day" : "days"} · {budgetLabel(p.budget)} · {paceLabel(p.travelStyle)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           {/* Row 2: budget, pace, interests */}

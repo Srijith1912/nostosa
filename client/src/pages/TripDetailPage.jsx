@@ -1,3 +1,4 @@
+import { rememberPlan } from "../utils/recentPlans";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, Eye, Link2, Loader2, MapPin, PencilLine, Send, Share2, Sparkles, Trash2, UsersRound } from "lucide-react";
@@ -125,6 +126,7 @@ export default function TripDetailPage() {
           const savedAt = data.offline?.savedAt || null;
           savedNotes.current = t.notes || "";
           setLoaded({ id, trip: t, error: "", savedAt });
+          rememberPlan(t); // for the Planner's "Trips you've planned before"
           const may = accessOf(t);
           if (openEditor.current && !savedAt && (may.canEdit || may.canSuggest)) {
             openEditor.current = false;
